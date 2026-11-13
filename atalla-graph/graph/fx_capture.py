@@ -14,6 +14,7 @@ import torch.nn.functional as F
 from torch.fx import GraphModule, Node, symbolic_trace
 
 from model.atalla_ops import AtallaSdpa
+from graph.optimizer import sgd_update
 from torch.fx.passes.shape_prop import ShapeProp
 
 
@@ -25,6 +26,7 @@ ATALLA_OPS = {
 
 _OP_MAP: Dict[object, str] = {
     operator.getitem: "getitem",
+    sgd_update: "sgd_update",
     torch.matmul: "matmul",
     torch.mm: "matmul",
     torch.bmm: "matmul",

@@ -58,6 +58,7 @@ from src.components.scpad import Scratchpad
 
 from graph.lower_modules import lower_linear_modules
 from graph.backward import capture_backward
+from graph.optimizer import SGD_PRECISIONS, append_sgd_update, sgd_summary
 from graph.fx_capture import normalize_ops, get_node_shape
 from graph.tile_planner import plan_tiles
 from model.atalla_ops import AtallaSdpa
@@ -285,7 +286,8 @@ def _aggregate_kernel_metrics(kernel_metrics: list) -> Dict:
 def build_graph(model: nn.Module, example_input: torch.Tensor,
                 verbose: bool = True, *, include_backward: bool = False,
                 example_target: Optional[torch.Tensor] = None,
-                loss_fn=None):
+                loss_fn=None, sgd_lr: Optional[float] = None,
+                sgd_precision: str = "bf16"):
     """Trace → lower → optional loss/backward → shapes → normalize → tiles.
 
     Forward-only calls are unchanged. With include_backward=True, provide a
@@ -293,9 +295,15 @@ def build_graph(model: nn.Module, example_input: torch.Tensor,
     takes (x, target) and returns (prediction, FP32 loss, named BF16 gradients).
     Weights remain graph attributes. Model mode stays eval, as in inference.
     New operators are retained for future kernel implementation.
+
+    With sgd_lr, the graph also applies one SGD step and returns a fourth
+    output with the updated weights (see graph/optimizer.py; sgd_precision is
+    "bf16" or "fp32-master").
     """
     if include_backward and (example_target is None or loss_fn is None):
         raise ValueError("include_backward requires example_target and loss_fn")
+    if sgd_lr is not None and not include_backward:
+        raise ValueError("sgd_lr requires include_backward=True")
     model = model.bfloat16().eval()
     example_bf16 = example_input.bfloat16()
 
@@ -313,6 +321,10 @@ def build_graph(model: nn.Module, example_input: torch.Tensor,
         if verbose:
             print("Capture forward + loss + backward...")
         gm = capture_backward(gm, model, example_bf16, example_target, loss_fn)
+        if sgd_lr is not None:
+            if verbose:
+                print(f"Append SGD update (lr={sgd_lr}, {sgd_precision})...")
+            gm = append_sgd_update(gm, sgd_lr, sgd_precision)
 
     if verbose:
         print("Shape propagation...")
@@ -498,6 +510,18 @@ def verify_schedule(schedule, gm, example_input: torch.Tensor, out_dir: str,
     report = {"passed": bool(comparisons) and all(c["passed"] for c in comparisons.values()),
               "thresholds": thresholds, "comparisons": comparisons,
               "outputs": schedule.manifest["outputs"], "simulation_seconds": simulation_seconds}
+    if gm.meta.get("sgd"):
+        device = {name.removeprefix("result_"): value for name, value in arrays.items()
+                  if name.startswith("result_")}
+        report["sgd"] = {"device": sgd_summary(gm, device, source="simulator"),
+                         "reference": sgd_summary(gm, references, source="pytorch")}
+        if verbose:
+            for summary in report["sgd"].values():
+                line = (f"  SGD ({summary['source']}, {summary['precision']}, lr={summary['lr']}): "
+                        f"{summary['bf16_weights_unchanged_fraction']:.1%} of moving BF16 weights unchanged")
+                if "master_unchanged_fraction" in summary:
+                    line += f", {summary['master_unchanged_fraction']:.1%} of FP32 masters unchanged"
+                print(line + f", mean applied step {summary['mean_applied_fraction']:.3f} of intended")
     (Path(out_dir) / "schedule_verify.json").write_text(json.dumps(report, indent=2) + "\n")
     np.savez(Path(out_dir) / "schedule_outputs.npz", **arrays)
     if verbose:
@@ -1125,6 +1149,19 @@ def main():
             ),
         )
     parser.add_argument(
+        "--sgd-lr",
+        type=float,
+        default=None,
+        help="With --training and --mode schedule, also apply one SGD step with this learning rate.",
+    )
+    parser.add_argument(
+        "--sgd-precision",
+        choices=SGD_PRECISIONS,
+        default="bf16",
+        help="bf16: update with the BF16 vector kernels. fp32-master: keep FP32 master weights "
+             "and update them with integer-emulated FP32 arithmetic.",
+    )
+    parser.add_argument(
         "--all-gradient-losses",
         action="store_true",
         help="During training validation, print metrics for every parameter gradient instead of only the worst.",
@@ -1132,6 +1169,8 @@ def main():
     args = parser.parse_args()
     if args.verify_schedule and args.mode == "validate":
         parser.error("--verify-schedule requires --mode schedule or --mode both")
+    if args.sgd_lr is not None and (not args.training or args.mode != "schedule"):
+        parser.error("--sgd-lr requires --training and --mode schedule")
 
     torch.manual_seed(42)
     np.random.seed(42)
@@ -1143,7 +1182,8 @@ def main():
 
     if (args.training):
         gm = build_graph(model, example_input, verbose=verbose,
-            include_backward=args.training, example_target=expected_output, loss_fn=nn.MSELoss())
+            include_backward=args.training, example_target=expected_output, loss_fn=nn.MSELoss(),
+            sgd_lr=args.sgd_lr, sgd_precision=args.sgd_precision)
     else:
         gm = build_graph(model, example_input, verbose=verbose)
 

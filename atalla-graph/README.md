@@ -140,7 +140,7 @@ needed when the graph only uses supported operations/configurations.
 | Layout / initialization | Reshape, transpose, permute, expand, contiguous, detach, evaluation dropout, ones initialization, and BF16/FP32 conversion. |
 
 Backward schedules return prediction, loss, and the named gradient dictionary.
-They do not accumulate into `.grad` or perform an optimizer step. The basic MLP
+They do not accumulate into `.grad`; an optional SGD step is described below. The basic MLP
 with MSE and the LayerNorm smoke model are verified end to end. AlexNetSmall,
 LayerNorm smoke, and ViT Micro training graphs pass the adapter capability check.
 The new training kernels prioritize correctness and general shapes; their scalar
@@ -190,10 +190,51 @@ command therefore reports an accuracy failure after successfully compiling and
 executing the schedule. The simulated ReLU exactly matches its simulated input's
 ReLU; the difference from PyTorch is carried forward from convolution arithmetic.
 
+## SGD weight update
+
+`--sgd-lr` appends one plain SGD step (W ← W − lr·dW) to a training schedule, and
+`--sgd-precision` selects how it is computed:
+
+```bash
+python3 atalla-graph/run_graph.py --model basic --training --mode schedule \
+    --sgd-lr 1e-3 --sgd-precision bf16 --out-dir out/sgd-bf16 --verify-schedule
+python3 atalla-graph/run_graph.py --model basic --training --mode schedule \
+    --sgd-lr 1e-3 --sgd-precision fp32-master --out-dir out/sgd-fp32 --verify-schedule
+```
+
+| Precision | Device implementation |
+|---|---|
+| `bf16` | Existing vector kernels: `mul` by −lr, then `add` to the BF16 weight. The learning rate is rounded to BF16 because the vector kernels read their constant that way; the reference uses the same value. |
+| `fp32-master` | FP32 master copies of the weights are graph buffers. `sgd_update` (in `kernels/training.py`) computes M − fp32(lr)·fp32(dW) with IEEE FP32 add/multiply emulated in integer instructions, then the master is rounded to the BF16 weight. The learning rate is an FP32 buffer (`sgd_lr`) read at run time. |
+
+The graph returns a fourth output: `{"weights": {name: new BF16 weight}}`, plus
+`"master": {name: new FP32 master}` in `fp32-master` mode. Verification compares
+these like every other output, and `schedule_verify.json` gains an `sgd` section
+for the device and the PyTorch reference: the fraction of elements with a nonzero
+gradient whose stored BF16 weight (or FP32 master) did not change, and the mean
+fraction of the intended step lr·dW that was applied. With the basic model and
+lr = 1e-3, the reference leaves 95% of moving BF16 weights unchanged (16% of the
+intended step applied); the FP32 masters keep essentially all of it.
+
+The update is functional: it produces new tensors and does not overwrite the
+graph's weight attributes, so one schedule performs one step. It is only available
+with `--mode schedule`.
+
+Atalla's scalar float instructions (`add_bf`, `sub_bf`, `mul_bf`) are BF16, so the
+FP32 arithmetic is emulated: about 750 scalar instructions per weight, standing in
+for what a hardware FP32 adder and multiplier would do. The code is emitted inline
+and is shaped around PPCI issues found while writing it (see the comment above
+`fp32_add_inline`): the backend declares no callee-saved registers and only
+x10/x12–x17 as call-clobbered, so values a caller keeps in other registers across
+a call can be overwritten; mem2reg crashes when one local is assigned in many
+branches; IR verification fails when a branch swaps variables through a temporary;
+and CSE crashes when a literal is propagated through the arithmetic.
+
 Schedule regression tests (compiler and simulator required):
 
 ```bash
 python3 -m pytest atalla-graph/tests/test_schedule.py -q
+python3 -m pytest atalla-graph/tests/test_sgd_schedule.py -q
 ```
 
 The legacy descriptor interface in `kernels/kernels.h` and the stubs in
