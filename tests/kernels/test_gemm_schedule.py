@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""GEMM schedule variants (``ATALLA_GEMM_SCHEDULE=baseline|double_buffer``).
+"""GEMM schedule variants (``ATALLA_GEMM_SCHEDULE=baseline|double_buffer|four_sp``).
 
 Checks, for a 64x64x64 GEMM (2x2x2 tiles) and a partial-tile 40x20x100 GEMM:
 
@@ -7,7 +7,10 @@ Checks, for a 64x64x64 GEMM (2x2x2 tiles) and a partial-tile 40x20x100 GEMM:
 2. The ``double_buffer`` K-loop body issues exactly two ``scpad_load`` calls per
    iteration (the A tile and the next weight tile), and the C tile is loaded /
    stored once per (mi, ni) outside the K loop.
-3. Both variants run on the functional simulator through the same
+3. ``four_sp`` puts A in SP2, W in SP1 and C in SP0, issues the A DMA before
+   ``push_weights`` and the next weight-tile DMA after ``push_weights`` but
+   before the ``gemm`` row loop (a real prefetch window).
+4. All variants run on the functional simulator through the same
    ``c_emitter`` pipeline ``run_graph.py`` uses, agree bit-for-bit, and match a
    NumPy BF16 reference (cosine >= 0.999).
 
@@ -86,6 +89,9 @@ def test_env_selection(monkeypatch):
     monkeypatch.setenv("ATALLA_GEMM_SCHEDULE", "double_buffer")
     assert gemm_schedule() == "double_buffer"
     assert gemm_c(64, 64, 64) == gemm_c(64, 64, 64, schedule="double_buffer")
+    monkeypatch.setenv("ATALLA_GEMM_SCHEDULE", "four_sp")
+    assert gemm_schedule() == "four_sp"
+    assert gemm_c(64, 64, 64) == gemm_c(64, 64, 64, schedule="four_sp")
     monkeypatch.setenv("ATALLA_GEMM_SCHEDULE", "bogus")
     try:
         gemm_schedule()
@@ -128,6 +134,32 @@ def test_both_variants_compile_and_double_buffer_structure():
             bbody = _k_loop_body(base)
             assert bbody.count("scpad_load(") == 2 and bbody.count("scpad_store(") == 1
             assert "load_weight_tile(" in bbody
+
+
+def test_four_sp_structure():
+    from _atalla_emit_kernels.common import sdma_ctl_val
+    for M, N, K in SHAPES:
+        src = gemm_c(M, N, K, schedule="four_sp")
+        body = _k_loop_body(src)
+        i_a = body.index("scpad_load(sp_a")
+        i_push = body.index("push_weights(sp_w")
+        i_fetch = body.index("fetch_weight_tile(sp_w")
+        i_rows = body.index("while (ri <")
+        # A DMA, then weight push, then next-W prefetch, then the gemm rows.
+        assert i_a < i_push < i_fetch < i_rows, (i_a, i_push, i_fetch, i_rows)
+        assert body.count("scpad_load(") == 1 and body.count("fetch_weight_tile(") == 1
+        assert "scpad_store(" not in body
+        # Pads: A on SP2, W (and zero row) on SP1, C on SP0.
+        tm, tn, tk = min(32, M), min(32, N), min(32, K)
+        ks = -(-K // 32) * 32
+        assert f"int sdma_ctl_a = {sdma_ctl_val(2, tm, tk, ks)};" in src
+        assert f"int sdma_ctl_w = {sdma_ctl_val(1, tn, tk, ks)};" in src
+        assert f"int sdma_ctl_c = {sdma_ctl_val(0, tm, tn, N)};" in src
+        assert f"vector_load(sp_a, ri, {tk - 1}, 2)" in body
+        assert f"vector_store(result, sp_c, ri, {tn - 1}, 0)" in body
+        # Weight tiles are only read from SP1 (lw.vi counter resets on SP1 loads).
+        push_fn = src[src.index("void push_weights"):src.index("int main()")]
+        assert push_fn.count(f"{tk - 1}, 1);") == 2
 
 
 def _bf16_round(x: np.ndarray) -> np.ndarray:
@@ -218,10 +250,17 @@ def test_schedules_agree_on_sim():
                 r = ref.flatten()
                 cos = float(np.dot(c, r) / (np.linalg.norm(c) * np.linalg.norm(r)))
                 assert cos >= 0.999, f"{sched} {M}x{N}x{K}: cosine {cos}"
-            np.testing.assert_array_equal(
-                outs["baseline"].view(np.uint32), outs["double_buffer"].view(np.uint32),
-                err_msg=f"{M}x{N}x{K}: schedules differ bit-wise",
-            )
+            for other in ("double_buffer", "four_sp"):
+                np.testing.assert_array_equal(
+                    outs["baseline"].view(np.uint32), outs[other].view(np.uint32),
+                    err_msg=f"{M}x{N}x{K}: baseline and {other} differ bit-wise",
+                )
+            # four_sp moves exactly the double_buffer bytes, just through SP2 for A.
+            for key in ("bytes_loaded", "bytes_stored"):
+                assert perfs["four_sp"][key] == perfs["double_buffer"][key], key
+            assert perfs["four_sp"].get("bytes_loaded_sp2", 0) > 0
+            assert "bytes_loaded_sp2" not in perfs["baseline"]
+            assert "bytes_loaded_sp2" not in perfs["double_buffer"]
             # Data-movement accounting: fewer DMA bytes, never more.
             b0 = perfs["baseline"].get("bytes_loaded")
             b1 = perfs["double_buffer"].get("bytes_loaded")

@@ -25,6 +25,22 @@ DMA/compute overlap and only two exist.  The functional simulator also resets
 its ``lw.vi`` weight-column counter only on an SP1 DMA load, so weight tiles
 must stream through SP1.  C therefore owns SP0 and W/A share SP1.
 
+``four_sp`` (needs a simulator with scratchpads SP2 / SP3)
+    Same loop order, arithmetic and DRAM traffic as ``double_buffer``, but the
+    tile roles get their own pads: SP0 = C (resident for the K sweep),
+    SP1 = W (weights only), SP2 = A (activations only); SP3 is left free (it is
+    the "out" pad of the act/weight/psum/out convention, and the compiler's
+    vector-spill sid).  Because A no longer shares a pad with W, the next weight
+    tile in the global (mi, ni, ki) sequence is DMA'd into SP1 right after
+    ``push_weights`` has moved the current tile into the systolic array, i.e.
+    *before* the 32 ``gemm`` rows of the current step, and the A tile is DMA'd
+    before ``push_weights``.  Each DMA therefore has a whole compute phase
+    between issue and first use.  ``lw.vi`` column counter: the simulator
+    resets it on any SP1 DMA load; in this schedule exactly one weight-tile DMA
+    into SP1 (plus the zero row for partial-N tiles, also SP1) lands between
+    two ``push_weights`` calls, and it lands *after* the previous push, so
+    every push starts at column 0 without any simulator change to that rule.
+
 Weight-load order: ``push_weights`` walks rows ``0 .. tile_sz-1`` first-to-
 last.  When the upstream ``investigate-weight-load-order`` change flips
 ``lw.vi`` to last-to-first, reverse the loop in ``_push_weights_c`` (and the
@@ -36,7 +52,7 @@ import os
 
 from .common import ADDR_TABLE, TILE, sdma_ctl_expr
 
-SCHEDULES = ("baseline", "double_buffer")
+SCHEDULES = ("baseline", "double_buffer", "four_sp")
 SCHEDULE_ENV = "ATALLA_GEMM_SCHEDULE"
 
 
@@ -66,6 +82,8 @@ def gemm_c(M: int, N: int, K: int, schedule: str | None = None) -> str:
         return _gemm_c_baseline(M, N, K)
     if sched == "double_buffer":
         return _gemm_c_double_buffer(M, N, K)
+    if sched == "four_sp":
+        return _gemm_c_four_sp(M, N, K)
     raise ValueError(f"unknown GEMM schedule {sched!r}; expected one of {', '.join(SCHEDULES)}")
 
 
@@ -315,6 +333,123 @@ def _gemm_c_double_buffer(M: int, N: int, K: int) -> str:
         "                if (ki < K_tiles) {\n"
         "                    fetch_weight_tile(sp_s, w_addr, sdma_ctl_w);\n"
         "                }\n"
+        "            }\n"
+        "\n"
+        "            scpad_store(sp_c, c_addr, sdma_ctl_c);\n"
+        "            ni = ni + 1;\n"
+        "        }\n"
+        "        mi = mi + 1;\n"
+        "    }\n"
+        "\n"
+        "    atalla_halt();\n"
+        "    return 0;\n"
+        "}\n"
+    )
+
+
+def _gemm_c_four_sp(M: int, N: int, K: int) -> str:
+    """Three-pad role split with a cross-tile weight prefetch (see module docstring)."""
+    tn1 = min(TILE, N) - 1
+    tk1 = min(TILE, K) - 1
+    tile_m = min(TILE, M)
+    tile_n = min(TILE, N)
+    tile_k = min(TILE, K)
+    k_stride = int(math.ceil(max(K, 1) / TILE) * TILE)
+    SP_C, SP_W, SP_A = 0, 1, 2
+    sdma_a_s = sdma_ctl_expr("sdma_ctl_a", SP_A, tile_m, tile_k, k_stride)
+    # Weights must stay on SP1: the simulator resets the lw.vi column counter on SP1 loads.
+    sdma_w_s = sdma_ctl_expr("sdma_ctl_w", SP_W, tile_n, tile_k, k_stride)
+    sdma_c_s = sdma_ctl_expr("sdma_ctl_c", SP_C, tile_m, tile_n, N)
+    sdma_z_s = sdma_ctl_expr("sdma_ctl_z", SP_W, 1, TILE, TILE)
+
+    return (
+        f"{_fetch_weight_tile_c(tile_n, tk1, sdma_z_s)}"
+        "\n"
+        f"{_push_weights_c(tk1)}"
+        "\n"
+        "int main() {\n"
+        f"    int* cfg = (int*){ADDR_TABLE};\n"
+        "    int A_GMEM = *(cfg + 0);\n"
+        "    int W_GMEM = *(cfg + 1);\n"
+        "    int C_GMEM = *(cfg + 2);\n"
+        "    int gM = *(cfg + 3);\n"
+        "    int gN = *(cfg + 4);\n"
+        "    int gK = *(cfg + 5);\n"
+        "    int M_tiles = *(cfg + 6);\n"
+        "    int N_tiles = *(cfg + 7);\n"
+        "    int K_tiles = *(cfg + 8);\n"
+        "    int tile_sz = *(cfg + 9);\n"
+        "\n"
+        "    int all_mask = -1;\n"
+        # Scratchpad byte bases: every tile starts at row 0 of its own pad; the
+        # pad is selected by the sid in the SDMA control word / vreg.{ld,st}.
+        "    int sp_c = 0;\n"
+        "    int sp_w = 0;\n"
+        "    int sp_a = 0;\n"
+        "    int k_step = tile_sz * 2;\n"
+        "    int n_step = tile_sz * gK * 2;\n"
+        "    int total_steps = M_tiles * N_tiles * K_tiles;\n"
+        f"{sdma_a_s}"
+        f"{sdma_w_s}"
+        f"{sdma_c_s}"
+        "\n"
+        # Prologue: first weight tile of the whole GEMM.
+        "    int w_base = W_GMEM;\n"
+        "    int w_addr = W_GMEM;\n"
+        "    fetch_weight_tile(sp_w, w_addr, sdma_ctl_w);\n"
+        "    int step = 0;\n"
+        "\n"
+        "    int mi = 0;\n"
+        "    while (mi < M_tiles) {\n"
+        "        int ni = 0;\n"
+        "        while (ni < N_tiles) {\n"
+        "            int c_off = mi * tile_sz * gN + ni * tile_sz;\n"
+        "            int c_byte = c_off * 2;\n"
+        "            int c_addr = C_GMEM + c_byte;\n"
+        "            scpad_load(sp_c, c_addr, sdma_ctl_c);\n"
+        "\n"
+        "            int a_off = mi * tile_sz * gK;\n"
+        "            int a_byte = a_off * 2;\n"
+        "            int a_addr = A_GMEM + a_byte;\n"
+        "\n"
+        "            int ki = 0;\n"
+        "            while (ki < K_tiles) {\n"
+        # A(k) -> SP2: the pad is free since the previous row loop finished.
+        "                scpad_load(sp_a, a_addr, sdma_ctl_a);\n"
+        # W(k): SP1 -> systolic array.
+        "                push_weights(sp_w, tile_sz);\n"
+        # SP1 is free again: prefetch the next weight tile of the global
+        # (mi, ni, ki) sequence before this step's gemm rows.
+        "                step = step + 1;\n"
+        "                if (step < total_steps) {\n"
+        "                    int kn = ki + 1;\n"
+        "                    if (kn < K_tiles) {\n"
+        "                        w_addr = w_addr + k_step;\n"
+        "                    } else {\n"
+        "                        int nn = ni + 1;\n"
+        "                        if (nn < N_tiles) {\n"
+        "                            w_base = w_base + n_step;\n"
+        "                        } else {\n"
+        "                            w_base = W_GMEM;\n"
+        "                        }\n"
+        "                        w_addr = w_base;\n"
+        "                    }\n"
+        "                    fetch_weight_tile(sp_w, w_addr, sdma_ctl_w);\n"
+        "                }\n"
+        "\n"
+        "                int ri = 0;\n"
+        f"                while (ri < {tile_m}) {{\n"
+        f"                    vec a_row = vector_load(sp_a, ri, {tk1}, {SP_A});\n"
+        f"                    vec c_row = vector_load(sp_c, ri, {tn1}, {SP_C});\n"
+        "\n"
+        "                    vec result = gemm(a_row, c_row, all_mask);\n"
+        "\n"
+        f"                    vector_store(result, sp_c, ri, {tn1}, {SP_C});\n"
+        "                    ri = ri + 1;\n"
+        "                }\n"
+        "\n"
+        "                ki = ki + 1;\n"
+        "                a_addr = a_addr + k_step;\n"
         "            }\n"
         "\n"
         "            scpad_store(sp_c, c_addr, sdma_ctl_c);\n"
