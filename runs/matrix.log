@@ -1,0 +1,37 @@
+=== basic baseline 17:25:26
+run_dir: /Users/robertzhang/Documents/GitHub/aihw/poster-exp/four-scratchpad/runs/basic__4sp-baseline__20261117-0125
+returncode=0 elapsed=9.1s strict_pass=None final_cosine=1.0 coverage E/N/P=10/0/1 sched_pkts=1593 dyn_pkts=2941 retired=3423 bytes L/W=7488/640 flops=7884.0
+=== basic double_buffer 17:25:37
+run_dir: /Users/robertzhang/Documents/GitHub/aihw/poster-exp/four-scratchpad/runs/basic__4sp-double_buffer__20261117-0125
+returncode=0 elapsed=9.8s strict_pass=None final_cosine=1.0 coverage E/N/P=10/0/1 sched_pkts=1587 dyn_pkts=2722 retired=3192 bytes L/W=7296/640 flops=7863.0
+=== basic four_sp 17:25:48
+run_dir: /Users/robertzhang/Documents/GitHub/aihw/poster-exp/four-scratchpad/runs/basic__4sp-four_sp__20261117-0125
+returncode=0 elapsed=9.6s strict_pass=None final_cosine=1.0 coverage E/N/P=10/0/1 sched_pkts=1695 dyn_pkts=2740 retired=3210 bytes L/W=7296/640 flops=7863.0
+=== gpt2_attn baseline 17:25:59
+run_dir: /Users/robertzhang/Documents/GitHub/aihw/poster-exp/four-scratchpad/runs/gpt2_attn__4sp-baseline__20261117-0125
+returncode=0 elapsed=16.9s strict_pass=None final_cosine=0.999998627282549 coverage E/N/P=15/0/5 sched_pkts=2785 dyn_pkts=25630 retired=32873 bytes L/W=78208/30720 flops=448208.0
+=== gpt2_attn double_buffer 17:26:18
+run_dir: /Users/robertzhang/Documents/GitHub/aihw/poster-exp/four-scratchpad/runs/gpt2_attn__4sp-double_buffer__20261117-0126
+returncode=0 elapsed=15.6s strict_pass=None final_cosine=0.999998627282549 coverage E/N/P=15/0/5 sched_pkts=2773 dyn_pkts=25192 retired=32411 bytes L/W=77824/30720 flops=448166.0
+=== gpt2_attn four_sp 17:26:35
+run_dir: /Users/robertzhang/Documents/GitHub/aihw/poster-exp/four-scratchpad/runs/gpt2_attn__4sp-four_sp__20261117-0126
+returncode=0 elapsed=15.1s strict_pass=None final_cosine=0.999998627282549 coverage E/N/P=15/0/5 sched_pkts=2989 dyn_pkts=25228 retired=32447 bytes L/W=77824/30720 flops=448166.0
+=== gpt2_block baseline 17:26:51
+run_dir: /Users/robertzhang/Documents/GitHub/aihw/poster-exp/four-scratchpad/runs/gpt2_block__4sp-baseline__20261117-0126
+returncode=0 elapsed=22.0s strict_pass=None final_cosine=0.9999956954992844 coverage E/N/P=21/1/7 sched_pkts=3918 dyn_pkts=50553 retired=64589 bytes L/W=162688/61440 flops=1018779.0
+=== gpt2_block double_buffer 17:27:15
+run_dir: /Users/robertzhang/Documents/GitHub/aihw/poster-exp/four-scratchpad/runs/gpt2_block__4sp-double_buffer__20261117-0127
+returncode=0 elapsed=21.1s strict_pass=None final_cosine=0.9999956954992844 coverage E/N/P=21/1/7 sched_pkts=3902 dyn_pkts=49375 retired=63355 bytes L/W=155648/55296 flops=1018633.0
+=== gpt2_block four_sp 17:27:38
+run_dir: /Users/robertzhang/Documents/GitHub/aihw/poster-exp/four-scratchpad/runs/gpt2_block__4sp-four_sp__20261117-0127
+returncode=0 elapsed=21.0s strict_pass=None final_cosine=0.9999956954992844 coverage E/N/P=21/1/7 sched_pkts=4190 dyn_pkts=49477 retired=63457 bytes L/W=155648/55296 flops=1018636.0
+=== alexnet_small baseline 17:28:00
+run_dir: /Users/robertzhang/Documents/GitHub/aihw/poster-exp/four-scratchpad/runs/alexnet_small__4sp-baseline__20261117-0128
+returncode=0 elapsed=20.6s strict_pass=None final_cosine=0.9999991719650552 coverage E/N/P=21/0/4 sched_pkts=3720 dyn_pkts=101215 retired=119805 bytes L/W=97652/9276 flops=3124918.0
+=== alexnet_small double_buffer 17:28:23
+run_dir: /Users/robertzhang/Documents/GitHub/aihw/poster-exp/four-scratchpad/runs/alexnet_small__4sp-double_buffer__20261117-0128
+returncode=0 elapsed=21.3s strict_pass=None final_cosine=0.9999991719650552 coverage E/N/P=21/0/4 sched_pkts=3926 dyn_pkts=98421 retired=117227 bytes L/W=97120/9128 flops=3125124.0
+=== alexnet_small four_sp 17:28:46
+run_dir: /Users/robertzhang/Documents/GitHub/aihw/poster-exp/four-scratchpad/runs/alexnet_small__4sp-four_sp__20261117-0128
+returncode=0 elapsed=27.4s strict_pass=None final_cosine=0.9999991719650552 coverage E/N/P=21/0/4 sched_pkts=4214 dyn_pkts=98802 retired=117608 bytes L/W=97120/9128 flops=3125046.0
+=== done 17:29:23

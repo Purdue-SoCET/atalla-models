@@ -1,0 +1,11 @@
+Traceback (most recent call last):
+  File "/Users/robertzhang/Documents/GitHub/aihw/poster-exp/four-scratchpad/tests/kernels/test_gemm_schedule.py", line 276, in <module>
+    _sim_child(_M, _N, _K, sys.argv[5], sys.argv[6], sys.argv[7], sys.argv[8])
+  File "/Users/robertzhang/Documents/GitHub/aihw/poster-exp/four-scratchpad/tests/kernels/test_gemm_schedule.py", line 210, in _sim_child
+    mem, EU = run_graph._run_emulator(str(in_path), str(work), tag)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/robertzhang/Documents/GitHub/aihw/poster-exp/four-scratchpad/atalla-graph/run_graph.py", line 135, in _run_emulator
+    run_emulator(
+  File "/Users/robertzhang/Documents/GitHub/aihw/poster-exp/base/functional_sim/src/functional_sim.py", line 375, in run
+    raise ValueError(f"Unsupported scratchpad sid for vreg.ld: {sid}")
+ValueError: Unsupported scratchpad sid for vreg.ld: 2

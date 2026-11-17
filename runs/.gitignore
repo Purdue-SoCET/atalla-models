@@ -1,0 +1,4 @@
+*/out/
+*.npy
+oldsim_check/**/*.in
+oldsim_check/*.in

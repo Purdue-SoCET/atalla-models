@@ -211,6 +211,8 @@ def _sim_child(M: int, N: int, K: int, sched: str, a_path: str, w_path: str, out
     C = run_graph._read_bf16(mem, C_GMEM, M * N).reshape(M, N)
     np.save(work / "C.npy", C)
     perf = dict(EU.perf_metrics.metrics) if hasattr(EU, "perf_metrics") else {}
+    (work / "regions.json").write_text(json.dumps(
+        {"A": A_GMEM, "W": W_GMEM, "C": C_GMEM, "Z": Z_GMEM}))
     (work / "perf.json").write_text(json.dumps({k: v for k, v in perf.items()
                                                 if isinstance(v, (int, float))}))
 
