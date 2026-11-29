@@ -9,7 +9,7 @@ from .common import ADDR_TABLE, TILE, sdma_ctl_val, sdma_ctl_expr
 from .gemm import gemm_c
 from .relu import relu_c
 from .softmax import softmax_c, softmax_c_batched
-from .maxpool import maxpool_c
+from .maxpool import maxpool_c, maxpool_tiling
 from .add import add_c
 from .mul import mul_c
 from .layernorm import layernorm_c

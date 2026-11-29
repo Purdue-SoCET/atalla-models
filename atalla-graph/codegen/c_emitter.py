@@ -40,6 +40,7 @@ from __future__ import annotations
 import importlib.util
 import math
 import os
+import re
 import struct
 from collections import Counter
 import subprocess
@@ -91,6 +92,7 @@ _relu_c = _ek.relu_c
 _softmax_c = _ek.softmax_c
 _softmax_c_batched = _ek.softmax_c_batched
 _maxpool_c = _ek.maxpool_c
+_maxpool_tiling = _ek.maxpool_tiling
 _add_c = _ek.add_c
 _mul_c = _ek.mul_c
 _layernorm_c = _ek.layernorm_c
@@ -914,7 +916,7 @@ def emit_maxpool(node: Node, input_data: np.ndarray, tc: TileConfig) -> LayerEmi
     out_shape = get_node_shape(node) or (1, C, H_out, W_out)
     out_elems = C * H_out * W_out
 
-    if W > 32:
+    if p.get("use_numpy"):
         em = LayerEmission()
         em.skip_emulator = True
         data_nchw = flat[:total].reshape(1, C, H, W)
@@ -962,8 +964,10 @@ def emit_maxpool(node: Node, input_data: np.ndarray, tc: TileConfig) -> LayerEmi
     em.output_shape = (C, H_out, W)
     em.maxpool_post = dict(C=C, H_out=H_out, W=W, W_out=W_out,
                            pool=pool, stride=stride, final_shape=out_shape)
+    tiling = _maxpool_tiling(H, W, pool, stride)
     em.layer_metrics = {
         "map_kind": "maxpool",
+        "maxpool_tiles_per_channel": int(tiling["tiles_per_channel"]),
         "map_C": int(C),
         "map_H": int(H),
         "map_W": int(W),
@@ -1638,7 +1642,46 @@ def compile_c(c_source: str, work_dir: str, tag: str) -> str:
             f"ppci compile failed for {tag}:\n{result.stderr[-2000:]}"
         )
 
-    return Path(s_path).read_text()
+    asm = Path(s_path).read_text()
+    check_scalar_immediates(asm, tag)
+    return asm
+
+
+# Scalar I-type instructions carry a signed 12-bit immediate (functional_sim
+# decode: ``sign_extend(get_bits(instr, 34, 23), 12)``), but the ppci atalla
+# backend selects them for any constant < 4096 (``instructions.py``,
+# ``condition=lambda t: ... .value < 4096``). ``addi_s x, x, 2048`` therefore
+# executes as ``- 2048``. Refuse to run such code instead of producing garbage.
+_IMM12_RE = re.compile(
+    r"^\s*((?:addi|subi|muli|divi|andi|ori|xori|modi)_s)\s+x\d+\s*,\s*x\d+\s*,\s*(-?\d+)\s*$",
+    re.MULTILINE,
+)
+
+
+def find_imm12_overflows(asm_text: str) -> list:
+    """Return ``(mnemonic, imm)`` for scalar I-type ops whose immediate does not
+    fit the signed 12-bit field (i.e. would be sign-wrapped by the decoder)."""
+    bad = []
+    for m in _IMM12_RE.finditer(asm_text):
+        imm = int(m.group(2))
+        if not -2048 <= imm <= 2047:
+            bad.append((m.group(1), imm))
+    return bad
+
+
+def check_scalar_immediates(asm_text: str, tag: str) -> None:
+    if os.environ.get("ATALLA_ALLOW_IMM12_OVERFLOW", "0") == "1":
+        return
+    bad = find_imm12_overflows(asm_text)
+    if bad:
+        shown = ", ".join(f"{mn} {imm}" for mn, imm in bad[:6])
+        raise RuntimeError(
+            f"{tag}: compiler emitted {len(bad)} scalar immediate(s) outside the signed "
+            f"12-bit range [-2048, 2047] ({shown}); the emulator/RTL would execute them "
+            "sign-wrapped (e.g. 2048 -> -2048). Materialise the constant in an int local "
+            "so the kernel uses a register operand (see docs/maxpool_multichannel_fix.md). "
+            "Set ATALLA_ALLOW_IMM12_OVERFLOW=1 to bypass this check."
+        )
 
 
 def compile_and_assemble(emission: LayerEmission, work_dir: str,

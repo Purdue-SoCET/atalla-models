@@ -231,9 +231,28 @@ def _plan_maxpool(node: Node, gm: GraphModule) -> TileConfig:
     H = input_shape[2] if input_shape and len(input_shape) == 4 else 1
     W = input_shape[3] if input_shape and len(input_shape) == 4 else 1
 
+    if mod is not None and isinstance(mod, nn.MaxPool2d):
+        extras = dict(padding=mod.padding, dilation=mod.dilation, ceil_mode=mod.ceil_mode)
+    else:
+        extras = dict(
+            padding=node.args[3] if len(node.args) > 3 else node.kwargs.get("padding", 0),
+            dilation=node.args[4] if len(node.args) > 4 else node.kwargs.get("dilation", 1),
+            ceil_mode=node.args[5] if len(node.args) > 5 else node.kwargs.get("ceil_mode", False),
+        )
+    _flat = lambda v: tuple(v) if isinstance(v, (tuple, list)) else (v,)
+    if any(x != 0 for x in _flat(extras["padding"])) or any(x != 1 for x in _flat(extras["dilation"])) \
+            or extras["ceil_mode"]:
+        raise NotImplementedError(
+            f"maxpool node {node.name}: padding={extras['padding']} dilation={extras['dilation']} "
+            f"ceil_mode={extras['ceil_mode']} is not supported by the maxpool kernel or its NumPy "
+            "fallback (only padding=0, dilation=1, ceil_mode=False)"
+        )
+
     H_out = (H - pool) // stride + 1
     W_out = (W - pool) // stride + 1
-    use_numpy = (W > VL)
+    # The kernel tiles rows and columns, so any H/W runs on the emulator. The
+    # only hard limit is that one pooling window fits in the 32-row scratchpad.
+    use_numpy = (pool > VL)
 
     return TileConfig(
         kernel_type="maxpool",
@@ -242,6 +261,8 @@ def _plan_maxpool(node: Node, gm: GraphModule) -> TileConfig:
             pool=pool, stride=stride,
             H_out=H_out, W_out=W_out,
             use_numpy=use_numpy,
+            **({"numpy_reason": f"maxpool pool={pool} > {VL}: window does not fit one scratchpad"}
+               if use_numpy else {}),
         ),
     )
 
