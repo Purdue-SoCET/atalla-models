@@ -11,7 +11,8 @@ Outputs (under --out-root/<model>__<tag>__<YYYYMMDD-HHMM>/):
     config.json    provenance + exact command
     metrics.json   raw run_graph.py --metrics-json output
     layers.csv     raw run_graph.py --layer-metrics-csv output
-    summary.json   Sprint-2 columns + per-layer rows (null for missing keys)
+    summary.json   Sprint-2 columns + per-layer rows (null for missing keys);
+                   carries "schema_version" (field table: docs/benchmark_metrics.md)
     out/           run_graph.py --out-dir artifacts (graph, .c, .s, .in ...)
 
 Example:
@@ -55,6 +56,13 @@ BACKEND_BUCKET = {
     "torch": "passthrough",
     "ref": "passthrough",
 }
+
+# Version of the summary.json layout. Field table and bump rules:
+# docs/benchmark_metrics.md ("summary.json schema"). Bump MINOR when a field is
+# added, MAJOR when a field is removed, renamed or changes meaning/units.
+# Run folders written before 2026-11-29 have no "schema_version" key; readers
+# should treat a missing key as "0" (same fields as 1.0 minus the key itself).
+SUMMARY_SCHEMA_VERSION = "1.0"
 
 RETIRED_CLASSES = [
     "branch_control", "sdma", "scalar_mem", "scalar_alu",
@@ -183,6 +191,7 @@ def summarize(metrics: dict, config: dict) -> dict:
     dyn_pk = agg.get("total_emu_packets")
     retired = agg.get("total_emu_instructions_retired")
     s = {
+        "schema_version": SUMMARY_SCHEMA_VERSION,
         "run_id": config.get("run_id"),
         "model": config.get("model"),
         "model_class": metrics.get("model"),

@@ -14,7 +14,7 @@ each metric so a row can be traced back to the raw file.
 ## How a run is produced
 
 ```
-cd atalla-models-rz
+cd atalla-models        # repo root, submodules at the pins
 python bench/run_benchmark.py --model basic --tag strict-chained --seed 42 --extra-args="--strict-end"
 python bench/build_workbook.py
 ```
@@ -43,10 +43,10 @@ It writes to `docs/baselines/<model>__<tag>__<YYYYMMDD-HHMM>/`:
 | `summary.json` | Sprint-2 columns (below) + `layers[]` rows + `provenance` block; missing keys are `null`, never an error |
 | `out/` | graph dump, generated `.c`, assembled `.s`, `.in` inputs, sim `*_mem.out` / `*_perf.out` per kernel |
 
-If `run_graph.py` does not accept `--seed` (it is being added on the `robert`
-branch), the harness retries without it and records a note; `seed` in
-`summary.json` is then the effective seed (`run_graph.py` hard-codes
-`torch.manual_seed(42)`), `seed_requested` is what was asked for.
+`run_graph.py` on `main` accepts `--seed` (default 0). For older checkouts
+whose `run_graph.py` rejects `--seed`, the harness retries without it and
+records a note; `seed` in `summary.json` is then the effective seed (42, which
+those versions hard-coded) and `seed_requested` is what was asked for.
 
 ## Metric definitions
 
@@ -107,7 +107,7 @@ latter never appear in `km[]`, which is why `stats` is the authoritative source.
 
 | Metric | Functional-sim value | Meaning | Why it matters |
 |---|---|---|---|
-| FLOPs | `agg.total_flops -> flops` | FLOPs derived from op geometry (2·M·N·K for GEMM, elementwise counts for vector/scalar ops), summed over emulated nodes | Numerator of arithmetic intensity |
+| FLOPs | `agg.total_flops -> flops` | Floating-point operations counted by the functional sim as instructions execute (`2·m·n·k` per executed `gemm` instruction, plus executed vector and scalar FP operations), summed over emulated nodes | Numerator of arithmetic intensity |
 | FLOPs by class | `Σ km[].flops_matmul / flops_vector / flops_scalar -> flops_matmul / flops_vector / flops_scalar` | Split by systolic (GEMM) / vector / scalar unit | Which unit the model stresses |
 | Arithmetic intensity | `agg.aggregate_arithmetic_intensity -> arithmetic_intensity` | `flops / (bytes_loaded + bytes_written)` | Roofline x-axis |
 | FLOPs per dynamic packet | `flops / dyn_packets -> flops_per_dyn_packet` (harness-derived) | useful work per issued bundle | cheap efficiency indicator |
@@ -128,6 +128,76 @@ latter never appear in `km[]`, which is why `stats` is the authoritative source.
 | `cycles`, `stalls` | `null` — **not measured**. The functional sim has no cycle, latency or stall model. |
 | `elapsed_s_run_graph`, `elapsed_s_wall` | host wall-clock seconds of the Python pipeline; **not** a hardware metric |
 
+## `summary.json` schema
+
+`summary.json` carries `"schema_version"` (first key). Current version: **1.0**
+(`SUMMARY_SCHEMA_VERSION` in `bench/run_benchmark.py`).
+
+| Version | Date | Change |
+|---|---|---|
+| (missing key, read as `0`) | 2026-11-04 | The 18 run folders in `docs/baselines/` and every run written before 2026-11-29. Same fields as 1.0 without the key. |
+| `1.0` | 2026-11-29 | `schema_version` added. No field removed, renamed or redefined. |
+
+Rules: bump the minor number when a field is added; bump the major number when
+a field is removed, renamed, or changes meaning or units. A reader that sees a
+higher major number than it knows must refuse the file instead of guessing.
+`metrics.json` (raw `run_graph.py` output) and `config.json` are not versioned;
+`summary.json` is the only file other tools should parse. `bench/test_run_benchmark.py`
+fails if the table below and the keys written by `summarize()` drift apart.
+
+Every field may be `null` when the run did not produce it (failed run, flag not
+set); a missing metric is never an error and never a zero.
+
+<!-- summary-schema-begin -->
+| Field | Type | Unit | Meaning |
+|---|---|---|---|
+| `schema_version` | string | - | layout version of this file, `"MAJOR.MINOR"` |
+| `run_id` | string | - | run folder name, `<model>__<tag>__<YYYYMMDD-HHMM>` (UTC) |
+| `model` | string | - | `--model` name given to `run_graph.py` |
+| `model_class` | string | - | Python class of the traced module |
+| `tag` | string | - | free-text configuration label from `--tag` |
+| `scale` | number or null | - | AlexNetSmall channel scale; null for other models |
+| `seed` | int | - | effective torch/numpy seed for weights and input |
+| `seed_requested` | int or null | - | seed passed on the command line |
+| `validate_inputs` | string | - | `chained` or `oracle` |
+| `flags` | string | - | extra `run_graph.py` arguments followed by ` KEY=VAL` for each `--env` |
+| `timestamp_utc` | string | ISO 8601 | start time of the run |
+| `strict_pass` | bool or null | - | result of the `--strict-end` gate; null when the flag was not given |
+| `strict_fail_reasons` | list of string or null | - | one entry per violated threshold |
+| `run_returncode` | int | - | exit code of `run_graph.py` |
+| `final_cosine` | number | - | cosine similarity, final emulated output vs BF16 PyTorch |
+| `rel_l2` | number | - | relative L2 error of the final output |
+| `rel_max` | number | - | max abs error divided by max abs reference, final output |
+| `max_abs_error` | number | output units | worst element of the final output |
+| `sched_packets` | int | packets | static packets in the compiled programs, summed over emulated nodes |
+| `sched_slots_filled` | int | instruction slots | non-nop slots in those packets |
+| `dyn_packets` | int | packets | packets issued by the functional sim |
+| `retired_instructions` | int | instructions | slot-instructions retired at run time |
+| `static_fill` | number | fraction 0-1 | `sched_slots_filled / (4 * sched_packets)` |
+| `dynamic_fill` | number | fraction 0-1 | `retired_instructions / (4 * dyn_packets)` |
+| `sched_slot_histogram` | object | packets | `{slots_filled: packet_count}` for 0 to 4 slots |
+| `bytes_loaded` | int | bytes | SDMA DRAM-to-scratchpad traffic (2 bytes per BF16 element) |
+| `bytes_written` | int | bytes | SDMA scratchpad-to-DRAM traffic |
+| `bytes_loaded_sp0`, `bytes_loaded_sp1` | int | bytes | `bytes_loaded` split by scratchpad |
+| `bytes_stored_sp0`, `bytes_stored_sp1` | int | bytes | `bytes_written` split by scratchpad |
+| `bytes_total` | int | bytes | `bytes_loaded + bytes_written` |
+| `flops` | number | FP operations | simulator FLOP counter summed over emulated nodes |
+| `flops_matmul`, `flops_vector`, `flops_scalar` | number or null | FP operations | `flops` split by systolic / vector / scalar unit |
+| `flops_per_dyn_packet` | number | FP operations per packet | `flops / dyn_packets` |
+| `arithmetic_intensity` | number | FP operations per byte | `flops / bytes_total` |
+| `emulated_layer_count` | int | nodes | nodes with a `layers[]` row; equals `coverage_emulated` |
+| `coverage_emulated`, `coverage_numpy`, `coverage_passthrough` | int | nodes | graph nodes run on the functional sim / on the NumPy reference / passed through |
+| `coverage_total_nodes` | int | nodes | nodes in the lowered FX graph, including placeholders and attributes |
+| `coverage_source` | string | - | `metrics.stats` (authoritative) or `kernel_metrics.backend` (fallback) |
+| `backend_values_seen` | object | nodes | count of each `backend` label among `layers[]` |
+| `dyn_retired_<c>` | int | instructions | retired instructions of class `<c>`: `branch_control`, `sdma`, `scalar_mem`, `scalar_alu`, `vector_mem`, `vector_alu`, `gemm_systolic`, `move_convert`; the eight sum to `retired_instructions` |
+| `elapsed_s_run_graph`, `elapsed_s_wall` | number | seconds (host) | Python wall-clock time; not a hardware metric |
+| `cycles`, `stalls` | null | - | always null: the functional sim has no timing model |
+| `layers` | list of object | - | one row per emulated node: `node`, `op`, `backend`, `shape`, `elems`, `cos_sim`, `rel_l2`, `rel_max`, `max_abs_error`, `sched_packets`, `dyn_packets`, `retired_instructions`, `static_fill`, `bytes_*`, `flops*`, `arithmetic_intensity`, `map_kind`, `dyn_retired_<c>`, with the units above |
+| `provenance` | object | - | `atalla_models_sha`, `atalla_models_branch`, `compiler_sha`, `functional_sim_sha`, `python`, `torch`, `numpy`, `hostname`. `dirty` flags and the full command are in `config.json` |
+| `notes` | list of string | - | harness remarks (for example a rejected `--seed`) |
+<!-- summary-schema-end -->
+
 ## Functional-sim limitations
 
 * **Counts only, no timing.** The simulator retires packets and instructions
@@ -135,16 +205,24 @@ latter never appear in `km[]`, which is why `stats` is the authoritative source.
   packets are an *issue-slot* proxy, not cycles. Nothing in this table can be
   turned into seconds or throughput without a cycle model.
 * **Legacy `compile_asm` packetizer vs compiler `-p` path are not comparable.**
-  `run_graph.py` schedules through the in-tree pipeline (`c_emitter` → ppci
-  `-p` packetized assembly). Numbers produced by the older standalone
-  `compile_asm` packetizer in `aihw-ppci-compiler` use a different bundling
-  policy and different `sched_packets` / fill values. Only compare rows whose
-  `compiler_sha` matches and that went through the same path (all rows in
-  `docs/baselines/` use `run_graph.py`).
+  `run_graph.py` compiles each node with `python -m ppci atalla_cc -S` and
+  packetizes the assembly with the legacy scheduler
+  `functional_sim/build_compiler.compile_asm` (`c_emitter.compile_and_assemble`).
+  The compiler team's CI, `tests/kernels/`, atalla-sim and RTL use the
+  compiler's own packetizer (`atalla_cc -p`, then `build_compiler --prepacked`),
+  which bundles differently. `sched_packets`, `dyn_packets` and fill values
+  from this harness therefore cannot be compared with packet counts from those
+  flows. Only compare rows whose `compiler_sha` and `functional_sim_sha` match
+  and that went through the same path (all rows in `docs/baselines/` use
+  `run_graph.py`).
 * **Chained vs oracle.** See *Validate-inputs mode* above; baseline rows are
   `chained`.
-* **FLOPs are analytic**, derived from the op geometry, not counted by the
-  simulator; they are the same for every backend.
+* **FLOPs are simulator counters**, incremented when arithmetic instructions
+  execute (`functional_sim/src/components/gemm.py`, `execute.py`). They depend
+  on the kernel and schedule (for example `basic` is 7,884 with the baseline
+  GEMM schedule and 7,863 with `double_buffer`) and on the compiler/sim
+  revision. Nodes that run on NumPy or pass through contribute zero, so FLOPs
+  of rows with different E/N/P coverage are not comparable.
 * **Byte counts are DMA bytes** between external memory and the scratchpads.
   Scratchpad-internal reads/writes and register traffic are not counted.
 * **Coverage is node-level.** A single passthrough node can hide most of the
