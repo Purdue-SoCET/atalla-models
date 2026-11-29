@@ -1641,17 +1641,69 @@ def compile_c(c_source: str, work_dir: str, tag: str) -> str:
     return Path(s_path).read_text()
 
 
+PACKETIZERS = ("legacy", "compiler")
+PACKETIZER_ENV = "ATALLA_PACKETIZER"
+
+
+def packetizer_choice() -> str:
+    """Packetizer selected by ``ATALLA_PACKETIZER`` (unset/empty = ``legacy``).
+
+    ``legacy``   ``build_compiler.compile_asm`` -> ``schedule_program``.  This is
+                 the scheduler every committed baseline used.  It only limits a
+                 packet to one vector op and one memory op, so its packets can
+                 put several scalar-ALU ops in one row, which the compiler's
+                 ``ci/packet_legality.py`` rejects (functional-unit limit
+                 ``ALU.S`` = 1).  Counts from it are not RTL-legal schedules.
+    ``compiler`` ``build_compiler.compile_packetized_asm`` -> the compiler's own
+                 ``ppci.arch.atalla.packetizer`` (functional-unit, register-file
+                 read-port and latency aware; the same packetizer ``atalla_cc -p``
+                 uses).  Packets pass ``ci/packet_legality.py``.
+    """
+    v = os.environ.get(PACKETIZER_ENV, "").strip().lower()
+    if not v:
+        return "legacy"
+    if v not in PACKETIZERS:
+        raise ValueError(f"{PACKETIZER_ENV}={v!r}: expected one of {', '.join(PACKETIZERS)}")
+    return v
+
+
+def _use_in_tree_ppci() -> None:
+    """Make the in-process ``ppci`` import resolve to ``_COMPILER``.
+
+    ``compile_packetized_asm`` imports ``ppci.arch.atalla.packetizer`` in this
+    process.  A venv with an editable ppci from another checkout would silently
+    packetize with that checkout's rules, so pin the import to the same compiler
+    tree ``compile_c`` uses and fail loudly on a mismatch.
+    """
+    root = str(_COMPILER.resolve())
+    if root not in sys.path:
+        sys.path.insert(0, root)
+    import ppci  # noqa: PLC0415
+    got = Path(ppci.__file__).resolve().parent.parent
+    if got != _COMPILER.resolve():
+        raise RuntimeError(
+            f"{PACKETIZER_ENV}=compiler needs ppci from {root} but it was already "
+            f"imported from {got}; run with PYTHONPATH={root}"
+        )
+
+
 def compile_and_assemble(emission: LayerEmission, work_dir: str,
                          tag: str) -> str:
     """Compile C source (if present) or use pre-built instr_text.
 
-    Uses ``build_compiler.compile_asm()``: asm expansion, **``schedule_program``**
-    (latency + VLIW port/hazard rules), and encoding into the ``.in`` instruction
-    image — not packetization inside ``functional_sim.run``.
+    Default (``ATALLA_PACKETIZER`` unset): ``build_compiler.compile_asm()``: asm
+    expansion, **``schedule_program``** and encoding into the ``.in`` instruction
+    image — not packetization inside ``functional_sim.run``.  With
+    ``ATALLA_PACKETIZER=compiler`` the compiler's packetizer schedules the same
+    assembly instead (see ``packetizer_choice``).
     """
     if emission.c_source:
         raw_s = compile_c(emission.c_source, work_dir, tag)
-        in_content, _ready, packets = _bc.compile_asm(raw_s)
+        if packetizer_choice() == "compiler":
+            _use_in_tree_ppci()
+            in_content, _ready, packets = _bc.compile_packetized_asm(raw_s)
+        else:
+            in_content, _ready, packets = _bc.compile_asm(raw_s)
         n_pkt = len(packets)
         n_slot = sum(len(p) for p in packets)
         emission.sched_packets = n_pkt
