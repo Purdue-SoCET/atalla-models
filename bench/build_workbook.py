@@ -53,6 +53,7 @@ BASELINE_COLS = [
     ("Sched pkts", "sched_packets", "#,##0"),
     ("Stall rows", "sched_packets_empty", "#,##0"),
     ("Dyn pkts", "dyn_packets", "#,##0"),
+    ("Dyn pkts non-NOP", "dyn_packets_non_nop", "#,##0"),
     ("Retired instrs", "retired_instructions", "#,##0"),
     ("Static fill", "static_fill", "0.0%"),
     ("Dynamic fill", "dynamic_fill", "0.0%"),
@@ -310,12 +311,13 @@ def build(baselines: Path, xlsx: Path, readme: Path) -> int:
           "whether every packet row passed the compiler's `ci/packet_legality.py` (`n/a` = the run "
           "predates the check and used the legacy packetizer: not RTL-legal). Packet counts are only "
           "comparable between rows with the same packetizer. `Stall rows` are the all-NOP latency rows "
-          "included in `Sched pkts`. See `docs/packet_legality.md`.", ""]
+          "included in `Sched pkts`; `Dyn pkts non-NOP` is `Dyn pkts` without the executed stall rows "
+          "(the packets a pipeline issues). See `docs/packet_legality.md`.", ""]
     md_cols = [c for c in BASELINE_COLS if c[1] in (
         "model_config", "strict_pass", "coverage_emulated", "coverage_numpy", "coverage_passthrough",
         "final_cosine", "rel_l2", "rel_max", "bytes_loaded", "bytes_written", "flops",
         "arithmetic_intensity", "packetizer", "packet_rtl_legal", "packet_violating_rows",
-        "sched_packets", "sched_packets_empty", "dyn_packets", "retired_instructions",
+        "sched_packets", "sched_packets_empty", "dyn_packets", "dyn_packets_non_nop", "retired_instructions",
         "static_fill", "dynamic_fill", "timestamp_utc", "seed", "scale",
         "prov_atalla_models_sha", "prov_compiler_sha", "prov_functional_sim_sha", "run_id")]
 

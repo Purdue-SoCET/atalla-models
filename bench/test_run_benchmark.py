@@ -29,6 +29,7 @@ METRICS = {
     "end_to_end": {"cos_sim": 1.0, "rel_l2_error": 0.0, "rel_max_abs_error": 0.0, "max_abs_error": 0.0},
     "aggregate_metrics": {
         "total_sched_packets": 10, "total_sched_slots_filled": 12, "total_emu_packets": 20,
+        "total_emu_packets_non_nop": 15, "sched_packets_empty": 3,
         "total_emu_instructions_retired": 24, "aggregate_static_slot_efficiency": 0.3,
         "aggregate_dynamic_slot_efficiency": 0.3, "total_bytes_loaded": 128, "total_bytes_written": 64,
         "total_bytes_memory_traffic": 192, "total_flops": 100, "aggregate_arithmetic_intensity": 100 / 192,
@@ -75,6 +76,7 @@ def test_summary_values_and_rollups():
     assert s["dyn_retired_scalar_alu"] == 7 and s["dyn_retired_sdma"] is None
     assert s["cycles"] is None and s["stalls"] is None  # functional sim: never a number
     assert [r["dyn_packets"] for r in s["layers"]] == [12, 8]
+    assert (s["dyn_packets"], s["dyn_packets_non_nop"], s["sched_packets_empty"]) == (20, 15, 3)
     assert s["provenance"]["compiler_sha"] == "b" * 40
     json.dumps(s)  # must be JSON-serialisable
 

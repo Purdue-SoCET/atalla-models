@@ -258,6 +258,10 @@ def _aggregate_kernel_metrics(kernel_metrics: list) -> Dict:
         )
         for k in emus
     )
+    emu_pkts_non_nop = sum(
+        int(k.get("packets_executed_non_nop", k.get("packets_executed", k.get("packets", 0))))
+        for k in emus
+    )
     mem_b = tot_bl + tot_bw
     hist: Counter = Counter()
     for k in emus:
@@ -277,6 +281,8 @@ def _aggregate_kernel_metrics(kernel_metrics: list) -> Dict:
         "total_sched_packets": tot_pkt,
         "total_sched_slots_filled": tot_slot,
         "total_emu_packets": emu_pkts,
+        # Executed packets that carry an instruction (total_emu_packets minus executed stall rows).
+        "total_emu_packets_non_nop": emu_pkts_non_nop,
         "total_emu_instructions_retired": emu_ins,
         "total_bytes_loaded": tot_bl,
         "total_bytes_written": tot_bw,
@@ -1415,6 +1421,9 @@ def run_validate(
             "instructions": ins,
             "packets_executed": pk,
             "instructions_executed": ins,
+            # Packets with at least one instruction: what a pipeline issues. The
+            # difference to packets_executed is all-NOP latency-stall rows.
+            "packets_executed_non_nop": int(pm.get("packets_executed_non_nop", pk)),
             "sched_packets": int(emission.sched_packets),
             "sched_slots_filled": int(emission.sched_slots_filled),
             "sched_slot_efficiency": float(emission.sched_slot_efficiency),

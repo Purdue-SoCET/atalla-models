@@ -138,7 +138,7 @@ latter never appear in `km[]`, which is why `stats` is the authoritative source.
 | (missing key, read as `0`) | 2026-11-04 | The 18 run folders in `docs/baselines/` and every run written before 2026-11-29. Same fields as 1.0 without the key. |
 | `1.0` | 2026-11-29 | `schema_version` added. No field removed, renamed or redefined. |
 | `1.1` | 2026-11-29 | `verdict` and `strict_enforced` added (strict end-to-end gate became the default). `strict_pass` is now measured on every chained run instead of only with `--strict-end`. No field removed or renamed. |
-| `1.2` | 2026-11-29 | Packet legality: `packetizer`, `packet_rtl_legal`, `packet_rows_checked`, `packet_violating_rows`, `packet_rule_counts`, `packet_legality`, `sched_packets_empty` and per-layer `packet_violating_rows` added. No field removed or renamed. **The default packetizer changed from `legacy` to `compiler`**, so `sched_packets`, `dyn_packets`, `static_fill` and `dynamic_fill` of a default 1.2 row are comparable with a row of version 1.1 or older only if that row was run with `ATALLA_PACKETIZER=compiler`. A violating or unaudited packet row is now a strict failure (`strict_fail_reasons` gets a `packet legality: ...` entry). |
+| `1.2` | 2026-11-29 | Packet legality: `packetizer`, `packet_rtl_legal`, `packet_rows_checked`, `packet_violating_rows`, `packet_rule_counts`, `packet_legality`, `sched_packets_empty`, `dyn_packets_non_nop` and per-layer `packet_violating_rows` / `dyn_packets_non_nop` added. No field removed or renamed. **The default packetizer changed from `legacy` to `compiler`**, so `sched_packets`, `dyn_packets`, `static_fill` and `dynamic_fill` of a default 1.2 row are comparable with a row of version 1.1 or older only if that row was run with `ATALLA_PACKETIZER=compiler`. A violating or unaudited packet row is now a strict failure (`strict_fail_reasons` gets a `packet legality: ...` entry). |
 
 Rules: bump the minor number when a field is added; bump the major number when
 a field is removed, renamed, or changes meaning or units. A reader that sees a
@@ -175,7 +175,8 @@ set); a missing metric is never an error and never a zero.
 | `max_abs_error` | number | output units | worst element of the final output |
 | `sched_packets` | int | packets | static packets in the compiled programs, summed over emulated nodes |
 | `sched_slots_filled` | int | instruction slots | non-nop slots in those packets |
-| `dyn_packets` | int | packets | packets issued by the functional sim |
+| `dyn_packets` | int | packets | packet rows executed by the functional sim, all-NOP stall rows included |
+| `dyn_packets_non_nop` | int or null | packets | executed packet rows that carry at least one instruction (`dyn_packets` minus executed stall rows). This is the number of packets a pipeline issues: atalla-sim's `issue: N packets` for the same image equals it (checked on the `basic` single program, 172,817). Use it, not `dyn_packets`, to compare packetizers. Null before 1.2 |
 | `retired_instructions` | int | instructions | slot-instructions retired at run time |
 | `static_fill` | number | fraction 0-1 | `sched_slots_filled / (4 * sched_packets)` |
 | `dynamic_fill` | number | fraction 0-1 | `retired_instructions / (4 * dyn_packets)` |
@@ -185,8 +186,8 @@ set); a missing metric is never an error and never a zero.
 | `packet_rtl_legal` | bool or null | - | true when every emulated image was audited with the compiler's `ci/packet_legality.py`, no row violates a rule, and the packetizer is not `legacy`. `legacy` is always false. Null before 1.2: **a row without this field must be treated as not RTL-legal** |
 | `packet_rows_checked` | int or null | packets | packet rows decoded and checked (equals `sched_packets`) |
 | `packet_violating_rows` | int or null | packets | rows that break at least one packet rule |
-| `packet_rule_counts` | object or null | packets | `{rule: rows}`; rules are `fu:<UNIT>` (more instructions for one functional unit than it takes per packet), `ports:scalar` / `ports:vector` / `ports:mask` (register-file read ports), `exclusion`, `unmodelled` (opcode without a resource model), `unparsed`. A row that breaks two rules counts under both |
-| `packet_legality` | object or null | - | the full block from `metrics.json`: the fields above plus `schema`, `checked`, `images`, `images_checked`, `images_with_violations`, `examples` (up to 5 offending rows) and `checker` (`name`, `compiler_sha`, `functional_sim_sha`, `rule_fingerprint`, `fu_limits`, `port_limits`). Rows are comparable on packet counts only when `packetizer` and `checker.rule_fingerprint` match |
+| `packet_rule_counts` | object or null | packets | `{rule: rows}`; rules are `fu:<UNIT>` (more instructions for one functional unit than it takes per packet), `ports:scalar` / `ports:vector` / `ports:mask` (register-file read ports), `rtl:EX1` / `rtl:EX2` / `rtl:lanes` (RTL units shared by several checker units: scalar ALU + control, divider + `mv.stm`, lane issue ports), `exclusion`, `unmodelled` (opcode without a resource model), `unparsed`. A row that breaks two rules counts under both |
+| `packet_legality` | object or null | - | the full block from `metrics.json`: the fields above plus `schema`, `checked`, `images`, `images_checked`, `images_with_violations`, `examples` (up to 5 offending rows) and `checker` (`name`, `compiler_sha`, `functional_sim_sha`, `rule_fingerprint`, `fu_limits`, `port_limits`, `rtl_shared_units`). Rows are comparable on packet counts only when `packetizer` and `checker.rule_fingerprint` match |
 | `bytes_loaded` | int | bytes | SDMA DRAM-to-scratchpad traffic (2 bytes per BF16 element) |
 | `bytes_written` | int | bytes | SDMA scratchpad-to-DRAM traffic |
 | `bytes_loaded_sp0`, `bytes_loaded_sp1` | int | bytes | `bytes_loaded` split by scratchpad |
@@ -204,7 +205,7 @@ set); a missing metric is never an error and never a zero.
 | `dyn_retired_<c>` | int | instructions | retired instructions of class `<c>`: `branch_control`, `sdma`, `scalar_mem`, `scalar_alu`, `vector_mem`, `vector_alu`, `gemm_systolic`, `move_convert`; the eight sum to `retired_instructions` |
 | `elapsed_s_run_graph`, `elapsed_s_wall` | number | seconds (host) | Python wall-clock time; not a hardware metric |
 | `cycles`, `stalls` | null | - | always null: the functional sim has no timing model |
-| `layers` | list of object | - | one row per emulated node: `node`, `op`, `backend`, `shape`, `elems`, `cos_sim`, `rel_l2`, `rel_max`, `max_abs_error`, `sched_packets`, `dyn_packets`, `retired_instructions`, `static_fill`, `bytes_*`, `flops*`, `arithmetic_intensity`, `map_kind`, `dyn_retired_<c>`, `packet_violating_rows`, with the units above |
+| `layers` | list of object | - | one row per emulated node: `node`, `op`, `backend`, `shape`, `elems`, `cos_sim`, `rel_l2`, `rel_max`, `max_abs_error`, `sched_packets`, `dyn_packets`, `retired_instructions`, `static_fill`, `bytes_*`, `flops*`, `arithmetic_intensity`, `map_kind`, `dyn_retired_<c>`, `dyn_packets_non_nop`, `packet_violating_rows`, with the units above |
 | `provenance` | object | - | `atalla_models_sha`, `atalla_models_branch`, `compiler_sha`, `functional_sim_sha`, `python`, `torch`, `numpy`, `hostname`. `dirty` flags and the full command are in `config.json` |
 | `notes` | list of string | - | harness remarks (for example a rejected `--seed`) |
 <!-- summary-schema-end -->

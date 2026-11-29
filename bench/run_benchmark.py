@@ -75,7 +75,8 @@ BACKEND_BUCKET = {
 # should treat a missing key as "0" (same fields as 1.0 minus the key itself).
 # 1.2 (2026-11-29): packetizer + packet-legality fields (packetizer, packet_rtl_legal,
 #   packet_rows_checked, packet_violating_rows, packet_rule_counts, packet_legality,
-#   sched_packets_empty, per-layer packet_violating_rows); the default packetizer
+#   sched_packets_empty, dyn_packets_non_nop, per-layer packet_violating_rows and
+#   dyn_packets_non_nop); the default packetizer
 #   changed from legacy to compiler, so packet counts are not comparable with <= 1.1
 #   rows unless those were run with ATALLA_PACKETIZER=compiler.
 SUMMARY_SCHEMA_VERSION = "1.2"
@@ -180,6 +181,7 @@ def layer_rows(metrics: dict) -> list[dict]:
             "max_abs_error": k.get("max_abs_error"),
             "sched_packets": k.get("sched_packets"),
             "dyn_packets": k.get("packets_executed", k.get("packets")),
+            "dyn_packets_non_nop": k.get("packets_executed_non_nop"),
             "retired_instructions": k.get("instructions_executed", k.get("instructions")),
             "static_fill": k.get("sched_slot_efficiency"),
             "bytes_loaded": k.get("bytes_loaded"),
@@ -236,6 +238,7 @@ def summarize(metrics: dict, config: dict) -> dict:
         "sched_packets": agg.get("total_sched_packets"),
         "sched_slots_filled": agg.get("total_sched_slots_filled"),
         "dyn_packets": dyn_pk,
+        "dyn_packets_non_nop": agg.get("total_emu_packets_non_nop"),
         "retired_instructions": retired,
         "static_fill": agg.get("aggregate_static_slot_efficiency"),
         "dynamic_fill": agg.get("aggregate_dynamic_slot_efficiency"),
@@ -432,6 +435,7 @@ def main(argv=None) -> int:
           f"{summary['coverage_emulated']}/{summary['coverage_numpy']}/{summary['coverage_passthrough']} "
           f"packetizer={summary['packetizer']} rtl_legal={summary['packet_rtl_legal']} "
           f"sched_pkts={summary['sched_packets']} dyn_pkts={summary['dyn_packets']} "
+          f"dyn_pkts_non_nop={summary['dyn_packets_non_nop']} "
           f"retired={summary['retired_instructions']} bytes L/W={summary['bytes_loaded']}/{summary['bytes_written']} "
           f"flops={summary['flops']}")
     for n in notes:
