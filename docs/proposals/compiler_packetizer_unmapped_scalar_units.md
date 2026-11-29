@@ -5,7 +5,7 @@ submodule; patch: `compiler_packetizer_unmapped_scalar_units.patch` (against a9f
 passes).
 
 **What.** `OP_TO_FU` (`packetizer.py:73-108`) has no entry for `slt.s`, `sltu.s`, `slti.s`, `sltui.s`,
-`slt.bf` and `mv.stm`. `packetize()` looks the unit up with `OP_TO_FU.get(...)` (`:293`), gets `None`, and
+`slt.bf` and `mv.stm`. `packetize()` looks the unit up with `OP_TO_FU.get(...)` (`:295`), gets `None`, and
 the "one instruction per scalar unit" test (`:296`) never applies to them. Two independent instructions
 that need the same execute unit are therefore placed in one packet.
 
