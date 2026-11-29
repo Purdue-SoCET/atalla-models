@@ -1,0 +1,52 @@
+# GEMM shapes for docs/gemm_schedule_cycle_study.md section 9.  MxNxK  class  (where it comes from)
+# --- census: every distinct shape the graph compiler emits for the 7 models (cycle_sim/gemm_census.py) ---
+1x32x32      census   basic, layernorm_smoke linear; ELF basic matmul
+32x32x32     census   vit_micro / gpt2_attn / gpt2_block projections, QK^T, PV
+32x64x32     census   vit_micro ff1
+32x32x64     census   vit_micro ff2
+32x128x32    census   gpt2_mlp / gpt2_block c_fc
+32x32x128    census   gpt2_mlp / gpt2_block c_proj
+1024x1x27    census   alexnet_small@0.01 conv1 (also ELF alexnet_small@0.01)
+256x1x9      census   alexnet_small@0.01 conv2
+64x3x9       census   alexnet_small@0.01 conv3
+64x2x27      census   alexnet_small@0.01 conv4
+64x2x18      census   alexnet_small@0.01 conv5
+1x40x32      census   alexnet_small@0.01 fc1
+1x40x40      census   alexnet_small@0.01 fc2
+1x10x40      census   alexnet_small@0.01 fc3
+1024x8x27    census   alexnet_small@0.125 conv1
+256x24x72    census   alexnet_small@0.125 conv2
+64x48x216    census   alexnet_small@0.125 conv3
+64x32x432    census   alexnet_small@0.125 conv4
+64x32x288    census   alexnet_small@0.125 conv5
+1x512x512    census   alexnet_small@0.125 fc1, fc2
+1x10x512     census   alexnet_small@0.125 fc3
+# --- census, ELF only: logical shapes of the atalla-inference shapes-triangle checkpoint (not gemm.py programs) ---
+1024x2x27    elf      shapes checkpoint conv1
+256x6x18     elf      shapes checkpoint conv2
+64x12x54     elf      shapes checkpoint conv3
+64x8x108     elf      shapes checkpoint conv4
+64x8x72      elf      shapes checkpoint conv5
+1x128x128    elf      shapes checkpoint fc1, fc2
+1x4x128      elf      shapes checkpoint fc3
+# --- sweep: M_tiles x K_tiles grid at N = 32 (32x32x32, 32x32x64, 32x32x128 are census rows above) ---
+64x32x32     sweep    grid Mt=2 Kt=1
+128x32x32    sweep    grid Mt=4 Kt=1 (tall)
+256x32x32    sweep    tall Mt=8 Kt=1
+64x32x64     sweep    grid Mt=2 Kt=2
+128x32x64    sweep    grid Mt=4 Kt=2
+64x32x128    sweep    grid Mt=2 Kt=4
+128x32x128   sweep    grid Mt=4 Kt=4
+32x32x256    sweep    wide Kt=8
+# --- sweep: square, and N variation ---
+64x64x64     sweep    square 64
+96x96x96     sweep    square 96
+128x128x128  sweep    square 128
+64x128x64    sweep    N=128 with Mt=2 Kt=2
+# --- sweep: edges that are not multiples of 32, and tiny M ---
+40x20x100    sweep    partial M, N, K (tests/kernels shape)
+48x40x72     sweep    partial M, N, K
+33x33x33     sweep    one element past a tile in every dimension
+2x32x32      sweep    tiny M
+2x64x64      sweep    tiny M, 2x2 N/K tiles
+2x32x128     sweep    tiny M, wide

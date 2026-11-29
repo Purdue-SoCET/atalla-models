@@ -13,8 +13,10 @@ DRAM layout is the one tests/kernels/test_gemm_schedule.py::_sim_child uses.
 
 Run with the atalla-models venv (only numpy needed):
   ~/.venvs/atalla/bin/python cycle_sim/gen_gemm.py --out cycle_runs/programs
-For atalla-sim >= 1.4 / functional_sim >= 30d9f2c (lw.vi shifts in at column 0):
-  ATALLA_GEMM_LWVI_ORDER=last ~/.venvs/atalla/bin/python cycle_sim/gen_gemm.py --out <dir>
+  ~/.venvs/atalla/bin/python cycle_sim/gen_gemm.py --out <dir> --shapes-file cycle_sim/shapes_2026-11-29.txt \
+      --schedules baseline,double_buffer,weight_stationary,auto
+The weight-load order defaults to last-to-first (ATALLA_GEMM_LWVI_ORDER=last), which is what
+atalla-sim >= 1.4 and functional_sim >= 30d9f2c need.
 """
 import argparse
 import importlib.util
@@ -55,13 +57,20 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
     ap.add_argument("--shapes", default="32x32x128,128x32x32")
-    ap.add_argument("--schedules", default="baseline,double_buffer,weight_stationary")
+    ap.add_argument("--shapes-file", help="text file, one MxNxK per line (text after the shape and # lines ignored); "
+                                          "overrides --shapes")
+    ap.add_argument("--schedules", default="baseline,double_buffer,weight_stationary",
+                    help="comma list; 'auto' writes the kernel auto_schedule() resolves to and records which")
     ap.add_argument("--seed", type=int, default=42)
     a = ap.parse_args()
     gemm, common = load_gemm()
     TILE, ADDR_TABLE = common.TILE, common.ADDR_TABLE
     out = Path(a.out)
-    for shape in a.shapes.split(","):
+    shapes = a.shapes.split(",")
+    if a.shapes_file:
+        shapes = [ln.split()[0] for ln in Path(a.shapes_file).read_text().splitlines()
+                  if ln.strip() and not ln.lstrip().startswith("#")]
+    for shape in shapes:
         M, N, K = (int(v) for v in shape.split("x"))
         rng = np.random.default_rng(a.seed)
         A = bf16_round(rng.standard_normal((M, K)).astype(np.float32))
@@ -99,7 +108,8 @@ def main():
             (d / "layout.json").write_text(json.dumps(dict(
                 M=M, N=N, K=K, schedule=sched, k_stride=ks, ADDR_TABLE=ADDR_TABLE,
                 A_GMEM=A_GMEM, W_GMEM=W_GMEM, C_GMEM=C_GMEM, Z_GMEM=Z_GMEM,
-                seed=a.seed, lwvi_order=gemm.lwvi_order(), traffic_model=gemm.gemm_traffic(M, N, K, sched)), indent=1))
+                seed=a.seed, lwvi_order=gemm.lwvi_order(), traffic_model=gemm.gemm_traffic(M, N, K, sched),
+                resolved_schedule=gemm.auto_schedule(M, N, K) if sched == "auto" else sched), indent=1))
             print(d)
 
 
