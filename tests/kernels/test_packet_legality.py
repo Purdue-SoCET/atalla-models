@@ -170,6 +170,50 @@ def test_explicit_legacy_run_passes_accuracy_but_is_stamped_not_legal():
     assert leg["packetizer"] == "legacy" and leg["rtl_legal"] is False and leg["violating_rows"] > 0
 
 
+_UNMAPPED = r"""
+# Independent pairs that need the same RTL unit, given to the compiler's packetizer.
+pairs = {"add.s + slt.s":   ["add.s x5, x6, x7", "slt.s x9, x10, x11"],
+         "addi.s + slti.s": ["addi.s x5, x6, 1", "slti.s x9, x10, 3"],
+         "add.bf + slt.bf": ["add.bf x5, x6, x7", "slt.bf x9, x10, x11"],
+         "div.s + mv.stm":  ["div.s x5, x6, x7", "mv.stm m1, x8"],
+         "add.s + sub.s":   ["add.s x5, x6, x7", "sub.s x9, x10, x11"]}      # control: mapped, split
+out = {}
+for name, ops in pairs.items():
+    text, packets, _ = ce.assemble_asm("main:\n" + "\n".join(ops) + "\nhalt.s\n", "compiler")
+    out[name] = {"co_issued": any(len(p) > 1 for p in packets),
+                 "audit": pl.audit_instr_text(text.split("\n.data")[0])}
+print(json.dumps(out))
+"""
+
+# Opcodes with no OP_TO_FU entry in ppci/arch/atalla/packetizer.py at a9f5d529: the
+# packetizer does not apply "one instruction per scalar unit" to them
+# (docs/proposals/compiler_packetizer_unmapped_scalar_units.md).
+KNOWN_PACKETIZER_GAPS = {"add.s + slt.s", "addi.s + slti.s", "add.bf + slt.bf", "div.s + mv.stm"}
+
+
+def test_audit_catches_illegal_packets_from_the_compiler_packetizer_itself():
+    """"Scheduled by the compiler" is not a proof of legality; the per-run audit is.
+
+    The pinned packetizer co-issues the pairs in KNOWN_PACKETIZER_GAPS.  None of
+    the seven benchmark models hits that (their audits are clean), but a kernel
+    change could, and then the strict verdict has to fail.  Whatever the
+    packetizer does, a co-issued pair must be flagged and a split pair must not.
+    """
+    out = json.loads(_child(_UNMAPPED))
+    for name, rec in out.items():
+        if rec["co_issued"]:
+            assert rec["audit"]["violating_rows"] == 1, (name, rec)
+        else:
+            assert rec["audit"]["violating_rows"] == 0, (name, rec)
+    assert not out["add.s + sub.s"]["co_issued"]
+    open_gaps = {name for name, rec in out.items() if rec["co_issued"]}
+    assert open_gaps == KNOWN_PACKETIZER_GAPS, (
+        f"compiler packetizer gaps changed: now {sorted(open_gaps)}, reviewed {sorted(KNOWN_PACKETIZER_GAPS)}. "
+        "If upstream fixed them, update KNOWN_PACKETIZER_GAPS, docs/packet_legality.md section 6 and "
+        "docs/proposals/compiler_packetizer_unmapped_scalar_units.md.")
+    assert out["div.s + mv.stm"]["audit"]["per_rule"] == {"rtl:EX2": 1}     # only RTL_SHARED_UNITS sees it
+
+
 # --------------------------------------------------------------------------- #
 # 2. pin-bump tripwire
 # --------------------------------------------------------------------------- #
