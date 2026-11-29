@@ -1,0 +1,729 @@
+{
+ "total_cycles": 4772253,
+ "static_packets_executed": 2378,
+ "by_function": [
+  {
+   "function": "atalla_stage_row",
+   "cycles": 2503292,
+   "issued": 931432,
+   "packets": 137,
+   "waits": {
+    "stall:hazard:scalar_alu": 879231,
+    "frontend:refill": 261405,
+    "stall:hazard:scalar_load": 201585,
+    "stall:hazard:move": 94070,
+    "stall:hazard:scalar_muldiv": 46048,
+    "stall:hazard:branch": 40493,
+    "stall:regfile": 27968,
+    "frontend:icache": 19634,
+    "stall:hazard:vector_lane": 1426
+   },
+   "share": 0.5245514016126136
+  },
+  {
+   "function": "atalla_extract_row",
+   "cycles": 722065,
+   "issued": 165888,
+   "packets": 158,
+   "waits": {
+    "frontend:icache": 306028,
+    "frontend:refill": 105309,
+    "stall:hazard:scalar_alu": 88007,
+    "stall:hazard:branch": 38805,
+    "stall:hazard:vreg_load": 8802,
+    "stall:hazard:scalar_muldiv": 3430,
+    "stall:regfile": 2944,
+    "stall:hazard:scalar_load": 2852
+   },
+   "share": 0.15130484490239726
+  },
+  {
+   "function": "conv_kernel",
+   "cycles": 545182,
+   "issued": 110601,
+   "packets": 547,
+   "waits": {
+    "frontend:icache": 271192,
+    "frontend:refill": 45496,
+    "stall:hazard:scalar_alu": 37129,
+    "stall:hazard:scalar_load": 34128,
+    "stall:regfile": 17881,
+    "stall:hazard:scalar_muldiv": 8084,
+    "stall:ex4": 6918,
+    "stall:hazard:branch": 6114,
+    "stall:ex1": 4590,
+    "stall:ex2": 2898,
+    "stall:ex5": 151
+   },
+   "share": 0.11423996171200479
+  },
+  {
+   "function": "maxpool_kernel",
+   "cycles": 454423,
+   "issued": 134925,
+   "packets": 289,
+   "waits": {
+    "stall:hazard:scalar_alu": 104300,
+    "frontend:refill": 55388,
+    "frontend:icache": 47865,
+    "stall:hazard:scalar_load": 41413,
+    "stall:regfile": 35290,
+    "stall:hazard:scalar_muldiv": 24736,
+    "stall:hazard:branch": 6279,
+    "stall:ex4": 4218,
+    "stall:ex5": 9
+   },
+   "share": 0.09522190043151527
+  },
+  {
+   "function": "atalla_write_value",
+   "cycles": 232260,
+   "issued": 54912,
+   "packets": 38,
+   "waits": {
+    "frontend:icache": 53967,
+    "stall:hazard:scalar_alu": 34878,
+    "frontend:refill": 31357,
+    "stall:hazard:sdma": 28772,
+    "stall:scpad_order": 12672,
+    "stall:regfile": 10560,
+    "stall:hazard:scalar_load": 3428,
+    "stall:hazard:vector_lane": 1714
+   },
+   "share": 0.048668836291789225
+  },
+  {
+   "function": "atalla_compute_tile",
+   "cycles": 217524,
+   "issued": 40526,
+   "packets": 154,
+   "waits": {
+    "frontend:refill": 112304,
+    "stall:hazard:sdma": 18654,
+    "frontend:icache": 17166,
+    "stall:hazard:vreg_load": 7258,
+    "stall:hazard:scalar_alu": 5081,
+    "stall:hazard:branch": 4411,
+    "stall:hazard:move": 4411,
+    "stall:hazard:vector_lane": 4278,
+    "stall:regfile": 3312,
+    "stall:hazard:scalar_load": 123
+   },
+   "share": 0.04558098659061035
+  },
+  {
+   "function": "matmul_kernel",
+   "cycles": 41147,
+   "issued": 4592,
+   "packets": 269,
+   "waits": {
+    "frontend:refill": 20629,
+    "stall:hazard:sdma": 9393,
+    "frontend:icache": 2527,
+    "stall:hazard:scalar_alu": 1367,
+    "stall:regfile": 1146,
+    "stall:hazard:branch": 1068,
+    "stall:hazard:scalar_load": 305,
+    "stall:ex5": 78,
+    "stall:hazard:scalar_muldiv": 42
+   },
+   "share": 0.008622132984148158
+  },
+  {
+   "function": "relu_kernel",
+   "cycles": 30647,
+   "issued": 4496,
+   "packets": 131,
+   "waits": {
+    "frontend:refill": 10462,
+    "stall:hazard:sdma": 8283,
+    "frontend:icache": 3154,
+    "stall:hazard:scalar_alu": 1297,
+    "stall:regfile": 986,
+    "stall:hazard:branch": 914,
+    "stall:hazard:scalar_load": 496,
+    "stall:hazard:vector_lane": 410,
+    "stall:hazard:scalar_muldiv": 136,
+    "stall:ex4": 13
+   },
+   "share": 0.0064219143452788445
+  },
+  {
+   "function": "add_kernel",
+   "cycles": 15407,
+   "issued": 2780,
+   "packets": 168,
+   "waits": {
+    "stall:hazard:sdma": 4336,
+    "frontend:refill": 4286,
+    "frontend:icache": 1834,
+    "stall:hazard:scalar_alu": 827,
+    "stall:regfile": 342,
+    "stall:hazard:branch": 337,
+    "stall:hazard:scalar_load": 272,
+    "stall:hazard:scalar_muldiv": 219,
+    "stall:hazard:vector_lane": 157,
+    "stall:ex4": 17
+   },
+   "share": 0.00322845414943424
+  },
+  {
+   "function": "flatten_kernel",
+   "cycles": 8080,
+   "issued": 2168,
+   "packets": 169,
+   "waits": {
+    "stall:hazard:scalar_alu": 1969,
+    "frontend:icache": 1321,
+    "stall:hazard:scalar_load": 985,
+    "stall:hazard:scalar_muldiv": 568,
+    "frontend:refill": 551,
+    "stall:regfile": 272,
+    "stall:ex4": 129,
+    "stall:hazard:branch": 85,
+    "stall:ex1": 32
+   },
+   "share": 0.0016931206287680053
+  },
+  {
+   "function": "run_graph",
+   "cycles": 1890,
+   "issued": 291,
+   "packets": 314,
+   "waits": {
+    "frontend:icache": 1333,
+    "stall:hazard:scalar_alu": 113,
+    "frontend:refill": 102,
+    "stall:regfile": 36,
+    "stall:hazard:scalar_load": 11,
+    "stall:hazard:branch": 4
+   },
+   "share": 0.0003960393549964765
+  },
+  {
+   "function": "(halt drain)",
+   "cycles": 312,
+   "issued": 0,
+   "packets": 1,
+   "waits": {
+    "halt:drain": 312
+   },
+   "share": 6.537792526925962e-05
+  },
+  {
+   "function": "(boot stub)",
+   "cycles": 24,
+   "issued": 1,
+   "packets": 3,
+   "waits": {
+    "frontend:icache": 23
+   },
+   "share": 5.0290711745584316e-06
+  }
+ ],
+ "top_packets": [
+  {
+   "pc": 33500,
+   "where": "0x82dc (atalla_stage_row_block3+120)",
+   "packet": "bne.s x11, x11, x14, 60",
+   "cycles": 132922,
+   "issued": 11776,
+   "waits": {
+    "stall:hazard:scalar_load": 121054,
+    "frontend:icache": 92
+   },
+   "function": "atalla_stage_row"
+  },
+  {
+   "pc": 35060,
+   "where": "0x88f4 (atalla_stage_row_block11+80)",
+   "packet": "sll.s x10, x14, x10",
+   "cycles": 58946,
+   "issued": 11776,
+   "waits": {
+    "stall:regfile": 23552,
+    "stall:hazard:scalar_alu": 23542,
+    "frontend:refill": 46,
+    "frontend:icache": 30
+   },
+   "function": "atalla_stage_row"
+  },
+  {
+   "pc": 33960,
+   "where": "0x84a8 (atalla_stage_row_block6+160)",
+   "packet": "sra.s x9, x9, x11",
+   "cycles": 52911,
+   "issued": 8366,
+   "waits": {
+    "stall:hazard:scalar_load": 36179,
+    "frontend:refill": 8320,
+    "frontend:icache": 46
+   },
+   "function": "atalla_stage_row"
+  },
+  {
+   "pc": 33400,
+   "where": "0x8278 (atalla_stage_row_block3+20)",
+   "packet": "sub.s x14, x0, x14",
+   "cycles": 47334,
+   "issued": 11776,
+   "waits": {
+    "stall:hazard:scalar_alu": 23460,
+    "frontend:refill": 11776,
+    "frontend:icache": 322
+   },
+   "function": "atalla_stage_row"
+  },
+  {
+   "pc": 34620,
+   "where": "0x873c (atalla_stage_row_block9+120)",
+   "packet": "lw.s x14, x9, 0 | add.vs v1, v2, x11, m1",
+   "cycles": 47242,
+   "issued": 11776,
+   "waits": {
+    "stall:hazard:scalar_alu": 23460,
+    "stall:hazard:move": 11730,
+    "frontend:icache": 276
+   },
+   "function": "atalla_stage_row"
+  },
+  {
+   "pc": 34140,
+   "where": "0x855c (atalla_stage_row_block7+120)",
+   "packet": "lw.s x14, x9, 0 | add.vs v1, v2, x11, m1",
+   "cycles": 47150,
+   "issued": 11776,
+   "waits": {
+    "stall:hazard:scalar_alu": 23506,
+    "stall:hazard:move": 11776,
+    "frontend:icache": 92
+   },
+   "function": "atalla_stage_row"
+  },
+  {
+   "pc": 33680,
+   "where": "0x8390 (atalla_stage_row_block5+100)",
+   "packet": "add.s x9, x12, x9 | add.vs v1, v2, x11, m1",
+   "cycles": 47104,
+   "issued": 11776,
+   "waits": {
+    "stall:hazard:move": 35236,
+    "frontend:icache": 92
+   },
+   "function": "atalla_stage_row"
+  },
+  {
+   "pc": 35100,
+   "where": "0x891c (atalla_stage_row_block11+120)",
+   "packet": "addi.s x10, x9, 0 | add.vs v1, v2, x11, m1",
+   "cycles": 47104,
+   "issued": 11776,
+   "waits": {
+    "stall:hazard:move": 35328
+   },
+   "function": "atalla_stage_row"
+  },
+  {
+   "pc": 33340,
+   "where": "0x823c (atalla_stage_row_block2+20)",
+   "packet": "blt.s x10, x10, x9, 8",
+   "cycles": 41492,
+   "issued": 13248,
+   "waits": {
+    "stall:hazard:scalar_alu": 26404,
+    "frontend:refill": 1472,
+    "frontend:icache": 368
+   },
+   "function": "atalla_stage_row"
+  },
+  {
+   "pc": 34540,
+   "where": "0x86ec (atalla_stage_row_block9+40)",
+   "packet": "muli.s x9, x9, 4 | addi.s x16, x0, 1",
+   "cycles": 39130,
+   "issued": 11776,
+   "waits": {
+    "stall:hazard:scalar_alu": 23547,
+    "frontend:refill": 3802,
+    "frontend:icache": 5
+   },
+   "function": "atalla_stage_row"
+  },
+  {
+   "pc": 34060,
+   "where": "0x850c (atalla_stage_row_block7+40)",
+   "packet": "muli.s x9, x9, 4 | addi.s x16, x0, 1",
+   "cycles": 38984,
+   "issued": 11776,
+   "waits": {
+    "stall:hazard:scalar_alu": 23506,
+    "frontend:refill": 3610,
+    "frontend:icache": 92
+   },
+   "function": "atalla_stage_row"
+  },
+  {
+   "pc": 33620,
+   "where": "0x8354 (atalla_stage_row_block5+40)",
+   "packet": "muli.s x9, x9, 4 | addi.s x15, x0, 1",
+   "cycles": 38784,
+   "issued": 11776,
+   "waits": {
+    "stall:hazard:scalar_alu": 23506,
+    "frontend:refill": 3410,
+    "frontend:icache": 92
+   },
+   "function": "atalla_stage_row"
+  },
+  {
+   "pc": 33320,
+   "where": "0x8228 (atalla_stage_row_block2)",
+   "packet": "addi.s x9, x0, 32",
+   "cycles": 38272,
+   "issued": 13248,
+   "waits": {
+    "stall:hazard:branch": 23460,
+    "frontend:refill": 1426,
+    "frontend:icache": 138
+   },
+   "function": "atalla_stage_row"
+  },
+  {
+   "pc": 33460,
+   "where": "0x82b4 (atalla_stage_row_block3+80)",
+   "packet": "lw.s x11, x9, 0",
+   "cycles": 35558,
+   "issued": 11776,
+   "waits": {
+    "stall:hazard:scalar_alu": 23460,
+    "frontend:icache": 276,
+    "frontend:refill": 46
+   },
+   "function": "atalla_stage_row"
+  },
+  {
+   "pc": 33660,
+   "where": "0x837c (atalla_stage_row_block5+80)",
+   "packet": "mv.stm m1, x15",
+   "cycles": 35512,
+   "issued": 11776,
+   "waits": {
+    "stall:hazard:scalar_alu": 23460,
+    "frontend:icache": 276
+   },
+   "function": "atalla_stage_row"
+  },
+  {
+   "pc": 34100,
+   "where": "0x8534 (atalla_stage_row_block7+80)",
+   "packet": "sll.s x15, x16, x15",
+   "cycles": 35512,
+   "issued": 11776,
+   "waits": {
+    "stall:hazard:scalar_alu": 23460,
+    "frontend:icache": 276
+   },
+   "function": "atalla_stage_row"
+  },
+  {
+   "pc": 33700,
+   "where": "0x83a4 (atalla_stage_row_block5+120)",
+   "packet": "lw.s x14, x9, 0 | addi.s x11, x0, 1",
+   "cycles": 35420,
+   "issued": 11776,
+   "waits": {
+    "stall:hazard:scalar_alu": 23552,
+    "frontend:icache": 92
+   },
+   "function": "atalla_stage_row"
+  },
+  {
+   "pc": 35080,
+   "where": "0x8908 (atalla_stage_row_block11+100)",
+   "packet": "mv.stm m1, x10",
+   "cycles": 35379,
+   "issued": 11776,
+   "waits": {
+    "stall:hazard:scalar_alu": 23552,
+    "frontend:refill": 41,
+    "frontend:icache": 10
+   },
+   "function": "atalla_stage_row"
+  },
+  {
+   "pc": 34220,
+   "where": "0x85ac (atalla_stage_row_block7+200)",
+   "packet": "bne.s x14, x14, x11, 104",
+   "cycles": 35374,
+   "issued": 11776,
+   "waits": {
+    "stall:hazard:scalar_alu": 23506,
+    "frontend:icache": 46,
+    "frontend:refill": 46
+   },
+   "function": "atalla_stage_row"
+  },
+  {
+   "pc": 34580,
+   "where": "0x8714 (atalla_stage_row_block9+80)",
+   "packet": "sll.s x15, x16, x15",
+   "cycles": 35374,
+   "issued": 11776,
+   "waits": {
+    "stall:hazard:scalar_alu": 23506,
+    "frontend:icache": 92
+   },
+   "function": "atalla_stage_row"
+  },
+  {
+   "pc": 34700,
+   "where": "0x878c (atalla_stage_row_block9+200)",
+   "packet": "bne.s x14, x14, x11, 88",
+   "cycles": 35374,
+   "issued": 11776,
+   "waits": {
+    "stall:hazard:scalar_alu": 23547,
+    "frontend:refill": 41,
+    "frontend:icache": 10
+   },
+   "function": "atalla_stage_row"
+  },
+  {
+   "pc": 33640,
+   "where": "0x8368 (atalla_stage_row_block5+60)",
+   "packet": "sll.s x15, x15, x10",
+   "cycles": 35328,
+   "issued": 11776,
+   "waits": {
+    "stall:hazard:scalar_alu": 23506,
+    "frontend:icache": 46
+   },
+   "function": "atalla_stage_row"
+  },
+  {
+   "pc": 34120,
+   "where": "0x8548 (atalla_stage_row_block7+100)",
+   "packet": "mv.stm m1, x15 | add.s x9, x12, x9",
+   "cycles": 35328,
+   "issued": 11776,
+   "waits": {
+    "stall:hazard:scalar_alu": 23460,
+    "frontend:icache": 92
+   },
+   "function": "atalla_stage_row"
+  },
+  {
+   "pc": 34600,
+   "where": "0x8728 (atalla_stage_row_block9+100)",
+   "packet": "mv.stm m1, x15 | add.s x9, x12, x9",
+   "cycles": 35328,
+   "issued": 11776,
+   "waits": {
+    "stall:hazard:scalar_alu": 23506,
+    "frontend:icache": 46
+   },
+   "function": "atalla_stage_row"
+  },
+  {
+   "pc": 42360,
+   "where": "0xa578 (atalla_extract_row_block38)",
+   "packet": "addi.s x9, x0, 19",
+   "cycles": 35328,
+   "issued": 1472,
+   "waits": {
+    "frontend:icache": 30912,
+    "frontend:refill": 2944
+   },
+   "function": "atalla_extract_row"
+  },
+  {
+   "pc": 33760,
+   "where": "0x83e0 (atalla_stage_row_block5+180)",
+   "packet": "bne.s x14, x14, x11, 100",
+   "cycles": 35282,
+   "issued": 11776,
+   "waits": {
+    "stall:hazard:scalar_load": 11730,
+    "stall:hazard:scalar_alu": 11730,
+    "frontend:icache": 46
+   },
+   "function": "atalla_stage_row"
+  },
+  {
+   "pc": 42160,
+   "where": "0xa4b0 (atalla_extract_row_block36)",
+   "packet": "addi.s x9, x0, 18",
+   "cycles": 33856,
+   "issued": 1472,
+   "waits": {
+    "frontend:icache": 29440,
+    "frontend:refill": 2944
+   },
+   "function": "atalla_extract_row"
+  },
+  {
+   "pc": 42760,
+   "where": "0xa708 (atalla_extract_row_block42)",
+   "packet": "addi.s x9, x0, 21",
+   "cycles": 33856,
+   "issued": 1472,
+   "waits": {
+    "frontend:icache": 30912,
+    "frontend:refill": 1472
+   },
+   "function": "atalla_extract_row"
+  },
+  {
+   "pc": 33840,
+   "where": "0x8430 (atalla_stage_row_block6+40)",
+   "packet": "and.s x14, x11, x9",
+   "cycles": 33510,
+   "issued": 8366,
+   "waits": {
+    "stall:hazard:scalar_alu": 16640,
+    "frontend:refill": 8366,
+    "frontend:icache": 138
+   },
+   "function": "atalla_stage_row"
+  },
+  {
+   "pc": 33820,
+   "where": "0x841c (atalla_stage_row_block6+20)",
+   "packet": "sub.s x9, x0, x9",
+   "cycles": 33464,
+   "issued": 8366,
+   "waits": {
+    "stall:hazard:scalar_alu": 16732,
+    "frontend:refill": 8366
+   },
+   "function": "atalla_stage_row"
+  },
+  {
+   "pc": 34300,
+   "where": "0x85fc (atalla_stage_row_block8+40)",
+   "packet": "and.s x11, x14, x9",
+   "cycles": 32879,
+   "issued": 8166,
+   "waits": {
+    "stall:hazard:scalar_alu": 16240,
+    "frontend:refill": 8166,
+    "frontend:icache": 307
+   },
+   "function": "atalla_stage_row"
+  },
+  {
+   "pc": 34420,
+   "where": "0x8674 (atalla_stage_row_block8+160)",
+   "packet": "slli.s x11, x11, 3",
+   "cycles": 32848,
+   "issued": 8166,
+   "waits": {
+    "stall:hazard:scalar_alu": 16240,
+    "frontend:refill": 8166,
+    "frontend:icache": 276
+   },
+   "function": "atalla_stage_row"
+  },
+  {
+   "pc": 34280,
+   "where": "0x85e8 (atalla_stage_row_block8+20)",
+   "packet": "sub.s x9, x0, x9",
+   "cycles": 32623,
+   "issued": 8166,
+   "waits": {
+    "stall:hazard:scalar_alu": 16250,
+    "frontend:refill": 8125,
+    "frontend:icache": 82
+   },
+   "function": "atalla_stage_row"
+  },
+  {
+   "pc": 34400,
+   "where": "0x8660 (atalla_stage_row_block8+140)",
+   "packet": "andi.s x11, x14, 2 | lw.s x9, x9, 0",
+   "cycles": 32618,
+   "issued": 8166,
+   "waits": {
+    "stall:hazard:scalar_alu": 16240,
+    "frontend:refill": 8120,
+    "frontend:icache": 92
+   },
+   "function": "atalla_stage_row"
+  },
+  {
+   "pc": 42560,
+   "where": "0xa640 (atalla_extract_row_block40)",
+   "packet": "addi.s x9, x0, 20",
+   "cycles": 32384,
+   "issued": 1472,
+   "waits": {
+    "frontend:icache": 29440,
+    "frontend:refill": 1472
+   },
+   "function": "atalla_extract_row"
+  },
+  {
+   "pc": 34880,
+   "where": "0x8840 (atalla_stage_row_block10+140)",
+   "packet": "andi.s x11, x14, 2 | lw.s x9, x9, 0",
+   "cycles": 32204,
+   "issued": 7982,
+   "waits": {
+    "stall:hazard:scalar_alu": 15872,
+    "frontend:refill": 7982,
+    "frontend:icache": 368
+   },
+   "function": "atalla_stage_row"
+  },
+  {
+   "pc": 34780,
+   "where": "0x87dc (atalla_stage_row_block10+40)",
+   "packet": "and.s x11, x14, x9",
+   "cycles": 31928,
+   "issued": 7982,
+   "waits": {
+    "stall:hazard:scalar_alu": 15923,
+    "frontend:refill": 7941,
+    "frontend:icache": 82
+   },
+   "function": "atalla_stage_row"
+  },
+  {
+   "pc": 34900,
+   "where": "0x8854 (atalla_stage_row_block10+160)",
+   "packet": "slli.s x11, x11, 3",
+   "cycles": 31928,
+   "issued": 7982,
+   "waits": {
+    "stall:hazard:scalar_alu": 15918,
+    "frontend:refill": 7936,
+    "frontend:icache": 92
+   },
+   "function": "atalla_stage_row"
+  },
+  {
+   "pc": 34760,
+   "where": "0x87c8 (atalla_stage_row_block10+20)",
+   "packet": "sub.s x9, x0, x9",
+   "cycles": 31887,
+   "issued": 7982,
+   "waits": {
+    "stall:hazard:scalar_alu": 15882,
+    "frontend:refill": 7941,
+    "frontend:icache": 82
+   },
+   "function": "atalla_stage_row"
+  },
+  {
+   "pc": 45880,
+   "where": "0xb338 (atalla_write_value_block1+520)",
+   "packet": "addi.s x9, x10, 0",
+   "cycles": 30884,
+   "issued": 2112,
+   "waits": {
+    "stall:hazard:sdma": 28772
+   },
+   "function": "atalla_write_value"
+  }
+ ]
+}
