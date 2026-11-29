@@ -203,10 +203,9 @@ in `graph/tile_planner.py` and an `emit_<op>_backward` in `codegen/c_emitter.py`
 Record a baseline with the harness (`bench/run_benchmark.py`, output under `docs/baselines/`; rebuild the
 workbook with `bench/build_workbook.py`).
 
-**GEMM note:** upstream merged the `investigate-weight-load-order` change on 2026-11-11 (`lw.vi` loads
-last-to-first). `main`'s pins predate it. If you bump the compiler/sim pins past it, the weight loop in
-`kernels/gemm.py` must be reversed. Do not put kernels from `aihw-ppci-compiler/test_validation_kernels/`
-(new order) and `atalla-graph/kernels/gemm.py` (old order) on the same simulator revision.
+**GEMM note:** the pins (`a9f5d529` / `d3bff9d`) are past the `investigate-weight-load-order` change:
+`lw.vi` shifts in at column 0, and `kernels/gemm.py` pushes weight rows last-to-first. Any new kernel that
+calls `load_weights` must do the same and must push a full 32-row tile (nothing clears the buffer).
 <!--
 
 ## Common issues

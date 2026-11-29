@@ -134,6 +134,12 @@ mse_loss, mse_loss_backward, threshold_backward, flash_sdpa_n32d32). They read t
 checks for stack spills, assembles with `build_compiler.py --prepacked`, runs the simulator and diffs
 against a BF16 golden (`../run_kernel_tests.sh <name>`).
 
-**Weight-load order:** `kernels/gemm.py` loads systolic weights first-to-last. The pending upstream
-`investigate-weight-load-order` change flips `lw.vi` to last-to-first; reverse the loop when the pins move.
+**Weight-load order:** `kernels/gemm.py` pushes systolic weight rows last-to-first, because `lw.vi` shifts
+each vector in at column 0 (functional_sim `d3bff9d`, compiler `a9f5d529`). Use the count-down idiom
+`int wi = tile_sz; while (wi > 0) { wi = wi - 1; ... }`; a `while (wi >= 0)` loop never exits on the
+functional sim (`../docs/experiments/signed_branch_countdown_repro.md`).
+
+**Packetizer:** `ATALLA_PACKETIZER=compiler` schedules each layer program with the compiler's packetizer
+(`build_compiler.compile_packetized_asm`) instead of the sim's legacy `schedule_program` (default). Only the
+compiler packetizer's packets pass the compiler's `ci/packet_legality.py`.
  

@@ -21,14 +21,26 @@ Two schedules are generated from the same DRAM layout (``_write_gemm_*`` in
 Why the buffers are assigned this way: the core has two single-tile
 scratchpads (32 rows × 32 lanes each) and the systolic array holds one weight
 tile, so a 32×32×32 K step needs three tile buffers (A, C, next W) for a true
-DMA/compute overlap and only two exist.  The functional simulator also resets
-its ``lw.vi`` weight-column counter only on an SP1 DMA load, so weight tiles
-must stream through SP1.  C therefore owns SP0 and W/A share SP1.
+DMA/compute overlap and only two exist.  C therefore owns SP0 and W/A share
+SP1.  (Before functional_sim PR #3 the simulator also reset its ``lw.vi``
+column counter on an SP1 DMA, which forced weights through SP1; that reset is
+gone, so the assignment is now only a buffer-count choice.)
 
-Weight-load order: ``push_weights`` walks rows ``0 .. tile_sz-1`` first-to-
-last.  When the upstream ``investigate-weight-load-order`` change flips
-``lw.vi`` to last-to-first, reverse the loop in ``_push_weights_c`` (and the
-one in ``_gemm_c_baseline``); nothing else depends on the order.
+Weight-load order: since functional_sim PR #3 (30d9f2c) / compiler PR #18
+every ``lw.vi`` inserts its vector at systolic column 0 and shifts the older
+columns right; nothing (DMA included) resets or clears the buffer.  Both
+schedules therefore push the 32 SP1 rows last-to-first (``tile_sz-1 .. 0``) so
+that after the 32nd load column ``j`` holds W' row ``j``.  All 32 rows are
+always pushed (partial-N rows are zero-padded first), so no column of the
+previous tile survives.  The loops use the same idiom as the compiler's
+``test_validation_kernels/gemm_tiled_baseline.c``::
+
+    int wi = tile_sz;
+    while (wi > 0) { wi = wi - 1; ... }
+
+Do not write the loop as ``while (wi >= 0)``: the functional simulator
+compares ``blt.s``/``bge.s`` operands as unsigned 32-bit values, so a counter
+that goes to -1 never exits (docs/experiments/signed_branch_countdown_repro.md).
 """
 
 import math
@@ -99,11 +111,12 @@ def _gemm_c_baseline(M: int, N: int, K: int) -> str:
         f"        vector_store(zrow, sp_w, wn, {tk1}, 1);\n"
         "        wn = wn + 1;\n"
         "    }\n"
-        "    int wi = 0;\n"
-        "    while (wi < tile_sz) {\n"
+        # Last-to-first: lw.vi shifts in at column 0 (see module docstring).
+        "    int wi = tile_sz;\n"
+        "    while (wi > 0) {\n"
+        "        wi = wi - 1;\n"
         f"        vec wvec = vector_load(sp_w, wi, {tk1}, 1);\n"
         "        load_weights(wvec);\n"
-        "        wi = wi + 1;\n"
         "    }\n"
         "}\n"
         "\n"
@@ -212,20 +225,20 @@ def _fetch_weight_tile_c(tile_n: int, tk1: int, sdma_z_s: str) -> str:
 def _push_weights_c(tk1: int) -> str:
     """``push_weights``: 32 × ``load_weights`` from SP1, unrolled by 2.
 
-    ``tile_sz`` is always ``TILE`` (32, even).  Order is first-to-last; to
-    reverse it for the pending ``lw.vi`` change start at ``tile_sz - 2`` and
-    step by ``-2`` (loading ``wi + 1`` before ``wi``).
+    ``tile_sz`` is always ``TILE`` (32, even).  Order is last-to-first (row
+    ``tile_sz-1`` first, row 0 last) because ``lw.vi`` shifts in at column 0
+    (see module docstring).
     """
     return (
         "void push_weights(int sp_s, int tile_sz) {\n"
-        "    int wi = 0;\n"
-        "    while (wi < tile_sz) {\n"
+        "    int wi = tile_sz;\n"
+        "    while (wi > 0) {\n"
+        "        wi = wi - 1;\n"
+        f"        vec w1 = vector_load(sp_s, wi, {tk1}, 1);\n"
+        "        load_weights(w1);\n"
+        "        wi = wi - 1;\n"
         f"        vec w0 = vector_load(sp_s, wi, {tk1}, 1);\n"
         "        load_weights(w0);\n"
-        "        int wi1 = wi + 1;\n"
-        f"        vec w1 = vector_load(sp_s, wi1, {tk1}, 1);\n"
-        "        load_weights(w1);\n"
-        "        wi = wi + 2;\n"
         "    }\n"
         "}\n"
     )

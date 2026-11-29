@@ -105,6 +105,11 @@ mapping the contract needs. In fill mode the same loop puts row 31−c in column
 
 ## Caveat: `lw.vi` fill-vs-shift semantics and the pending upstream change
 
+> Update 2026-11-29: the pins moved to functional_sim `d3bff9d` (always shift in at column 0, no reset on
+> DMA). The kernel is unchanged and vit_micro flash still passes strict with the same cosine (0.99999444);
+> see `experiments/pin_bump_2026-11-29.md`. The warm-up loads are now redundant. The bullets below describe
+> the old pin.
+
 * Current sim (`f159f0d`): the first 32 `lw.vi` after reset fill columns 0..31 in load order;
   every later `lw.vi` shifts. `num_weights` is reset to 0 only by an SP1 DMA (`scpad.ld` with
   sid 1). This kernel never DMAs to SP1, so the counter is reset exactly once (at start).

@@ -1,8 +1,8 @@
 # atalla-models: visual repository guide
 
 Where things live, how a model becomes an emulator run, and where to look when something breaks.
-Verified against `main` (a4bfa93, same tree as the old `robert` branch) on 2026-11-29 (compiler `351b5fab`,
-functional_sim `f159f0d`). What the repo does and does not produce (per-node validation, no linked ELF):
+Verified against `main` (a4bfa93, same tree as the old `robert` branch) on 2026-11-29; pins bumped the same
+day to compiler `a9f5d529` / functional_sim `d3bff9d` (`experiments/pin_bump_2026-11-29.md`). What the repo does and does not produce (per-node validation, no linked ELF):
 `../README.md`. Which graph front-end is which: `frontend_decision.md`. Status: `STATUS_2026-11-29.md`.
 Companion docs: `ENVIRONMENT.md` (setup), `flat_ram_layout_finding.md` (RTL hand-off), `benchmark_metrics.md`
 and `baselines/` (harness output), `../pipeline_reference.md` (deep dive).
@@ -62,8 +62,8 @@ flowchart LR
         M["atalla-models<br/>branch to clone: main"]
     end
     subgraph ITAP["github.itap.purdue.edu/SoCETOrganization (Purdue login)"]
-        C["aihw-ppci-compiler<br/>branch atalla-arch, pin 351b5fab"]
-        S["atalla-functional-sim<br/>branch main, pin f159f0d"]
+        C["aihw-ppci-compiler<br/>branch atalla-arch, pin a9f5d529"]
+        S["atalla-functional-sim<br/>branch main, pin d3bff9d"]
         V["atalla-graph (Vihaan's C++/MLIR rewrite)<br/>NOT a dependency; name clash only"]
     end
     M -->|"submodule aihw-ppci-compiler/"| C
@@ -75,8 +75,8 @@ flowchart LR
 | Path | What | Host / pin |
 |---|---|---|
 | `atalla-models` (this repo) | graph front-end, emitters, docs, tests, benchmark harness | github.com `Purdue-SoCET/atalla-models` |
-| `aihw-ppci-compiler/` | ppci fork: AtallaC front-end, Atalla backend, packetizer, `atalla_cc` | ITaP, branch `atalla-arch`, `351b5fab` |
-| `functional_sim/` | emulator (`src/`), assembler/scheduler (`build.py`, `build_compiler.py`), `.in` -> hex converter | ITaP, branch `main`, `f159f0d` |
+| `aihw-ppci-compiler/` | ppci fork: AtallaC front-end, Atalla backend, packetizer, `atalla_cc` | ITaP, branch `atalla-arch`, `a9f5d529` |
+| `functional_sim/` | emulator (`src/`), assembler/scheduler (`build.py`, `build_compiler.py`), `.in` -> hex converter | ITaP, branch `main`, `d3bff9d` |
 | `atalla-graph/` | in-tree; the SoCET Python graph pipeline (see section 3) | part of this repo |
 
 Branch model: clone `main`. Since the 2026-11-16 merge (PR #3) it has everything that was on `robert`
