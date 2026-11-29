@@ -58,6 +58,10 @@ def collect(run_dir: Path) -> dict | None:
         vals = [k.get(key) for k in km if k.get(key) is not None]
         return round(sum(vals), 3) if vals else None
 
+    tree = None
+    if (run_dir / "config.json").exists():
+        git = (json.loads((run_dir / "config.json").read_text()).get("git") or {}).get("atalla_models") or {}
+        tree = f"{git.get('short_sha')}{' (dirty)' if git.get('dirty') else ''}"
     worst_node, worst_rel = _worst(s.get("layers") or [])
     first_over = next((r.get("node") for r in (s.get("layers") or [])
                        if r.get("rel_l2") is not None and not (r["rel_l2"] <= 0.02)), None)
@@ -75,7 +79,7 @@ def collect(run_dir: Path) -> dict | None:
         "host_compile_cpu_s": host("host_compile_cpu_s"), "host_sim_cpu_s": host("host_sim_cpu_s"),
         "host_compile_s": host("host_compile_s"), "host_sim_s": host("host_sim_s"),
         "elapsed_s_wall": s.get("elapsed_s_wall"),
-        "seed": s.get("seed"),
+        "seed": s.get("seed"), "tree": tree,
         "atalla_models_sha": (s.get("provenance") or {}).get("atalla_models_sha"),
         "compiler_sha": (s.get("provenance") or {}).get("compiler_sha"),
         "functional_sim_sha": (s.get("provenance") or {}).get("functional_sim_sha"),
@@ -88,7 +92,7 @@ def _n(v, fmt="{:,.0f}"):
 
 def markdown(rows: list) -> str:
     head = ("| Model | Size | Flags | Verdict | cos | rel-L2 | rel-max | Worst node (rel-L2) | FLOPs | "
-            "Static pkts | Dyn pkts | Bytes loaded / written | E / N / P | Compile CPU s | Sim CPU s | Wall s |")
+            "Static pkts | Dyn pkts | Bytes loaded / written | E / N / P | Compile CPU s | Sim CPU s | Wall s | Tree | Run id |")
     out = [head, "|" + "---|" * (head.count("|") - 1)]
     for r in rows:
         worst = "-" if r["worst_node"] is None else f"{r['worst_node']} ({r['worst_node_rel_l2']:.4g})"
@@ -100,7 +104,7 @@ def markdown(rows: list) -> str:
             f"{_n(r['bytes_loaded'])} / {_n(r['bytes_written'])}",
             " / ".join(str(c) for c in r["coverage"]),
             _n(r["host_compile_cpu_s"], "{:.0f}"), _n(r["host_sim_cpu_s"], "{:.0f}"),
-            _n(r["elapsed_s_wall"], "{:.0f}"),
+            _n(r["elapsed_s_wall"], "{:.0f}"), str(r.get("tree")), str(r["run_id"]),
         ]) + " |")
     return "\n".join(out) + "\n"
 
