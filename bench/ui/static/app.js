@@ -773,11 +773,12 @@ function renderRunSummary(run) {
     <div class="tiles">
       ${tile('Final cosine', fmtCos(cos), '', cosClass(cos))}${tile('rel-L2', fmtSci(rl2))}${tile('rel-max', fmtSci(rmax))}
       ${tile('Strict', strict == null ? 'n/a' : strict ? 'pass' : 'FAIL', strict == null ? 'not evaluated (oracle inputs or old run)' : '', strict == null ? '' : strict ? 'ok' : 'bad')}
+      ${tile('Packets', s.packet_rtl_legal == null ? 'not checked' : s.packet_rtl_legal ? 'RTL-legal' : 'NOT legal', s.packet_rtl_legal == null ? 'run predates the packet audit (legacy packetizer)' : `${s.packetizer} packetizer, ${fmtInt(s.packet_violating_rows)} of ${fmtInt(s.packet_rows_checked)} rows break a rule`, s.packet_rtl_legal == null ? '' : s.packet_rtl_legal ? 'ok' : 'bad')}
       ${tile('Coverage E / N / P', `${s.coverage_emulated ?? '—'} / ${s.coverage_numpy ?? '—'} / ${s.coverage_passthrough ?? '—'}`, s.coverage_total_nodes ? `of ${s.coverage_total_nodes} nodes` : '')}
       ${tile('Bytes L / W', `${fmtInt(s.bytes_loaded)} / ${fmtInt(s.bytes_written)}`, s.bytes_total != null ? `total ${fmtInt(s.bytes_total)}` : '')}
       ${tile('FLOPs', fmtInt(s.flops), s.flops_matmul != null ? `matmul ${fmtInt(s.flops_matmul)}` : '')}
       ${tile('Arith. intensity', fmtNum(s.arithmetic_intensity), 'FLOP / byte')}
-      ${tile('Sched / dyn packets', `${fmtInt(s.sched_packets)} / ${fmtInt(s.dyn_packets)}`)}
+      ${tile('Sched / dyn packets', `${fmtInt(s.sched_packets)} / ${fmtInt(s.dyn_packets)}`, s.dyn_packets_non_nop != null ? `${fmtInt(s.dyn_packets_non_nop)} dyn without stall rows` : '')}
       ${tile('Retired instrs', fmtInt(s.retired_instructions))}
       ${tile('Static / dyn fill', `${fmtPct(s.static_fill)} / ${fmtPct(s.dynamic_fill)}`)}
       ${tile('Elapsed', fmtDur(s.elapsed_s_wall ?? d.elapsed_s), 'host wall-clock')}
@@ -934,9 +935,10 @@ const METRICS = [
   ['rel-L2', 'rel_l2', '‖emu − ref‖₂ / ‖ref‖₂ on the final output.', 'Scale-aware error; catches magnitude errors cosine hides.'],
   ['rel-max', 'rel_max', 'max|emu − ref| / max|ref| on the final output.', 'Worst single element; catches one bad tile that averages away.'],
   ['Strict pass', 'strict_pass', 'run_graph.py checks cos ≥ 0.999, rel-L2 ≤ 0.02, rel-max ≤ 0.05 on every chained run; a miss exits 1 unless --relaxed-end.', 'Pass/fail gate for CI-style regression.'],
+  ['Packets RTL-legal', 'packetizer / packet_rtl_legal / packet_violating_rows', 'Which packetizer scheduled the images (compiler by default; legacy only with ATALLA_PACKETIZER=legacy) and whether every packet row passed the compiler\'s ci/packet_legality.py plus the RTL shared-unit limits. A violating row fails the strict gate.', 'Packet counts are hardware-relevant only when the rows are RTL-legal; the RTL silently drops the extra instruction of an illegal packet.'],
   ['Coverage E / N / P', 'coverage_emulated / coverage_numpy / coverage_passthrough', 'Number of FX graph nodes executed on the Atalla functional sim (Emulated), in the NumPy fallback (N), or Passed through from the PyTorch reference.', 'Says how much of the model actually ran on Atalla. A perfect cosine with low E means little.'],
   ['Scheduled packets', 'sched_packets', 'Static packet (VLIW bundle, ≤ 4 slots) count in the compiled program, summed over emulated kernels.', 'Code size / static ILP proxy.'],
-  ['Dynamic packets', 'dyn_packets', 'Packets actually issued by the functional sim (loops unrolled at run time).', 'Closest available proxy for issue cycles; the sim has no stall model.'],
+  ['Dynamic packets', 'dyn_packets / dyn_packets_non_nop', 'Packet rows executed by the functional sim (loops unrolled at run time). dyn_packets includes the compiler packetizer\'s all-NOP latency-stall rows; dyn_packets_non_nop leaves them out and equals the packets a pipeline issues.', 'Closest available proxy for issue cycles; the sim has no stall model. Compare packetizers on dyn_packets_non_nop.'],
   ['Retired instructions', 'retired_instructions', 'Slot-instructions retired at run time.', 'Work actually done; split by class (gemm_systolic, vector_alu, scalar_alu, ...) for the future cost model.'],
   ['Bytes loaded / written', 'bytes_loaded / bytes_written', 'Bytes DMA\'d from external memory into the scratchpads / written back.', 'DRAM bandwidth demand; denominator of arithmetic intensity.'],
   ['FLOPs / Arithmetic intensity', 'flops / arithmetic_intensity', 'FLOPs from op geometry (2·M·N·K for GEMM, elementwise counts otherwise); AI = flops / (bytes_loaded + bytes_written).', 'Numerator of arithmetic intensity; AI is the roofline x-axis.'],
