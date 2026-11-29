@@ -127,6 +127,17 @@ for total in (4096, 400_000, 1_100_000):
     elt[str(total)] = [em.output_addr,
                        not any(a in em.dram._bytes for a in range(ce.VEC_SPILL_LO, ce.VEC_SPILL_HI))]
 out["relu"] = elt
+# Softmax is one in-place buffer: 1024 rows x 1024 (2 MB) must start above the band.
+class _N:
+    args = (None,)
+ce.get_node_shape = lambda n: (1024, 1024)
+sm = ce.emit_softmax(_N(), np.zeros((1024, 1024), np.float32),
+                     TileConfig("softmax", dict(num_rows=1024, row_len=1024, softmax_dim=1)))
+out["softmax_1024"] = [sm.output_addr, not any(a in sm.dram._bytes for a in range(ce.VEC_SPILL_LO, ce.VEC_SPILL_HI))]
+ce.get_node_shape = lambda n: (32, 32)
+sm = ce.emit_softmax(_N(), np.zeros((32, 32), np.float32),
+                     TileConfig("softmax", dict(num_rows=32, row_len=32, softmax_dim=1)))
+out["softmax_32"] = sm.output_addr
 print(json.dumps(out))
 """
 
@@ -147,6 +158,7 @@ def test_layout_and_spill_guard():
     assert out["guard_moved"] == [True, False]
     assert out["relu"]["4096"] == [0x4000, True] and out["relu"]["400000"] == [0xC6000, True]
     assert out["relu"]["1100000"][1] and out["relu"]["1100000"][0] > hi
+    assert out["softmax_1024"] == [hi, True] and out["softmax_32"] == 0x1000
 
 
 def test_weights_across_spill_band_on_sim():

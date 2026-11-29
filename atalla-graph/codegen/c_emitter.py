@@ -958,7 +958,9 @@ def emit_softmax(node: Node, input_data: np.ndarray, tc: TileConfig) -> LayerEmi
         em.dram = DRAMWriter()
         return em
 
-    IN_GMEM = 0x1000
+    # In-place buffer; rows wider than 32 are padded to a multiple of 32 in DRAM.
+    row_stride = _softmax_wide_vectors(row_len) * TILE if row_len > 32 else row_len
+    IN_GMEM = _place(0x1000, num_rows * row_stride * 2)
     img = DRAMWriter()
     img.u32(ADDR_TABLE + 0, IN_GMEM)
     img.u32(ADDR_TABLE + 4, 0)

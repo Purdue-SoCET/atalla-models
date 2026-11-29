@@ -3,7 +3,7 @@
 # (docs/size_limits_2026-11-29.md). Each run lands in <out root>/<model>__<tag>__<timestamp>/.
 # Usage: bench/run_size_baselines.sh [SEED]            (default seed 42)
 #   SIZE_OUT_ROOT   output root (default docs/baselines-size-2026-11-29)
-#   SIZE_SETS       space-separated subsets: transformer alexnet legal alexnet_legal
+#   SIZE_SETS       space-separated subsets: transformer gpt2_small_width alexnet legal alexnet_legal
 #                   (default "transformer alexnet legal"; alexnet_legal is hours of host time)
 # Host time on a loaded 11-core laptop, legacy packetizer: transformer set about 15 min,
 # alexnet_small scale 1.0 about 45 min. Run the sets in separate shells to parallelise.
@@ -27,6 +27,11 @@ run --model gpt2_block --tag size-n128-d256            --extra-args="--tokens 12
 run --model gpt2_block --tag size-n128-d256-gelu-emu   --extra-args="--tokens 128 --dim 256" --env ATALLA_GELU_KERNEL=tanh
 run --model gpt2_block --tag size-n64-d64-2blocks      --extra-args="--tokens 64 --dim 64 --blocks 2"
 run --model vit_micro  --tag size-n128-d256            --extra-args="--tokens 128 --dim 256"
+fi
+# GPT-2 Small width (D=768, MLP hidden 3072), one head, one block: about 25 CPU minutes each.
+if has gpt2_small_width; then
+run --model gpt2_block --tag size-n64-d768             --extra-args="--tokens 64 --dim 768"
+run --model gpt2_block --tag size-n128-d768            --extra-args="--tokens 128 --dim 768"
 fi
 if has alexnet; then
 run --model alexnet_small --tag size-scale1.0 --scale 1.0
