@@ -205,6 +205,42 @@ Before the fixes, same command on the same branch point (6b9a8fe), for compariso
 <!-- SWEEPS-END -->
 
 <!-- LEGAL-BEGIN -->
+## 5. Largest configurations with RTL-legal packets, and what a cycle simulation would cost
+
+`ATALLA_PACKETIZER=compiler` schedules the same assembly with the compiler's packetizer (packets pass
+`ci/packet_legality.py`). Same seed, same command otherwise:
+
+| Config | Packetizer | Verdict | cos | rel-L2 | Static packets | Dynamic packets | Retired instructions | Static / dynamic fill | Sim CPU s |
+|---|---|---|---|---|---|---|---|---|---|
+| gpt2_block N=128 D=256 | legacy (default) | PASS | 0.999995 | 0.0032 | 3,871 | 5,840,162 | 7,142,446 | 29.5% / 30.6% | 165 |
+| gpt2_block N=128 D=256 | compiler | PASS | 0.999995 | 0.0032 | 6,766 (1.75x) | 20,729,780 (3.55x) | 7,143,107 | 17.0% / 8.6% | 228 |
+<!-- LEGAL-ROWS -->
+
+The cosine is identical to all printed digits and retired instructions differ by 0.01%: the two packetizers
+run the same instructions in a different packing.
+
+**Cycle-simulation estimate (not run).** Two measured inputs:
+
+* atalla-sim a7f2209 throughput on this machine: the 128x32x32 baseline GEMM program
+  (`cycle_runs/sim_a7f2209_merged/programs/baseline_128x32x32/O0/prog.in.gz`) took 38,411 cycles in 19.7 s
+  wall and 6.7 s CPU on 2026-11-29 under the load described at the top, that is about 5,700 cycles per CPU
+  second and 1,950 per wall second. `docs/crossref/README.md` records 30,578,230 cycles in 19,430 s (1,574
+  per wall second) for a whole-model run, also on a loaded machine.
+* Cycles per packet for this repo's GEMM code on atalla-sim: 38,411 cycles for 7,313 packets, 5.25 (same
+  program, `-O0`, compiler packetizer, default machine).
+
+Multiplying compiler-packetizer dynamic packets by 5.25 and dividing by the throughput:
+
+| Config | Compiler-packetizer dynamic packets | Estimated cycles | Estimated atalla-sim time |
+|---|---|---|---|
+| gpt2_block N=128 D=256 | 20,729,780 (measured) | about 109 M | about 5.3 CPU hours; 15 to 19 hours wall at the loaded rates above |
+<!-- CYCLE-ROWS -->
+
+These are order-of-magnitude figures: the 5.25 ratio comes from one single-GEMM program, other kernels
+(softmax, layer norm, element-wise) have different stall profiles, and atalla-sim needs its own image format
+(the `.in` files here do not run on it as emitted; `docs/crossref/README.md`). The practical reading is that a
+cycle-accurate run of the largest configurations is an overnight-to-multi-day job per model on this simulator,
+against 3 to 11 CPU minutes on the functional simulator.
 <!-- LEGAL-END -->
 
 ## 6. What stops the next step
