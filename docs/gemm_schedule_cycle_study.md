@@ -152,3 +152,39 @@ ATALLA_SIM_ROOT=$SIM cycle_sim/run_matrix.sh cycle_runs/sim_a7f2209/programs    
 ```
 
 Whole-model cycles and the RTL cross-reference bundle are in `docs/crossref/README.md`.
+
+## 8. Rerun with the merged kernel (2026-11-29, branch close/fa26-wrapup)
+
+Section 7 was measured on `close/cycles` (5420095) with a count-up form of the last-to-first weight loop
+(`wc = wc + 1; wi = tile_sz - 1 - wc`). The integration branch keeps one last-to-first loop, the count-down
+idiom from the pin bump (`int wi = tile_sz; while (wi > 0) { wi = wi - 1; ... }`), and makes it the default
+(`ATALLA_GEMM_LWVI_ORDER=last`; `first` regenerates the legacy loops for a functional sim older than 30d9f2c).
+The section 7 count-up variant no longer exists in the tree, so its absolute cycle counts cannot be regenerated
+from this branch; the six programs were rerun with the merged kernel instead. Same simulator (atalla-sim
+a7f2209, compiler 4830deaa, functional sim d3bff9d), same seed-42 inputs, same three machine configs.
+
+**Cycles, `-O0`** (`cycle_runs/sim_a7f2209_merged/programs/summary.md`):
+
+| shape (MxNxK) | schedule | default | Δ | rtl_like | Δ | warm | Δ | packets | lw.vi | SDMA ld/st |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| 128x32x32 | baseline | 38,411 | | 38,675 | | 37,557 | | 7,313 | 128 | 16/4 |
+| 128x32x32 | double_buffer | 37,840 | -1.5% | 38,167 | -1.3% | 36,897 | -1.8% | 7,105 | 128 | 12/4 |
+| 128x32x32 | weight_stationary | 29,646 | -22.8% | 29,646 | -23.4% | 28,646 | -23.7% | 5,382 | 32 | 9/4 |
+| 32x32x128 | baseline | 38,411 | | 38,705 | | 37,557 | | 7,241 | 128 | 16/4 |
+| 32x32x128 | double_buffer | 35,231 | -8.3% | 35,642 | -7.9% | 34,274 | -8.7% | 6,892 | 128 | 9/1 |
+| 32x32x128 | weight_stationary | 37,050 | -3.5% | 37,556 | -3.0% | 36,050 | -4.0% | 6,978 | 128 | 12/4 |
+
+- All 24 `-O0` outputs match NumPy `A @ W` with no column flip (cosine 0.9999986 for 128x32x32, 0.9999949 for
+  32x32x128), and the `--golden` runs report every register write matching the functional sim.
+- The ranking is the same as sections 1 and 7: weight_stationary wins on 128x32x32, double_buffer on
+  32x32x128. The baseline is 6.8% cheaper than in section 7 (38,411 vs 41,216) because the count-down weight
+  loop has one fewer scalar op per row, so the relative saving of weight_stationary on 128x32x32 is
+  22.8% here against 27.3% in section 7. Quote the numbers of this section for the code on this branch.
+- `-O2` is unchanged in kind: only double_buffer computes correctly (20,343 and 18,112 cycles); baseline and
+  weight_stationary give wrong output.
+
+```bash
+~/.venvs/atalla/bin/python cycle_sim/gen_gemm.py --out cycle_runs/sim_a7f2209_merged/programs
+ATALLA_SIM_ROOT=<atalla-sim a7f2209 checkout> cycle_sim/run_matrix.sh cycle_runs/sim_a7f2209_merged/programs
+python cycle_sim/analyze_matrix.py cycle_runs/sim_a7f2209_merged/programs
+```
