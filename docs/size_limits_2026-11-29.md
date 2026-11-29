@@ -121,8 +121,13 @@ Reading it:
 * 0.0017 is the floor for any BF16 output (one rounding). A float32 partial sum reaches that floor at every K.
 * The BF16 partial sum costs 0.0024 at one K tile and 0.012 to 0.018 at 108 to 128 K tiles, per layer, with
   exact inputs. This is the datapath the functional simulator models, not a kernel defect; the same loop in
-  NumPy reproduces it without the simulator. The strict gate (0.02 on the final output) is therefore reached
-  through arithmetic alone when several such layers are chained.
+  NumPy reproduces it without the simulator.
+* On the simulator with chained inputs (section 4, scale 1.0) the same layers measure 0.0155 (`conv2d_3`),
+  0.0175 (`conv2d_4`), 0.0211 (`matmul`) and 0.0242 (`matmul_1`): the two 4096-wide fully connected layers are
+  over 0.02 as intermediates. The final output is at 0.0085 because the last layer has ten outputs and its
+  bias add and the preceding ReLUs do not carry all of that error, so full scale passes the strict gate with
+  the thresholds unchanged, but with less margin per layer than the final number suggests. A layer with K
+  well above 4096 should be expected to miss 0.02 on arithmetic alone.
 * `conv2d_3` at scale 1.0 measured 0.1656 before the fix against 0.0121 predicted here: the difference was
   the overwritten weight row (section 2.3), not precision.
 * What would lower it without touching thresholds: accumulate K tiles in groups (two-level sum), or keep the
@@ -163,6 +168,7 @@ Before the fixes, same command on the same branch point (6b9a8fe), for compariso
 | 128 | 64 | 256 | PASS | 0.999996 | 0.0027 | 0.0082 | matmul (0.0077) | 17,698,823 | 649,178 | 2,277,632 / 835,584 | 21 / 1 / 7 | 16 / 18 | 104 |
 | 128 | 128 | 512 | PASS | 0.999996 | 0.0029 | 0.0068 | mul (0.0085) | 61,021,551 | 1,791,986 | 6,775,040 / 2,359,296 | 21 / 1 / 7 | 16 / 48 | 203 |
 | 128 | 256 | 1024 | PASS | 0.999995 | 0.0032 | 0.0074 | add_8 (0.0102) | 225,090,494 | 5,840,162 | 22,921,472 / 7,766,016 | 21 / 1 / 7 | 19 / 165 | 461 |
+| 256 | 256 | 1024 | PASS | 0.999995 | 0.0031 | 0.0074 | add_8 (0.0101) | 484,969,214 | 12,625,874 | 49,349,120 / 16,777,216 | 21 / 1 / 7 | 20 / 343 | 579 |
 
 **vit_micro** (single run per point, seed 42; E / N / P = nodes on the simulator / on host NumPy / layout passthrough)
 
@@ -189,6 +195,7 @@ Before the fixes, same command on the same branch point (6b9a8fe), for compariso
 | 0.25 | PASS | 0.999991 | 0.0052 | 0.0049 | matmul_1 (0.0125) | none | 30,237,278 | 3,631 / 1,934,724 | 7,029,928 / 995,988 | 21 / 0 / 4 | - / - | 166 |
 | 0.5 | PASS | 0.999993 | 0.0038 | 0.0043 | matmul_1 (0.0169) | none | 106,158,785 | 3,631 / 7,138,638 | 26,728,488 / 3,425,556 | 21 / 0 / 4 | 29 / 166 | 674 |
 | 0.75 | PASS | 0.999981 | 0.0068 | 0.0052 | matmul_1 (0.0204) | matmul_1 | 243,497,342 | 3,631 / 15,990,996 | 60,326,184 / 7,669,652 | 21 / 0 / 4 | 45 / 381 | 928 |
+| 1.0 | PASS | 0.999965 | 0.0085 | 0.0101 | matmul_1 (0.0242) | matmul | 419,265,553 | 3,631 / 27,961,434 | 105,801,256 / 13,060,628 | 21 / 0 / 4 | 68 / 650 | 1,616 |
 
 **other configurations**
 
