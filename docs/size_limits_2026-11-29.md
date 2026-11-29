@@ -28,7 +28,7 @@ marked **fixed**). The rest are properties of the toolchain, the simulator model
 | 7 | Scratchpad geometry: 2 pads, 32 rows x 32 lanes; SDMA row/column counts are 5-bit fields | `run_graph.py:129-130` (`Scratchpad(slots_per_bank=32)`); `functional_sim/src/functional_sim.py:447-448`; `kernels/common.py:11` | Every kernel must tile to 32x32 | GEMM, add, mul, relu, GELU, max-pool and layer norm tile to any size (layer norm needs `D % 32 == 0`, `kernels/layernorm.py:14`); softmax row <= 1024; max-pool window <= 32; fused flash SDPA only for N = D = 32 (`graph/tile_planner.py:368-372`), so `vit_micro` attention at any other size is computed on the host, as in its default 32x32 baseline |
 | 8 | SDMA row stride (`full_cols - 1`) is a 20-bit field | `functional_sim/src/functional_sim.py:449`; `kernels/common.py:11` | GEMM `k_stride` or `N` above 1,048,576 would alias | not reached (largest here: 4,096) |
 | 9 | Host cost of building and loading the image | `functional_sim/build.py:1232` (`DRAMWriter._bytes`: one dict entry per byte), `:1338` (`render_data_mem`, one text line per 2 bytes); `functional_sim/src/misc/memory.py:21` | AlexNetSmall scale 1.0 `matmul` (4096x4096 weights, 33.5 MB): a 319 MB `.in` file per fully connected layer | unchanged (simulator code). Compile CPU seconds in section 2 are dominated by it |
-| 10 | Simulator speed | functional sim is a Python interpreter loop | measured here: about 35,000 to 40,000 packets per CPU second | unchanged; section 5 |
+| 10 | Simulator speed | functional sim is a Python interpreter loop | measured here: 35,000 to 43,000 packets per CPU second | unchanged; section 5 |
 | 11 | Single attention head, batch 1, 32x32 input image | `model/gpt2_block.py:76`, `model/vit_micro.py`, `model/alexnet_small.py:29` (`fc_in = sc(256) * 4 * 4`), `run_graph.py` `load_model` (`torch.randn(1, 3, 32, 32)`) | Multi-head attention and larger images are not expressible | unchanged; multi-head needs a head split/merge and batched matmul lowering |
 | 12 | Memory map of the consumers downstream | atalla-sim `models/build_model.py:26` (`DRAM_BASE = 0x80000`) with the same compiler constant (`third_party/aihw-ppci-compiler/ppci/arch/atalla/arch.py:217`) | An ELF with more than 2,000,000 - 0x80000 = 1,475,712 bytes of graph data from `DRAM_BASE` would reach the spill area in the same way | not ours; reported here for the atalla-sim / atalla-inference owners. Not run |
 
@@ -203,3 +203,47 @@ Before the fixes, same command on the same branch point (6b9a8fe), for compariso
 |---|---|---|---|---|---|---|---|---|---|
 | gpt2_block | N=32 D=32 H=128 x2 | --blocks 2 | PASS | 0.999992 | 0.0041 | 1,980,314 | 7,560 / 99,192 | 42 / 2 / 14 | 30 / 3 |
 <!-- SWEEPS-END -->
+
+<!-- LEGAL-BEGIN -->
+<!-- LEGAL-END -->
+
+## 6. What stops the next step
+
+| Model | Largest strict-passing size here | Next step | What stops it |
+|---|---|---|---|
+| alexnet_small | scale 1.0 (64-192-384-256-256 channels, 4096-wide classifier), 419 M FLOPs | wider than 1.0, or an input larger than 32x32 | Input size and classifier geometry are fixed in the model definition (limiter 11). Per-layer BF16 accumulation is already 0.021 to 0.024 at the 4096-wide layers (section 3). Host cost: a 4096x4096 layer is a 319 MB image and about 240 CPU seconds; an 8192-wide one would be four times that. Not run |
+| gpt2_block | see the table in section 4 | GPT-2 Small geometry (D = 768 with 12 heads, 12 blocks) | One head only (limiter 11). Width and tokens are no longer the limit: the wide-row softmax covers up to 1024 tokens. Host time grows with packets at 35,000 to 43,000 packets per CPU second |
+| vit_micro | N = 128, D = 256 | attention on the simulator at these sizes | The fused attention kernel exists for N = D = 32 only, so `atalla_sdpa` is host NumPy at every size (2 host nodes, as in the 32x32 baseline). `gpt2_block` runs the same attention arithmetic on the simulator as separate matmul / mul / add / softmax nodes |
+
+## 7. Reproduce
+
+```bash
+PY=~/.venvs/atalla/bin/python                      # docs/ENVIRONMENT.md
+export PYTHONPATH=$PWD/aihw-ppci-compiler
+# one point
+$PY bench/run_benchmark.py --model alexnet_small --scale 1.0 --seed 42 --tag size-scale1.0 --quiet
+$PY bench/run_benchmark.py --model gpt2_block --seed 42 --tag size-n128-d256 --quiet \
+    --extra-args="--tokens 128 --dim 256"
+# the named largest configurations (and their compiler-packetizer variants)
+bench/run_size_baselines.sh 42
+# tables
+$PY bench/collect_size_sweep.py docs/baselines-size-2026-11-29
+# precision table of section 3 (no simulator needed)
+(cd atalla-graph && $PY scripts/bf16_accumulation_probe.py --scale 1.0 --seed 42)
+# regression tests for the three fixes
+$PY -m pytest tests/kernels/test_gemm_layout.py tests/kernels/test_softmax_wide.py -q
+```
+
+## 8. Not done
+
+* No multi-head attention, no batch above 1, no input image above 32x32, no trained weights (random seeded
+  weights and input, as in every other baseline).
+* The single-program schedule mode (`--mode schedule --verify-schedule`) was not run at these sizes. Its GEMM
+  staging already pads to the tile grid; `check_vector_spill_band` now refuses a schedule image that reaches
+  the spill band instead of running it, which caps a single program at about 1.9 MB of DRAM until the
+  schedule allocator skips the band.
+* Nothing here ran on atalla-sim or RTL at the new sizes; section 5 is an estimate.
+* The compiler constant behind limiter 2 and the immediate-range condition behind limiter 6 are unchanged
+  upstream.
+* One seed (42). No repeat runs, so no run-to-run spread is reported; the simulator is deterministic for a
+  given image, the weights depend on the seed.
