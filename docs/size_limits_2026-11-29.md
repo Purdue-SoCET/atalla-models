@@ -164,7 +164,11 @@ Per point: one `bench/run_benchmark.py` run, seed 42, chained inputs, strict gat
 packetizer, default GEMM schedule. "Worst node" is the node with the largest rel-L2 against the PyTorch BF16
 reference with chained inputs; the gate is on the final output only. CPU seconds are user + system time of the
 run (compile = AtallaC to `.in` text including the DRAM image; sim = functional-simulator run). The run folders
-are under `out/size/` (not committed); the rows are in `docs/baselines-size-2026-11-29/`.
+are under `out/size/` (not committed); the rows are in `docs/baselines-size-2026-11-29/`. The runs were made
+between 22:53 and 23:47 while the branch was still being edited, so each `config.json` records its own commit
+and dirty flag: every run includes the GEMM layout fix (f7cdaa1); the scale 0.125 and 0.25 runs predate the
+CPU-time fields, hence the dashes. Kernel code for these models did not change between those commits (dynamic
+packets of `gpt2_block` 32x32 and `alexnet_small` 0.25 equal the pre-fix values).
 
 Before the fixes, same command on the same branch point (6b9a8fe), for comparison:
 
@@ -263,6 +267,8 @@ Multiplying compiler-packetizer dynamic packets by 5.25 and dividing by the thro
 |---|---|---|---|
 | gpt2_block N=128 D=256 | 20,729,780 (measured) | about 109 M | about 5.3 CPU hours; 15 to 19 hours wall at the loaded rates above |
 | vit_micro N=128 D=256 | 14,749,974 (measured) | about 77 M | about 3.8 CPU hours; 11 to 14 hours wall at the loaded rates above |
+| alexnet_small scale 1.0 | about 98 M (not measured: legacy 27,961,434 x 3.5, the ratio of the two rows above) | about 514 M | about 25 CPU hours; 3.0 to 3.8 days wall |
+| gpt2_block N=64 D=768 | about 79 M (not measured: legacy 22,453,216 x 3.5, the ratio of the two rows above) | about 413 M | about 20 CPU hours; 2.4 to 3.0 days wall |
 <!-- CYCLE-ROWS -->
 
 These are order-of-magnitude figures: the 5.25 ratio comes from one single-GEMM program, other kernels
