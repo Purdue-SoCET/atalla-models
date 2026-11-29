@@ -164,6 +164,7 @@ Before the fixes, same command on the same branch point (6b9a8fe), for compariso
 | 64 | 64 | 256 | PASS | 0.999996 | 0.0028 | 0.0083 | matmul (0.0075) | 7,727,172 | 280,250 | 998,528 / 360,448 | 21 / 1 / 7 | 15 / 7 | 58 |
 | 64 | 128 | 512 | PASS | 0.999996 | 0.0030 | 0.0071 | mul (0.0084) | 28,313,208 | 827,174 | 3,147,904 / 1,089,536 | 21 / 1 / 7 | 15 / 22 | 62 |
 | 64 | 256 | 1024 | PASS | 0.999995 | 0.0033 | 0.0079 | add_8 (0.0102) | 108,197,088 | 2,802,302 | 11,022,464 / 3,727,360 | 21 / 1 / 7 | 17 / 74 | 311 |
+| 64 | 768 | 3072 | PASS | 0.999991 | 0.0042 | 0.0070 | matmul_7 (0.0152) | 943,890,050 | 22,453,216 | 90,198,144 / 30,007,296 | 21 / 1 / 7 | 27 / 554 | 681 |
 | 128 | 32 | 128 | PASS | 0.999997 | 0.0026 | 0.0038 | mul (0.0078) | 5,715,411 | 298,094 | 922,880 / 368,640 | 21 / 1 / 7 | 15 / 8 | 58 |
 | 128 | 64 | 256 | PASS | 0.999996 | 0.0027 | 0.0082 | matmul (0.0077) | 17,698,823 | 649,178 | 2,277,632 / 835,584 | 21 / 1 / 7 | 16 / 18 | 104 |
 | 128 | 128 | 512 | PASS | 0.999996 | 0.0029 | 0.0068 | mul (0.0085) | 61,021,551 | 1,791,986 | 6,775,040 / 2,359,296 | 21 / 1 / 7 | 16 / 48 | 203 |
@@ -251,7 +252,7 @@ against 3 to 11 CPU minutes on the functional simulator.
 | Model | Largest strict-passing size here | Next step | What stops it |
 |---|---|---|---|
 | alexnet_small | scale 1.0 (64-192-384-256-256 channels, 4096-wide classifier), 419 M FLOPs | wider than 1.0, or an input larger than 32x32 | Input size and classifier geometry are fixed in the model definition (limiter 11). Per-layer BF16 accumulation is already 0.021 to 0.024 at the 4096-wide layers (section 3). Host cost: a 4096x4096 layer is a 319 MB image and about 240 CPU seconds; an 8192-wide one would be four times that. Not run |
-| gpt2_block | see the table in section 4 | GPT-2 Small geometry (D = 768 with 12 heads, 12 blocks) | One head only (limiter 11). Width and tokens are no longer the limit: the wide-row softmax covers up to 1024 tokens. Host time grows with packets at 35,000 to 43,000 packets per CPU second |
+| gpt2_block | N = 64, D = 768, hidden 3072 (GPT-2 Small width, one head, one block), 944 M FLOPs; and N = 256, D = 256, 485 M FLOPs | GPT-2 Small geometry in full (12 heads, 12 blocks, up to 1024 tokens) | One head only (limiter 11). Width and tokens are no longer the limit: the wide-row softmax covers up to 1024 tokens. Host time grows with packets at 35,000 to 43,000 packets per CPU second |
 | vit_micro | N = 128, D = 256 | attention on the simulator at these sizes | The fused attention kernel exists for N = D = 32 only, so `atalla_sdpa` is host NumPy at every size (2 host nodes, as in the 32x32 baseline). `gpt2_block` runs the same attention arithmetic on the simulator as separate matmul / mul / add / softmax nodes |
 
 ## 7. Reproduce
