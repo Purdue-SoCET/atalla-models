@@ -16,8 +16,16 @@ Outputs (under --out-root/<model>__<tag>__<YYYYMMDD-HHMM>/):
     out/           run_graph.py --out-dir artifacts (graph, .c, .s, .in ...)
 
 Example:
-    python bench/run_benchmark.py --model basic --tag strict-chained \
-        --extra-args="--strict-end"      # note the "=": argparse needs it when the value starts with "--"
+    python bench/run_benchmark.py --model basic --tag strict-chained
+    python bench/run_benchmark.py --model basic --tag relaxed \
+        --extra-args="--relaxed-end"     # note the "=": argparse needs it when the value starts with "--"
+
+Verdict / exit code: run_graph.py enforces the strict end-to-end gate by default
+(cos >= 0.999, rel_l2 <= 0.02, relmax <= 0.05) and exits 1 when it fails; this
+harness returns that code and still writes config.json / summary.json, so a
+failing run is recorded with ``strict_pass: false``, ``verdict: "fail"`` and
+``run_returncode: 1``. ``--extra-args="--relaxed-end"`` restores the old exit-0
+"RELAXED PASS" behaviour for output cos > 0.95.
 """
 from __future__ import annotations
 
@@ -204,6 +212,8 @@ def summarize(metrics: dict, config: dict) -> dict:
         "timestamp_utc": config.get("timestamp_utc"),
         "strict_pass": metrics.get("strict_pass"),
         "strict_fail_reasons": metrics.get("strict_fail_reasons"),
+        "strict_enforced": metrics.get("strict_end_to_end"),
+        "verdict": metrics.get("verdict"),
         "run_returncode": config.get("returncode"),
         # accuracy
         "final_cosine": e2e.get("cos_sim"),
@@ -391,6 +401,7 @@ def main(argv=None) -> int:
 
     print(f"run_dir: {run_dir}")
     print(f"returncode={rc} elapsed={elapsed:.1f}s strict_pass={summary['strict_pass']} "
+          f"verdict={summary['verdict']} "
           f"final_cosine={summary['final_cosine']} coverage E/N/P="
           f"{summary['coverage_emulated']}/{summary['coverage_numpy']}/{summary['coverage_passthrough']} "
           f"sched_pkts={summary['sched_packets']} dyn_pkts={summary['dyn_packets']} "

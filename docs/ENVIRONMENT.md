@@ -74,7 +74,8 @@ $PY run_graph.py --model basic --mode validate --training --out-dir out/train
 #      loss emu 0.80859 vs ref 0.81361 (rel_l2 0.0062); 6 gradients compared, worst cos = 1.000000
 ```
 
-Useful flags: `--quiet`, `--validate-inputs {chained,oracle}`, `--strict-end`, `--layer-metrics-csv PATH`,
+Useful flags: `--quiet`, `--validate-inputs {chained,oracle}`, `--relaxed-end` (the strict end-to-end gate is
+the default; `--strict-end` is accepted as a no-op), `--layer-metrics-csv PATH`,
 `--export-kernel-bundle DIR`, `--all-gradient-losses`, `--scale` (AlexNetSmall channel scale), `--seed`
 (default 0; the committed baselines use 42), `--overrides FILE`, `--progress-jsonl FILE`.
 
@@ -83,8 +84,8 @@ Registered models: `basic`, `alexnet_small`, `layernorm_smoke`, `vit_micro`, `gp
 
 Things that look like failures but are documented behaviour:
 
-* Without `--strict-end` the last line is `RELAXED PASS (cos>0.95 only)` and the exit code is 0 even if
-  rel-L2 or rel-max are large. Use `--strict-end` for a real gate.
+* The strict end-to-end gate (cos >= 0.999, rel-L2 <= 0.02, rel-max <= 0.05) is enforced by default and a
+  miss exits 1. `--relaxed-end` turns a strict miss with cos > 0.95 into `RELAXED PASS` (exit 0).
 * `--training` works with `--mode validate` only. With the default `--mode both` it raises
   `NotImplementedError` when schedule emission reaches the backward graph.
 * `alexnet_small` is validated at `--scale 0.01` (baselines) and passes strict at 0.02; at 0.05 it fails

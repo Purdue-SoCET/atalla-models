@@ -10,6 +10,10 @@ PY="${PY:-$HOME/.venvs/atalla/bin/python}"
 [ -x "$PY" ] || PY=python3
 cd "$REPO"
 
+# run_graph.py enforces the strict end-to-end gate by default (exit 1 on a miss), so
+# every baseline below is a strict run; the --strict-end extra-args are redundant
+# and kept only so run ids / tags stay comparable with the 2026-11-04 set.
+# `set -e` stops the script at the first baseline that fails the gate.
 run() { echo "== $*"; "$PY" bench/run_benchmark.py --seed "$SEED" "$@"; }
 
 run --model basic           --tag strict-chained        --extra-args="--strict-end"

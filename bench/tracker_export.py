@@ -138,6 +138,8 @@ def run_note(s: dict) -> str:
     v = verdict(s)
     n = s.get("coverage_numpy") or 0
     if v == "fail":
+        if s.get("strict_pass") is False and s.get("final_cosine") is not None:
+            return "Fails accuracy gate. Do not use for optimization comparison."
         if s.get("run_returncode") not in (0, None):
             return f"Run failed (returncode {s.get('run_returncode')}). Do not use for comparison."
         return "Fails accuracy gate. Do not use for optimization comparison."

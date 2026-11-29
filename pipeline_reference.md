@@ -114,7 +114,7 @@ All use first-class intrinsics. Only `lw_s`, `li_s`, `halt` remain as inline asm
 
 ### 2.4 `run_graph.py`
 
-CLI: `--model {basic,alexnet_small,layernorm_smoke,vit_micro}`, `--mode {validate,schedule,both}` (default `both`), `--out-dir` (default `out/graph`, **gitignored**), `--scale`, `--export-kernel-bundle`, `--quiet`, `--metrics-json`, `--layer-metrics-csv`, `--validate-inputs {chained,oracle}`, `--strict-end`, `--training`, `--all-gradient-losses`.
+CLI: `--model {basic,alexnet_small,layernorm_smoke,vit_micro}`, `--mode {validate,schedule,both}` (default `both`), `--out-dir` (default `out/graph`, **gitignored**), `--scale`, `--export-kernel-bundle`, `--quiet`, `--metrics-json`, `--layer-metrics-csv`, `--validate-inputs {chained,oracle}`, `--strict-end` (default since 2026-11-29; exit 1 when cos<0.999, rel_l2>0.02 or relmax>0.05), `--relaxed-end` (opt out: exit 0 with RELAXED PASS when cos>0.95), `--training`, `--all-gradient-losses`.
 `load_model(name)` returns `(model, example_input, expected_output_or_None)`.
 
 - **`validate`:** compile → `build_compiler` → `.in` → emulator vs FX reference (cosine / max diff per node).

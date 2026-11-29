@@ -392,7 +392,7 @@ def _numpy_reason(op: Optional[str], tc) -> str:
     if op == "layernorm":
         return f"layernorm D={p.get('D')} not a multiple of 32: PyTorch reference"
     if op == "maxpool":
-        return f"maxpool W={p.get('W')} > 32: NumPy reference"
+        return f"maxpool pool={p.get('pool')} > 32 (window exceeds one scratchpad): NumPy reference"
     if op == "adaptive_avg_pool":
         return "adaptive_avg_pool: PyTorch reference (no kernel)"
     return p.get("numpy_reason", "planner marked use_numpy")
