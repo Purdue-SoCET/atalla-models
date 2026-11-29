@@ -1,0 +1,2 @@
+run_dir: /Users/robertzhang/Documents/GitHub/aihw/poster-exp/weight-stationary/runs/gpt2_block__sched-weight_stationary__20261117-0126
+returncode=0 elapsed=21.0s strict_pass=None final_cosine=0.9999956954992844 coverage E/N/P=21/1/7 sched_pkts=3862 dyn_pkts=49471 retired=63451 bytes L/W=161792/61440 flops=1018622.0

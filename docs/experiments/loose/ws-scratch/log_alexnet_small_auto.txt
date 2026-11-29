@@ -1,0 +1,2 @@
+run_dir: /Users/robertzhang/Documents/GitHub/aihw/poster-exp/weight-stationary/runs/alexnet_small__sched-auto__20261117-0128
+returncode=0 elapsed=23.5s strict_pass=None final_cosine=0.9999991719650552 coverage E/N/P=21/0/4 sched_pkts=3901 dyn_pkts=60503 retired=74721 bytes L/W=92462/9128 flops=3112995.0
