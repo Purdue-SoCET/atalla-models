@@ -1,0 +1,110 @@
+{
+  "run_id": "alexnet_small_checkpoint__shapes-low-tri_wide__20261129-1634",
+  "model": "alexnet_small_checkpoint",
+  "model_class": "AlexNetSmall",
+  "tag": "shapes-low-tri_wide",
+  "scale": 0.03125,
+  "seed": null,
+  "flags": "backends=cycle-accurate,functional atol=0.01 rtol=0.03 weights=weights/shapes-low.pt image=tests/tri_wide.jpg",
+  "weights": "weights/shapes-low.pt",
+  "image": "tests/tri_wide.jpg",
+  "mode": "atalla-inference ELF on functional sim + atalla-sim",
+  "command": "/Users/robertzhang/.pyenv/versions/3.11.6/bin/python /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest/bench/inference/sb_stack_runner.py --inference-root /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/stack/atalla-inference --sim-root /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/stack/atalla-sim --functional-root /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/stack/atalla-functional-sim --seed 42 --atol 0.01 --rtol 0.03 --limit 20000000 --backends cycle-accurate,functional --work-dir /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/alexnet_small_checkpoint__shapes-low-tri_wide__20261129-1634 --raw-dir /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest/docs/baselines-inference-2026-11-29/alexnet_small_checkpoint__shapes-low-tri_wide__20261129-1634/raw --weights /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/stack/atalla-inference/weights/shapes-low.pt --image /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/stack/atalla-inference/tests/tri_wide.jpg",
+  "harness_command": "/Users/robertzhang/.pyenv/versions/3.11.6/bin/python bench/inference/run_inference_benchmark.py --stack-root /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/stack --weights weights/shapes-low.pt --image tests/tri_wide.jpg --tag shapes-low-tri_wide --out-root docs/baselines-inference-2026-11-29 --work-root /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work --python /Users/robertzhang/.pyenv/versions/3.11.6/bin/python",
+  "cwd": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/stack/atalla-inference",
+  "returncode": 0,
+  "elapsed_s": 16940.451,
+  "timestamp_utc": "2026-11-29T16:34:09.509662+00:00",
+  "hostname": "Roberts-MacBook-Pro-3",
+  "platform": "macOS-26.0.1-arm64-arm-64bit",
+  "versions": {
+    "python": "3.11.6",
+    "python_exe": "/Users/robertzhang/.pyenv/versions/3.11.6/bin/python",
+    "torch": "2.10.0",
+    "numpy": "2.2.4"
+  },
+  "repos": {
+    "atalla_inference": {
+      "path": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/stack/atalla-inference",
+      "sha": "0707ac4dcf42c12ab212dac588c643bcb457b4fd",
+      "short_sha": "0707ac4",
+      "branch": "HEAD",
+      "describe": "0707ac4",
+      "commit_date": "2026-11-22T23:21:10-05:00",
+      "dirty": false,
+      "expected_sha_prefix": "0707ac4"
+    },
+    "atalla_kernels": {
+      "path": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/stack/atalla-kernels",
+      "sha": "760e3893d68c3d53bf95a8cfbe9d6f0181ec764d",
+      "short_sha": "760e389",
+      "branch": "HEAD",
+      "describe": "760e389",
+      "commit_date": "2026-11-22T22:54:29-05:00",
+      "dirty": false,
+      "pinned_by_atalla_inference": "760e3893d68c3d53bf95a8cfbe9d6f0181ec764d",
+      "matches_pin": true,
+      "expected_sha_prefix": "760e389"
+    },
+    "compiler": {
+      "path": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/stack/aihw-ppci-compiler",
+      "sha": "4830deaacba3680a306a34700abf88e96dffbe0d",
+      "short_sha": "4830deaa",
+      "branch": "HEAD",
+      "describe": "4830deaa",
+      "commit_date": "2026-11-19T18:39:45-05:00",
+      "dirty": false,
+      "pinned_by_atalla_inference": "4830deaacba3680a306a34700abf88e96dffbe0d",
+      "matches_pin": true,
+      "expected_sha_prefix": "4830deaa"
+    },
+    "functional_sim": {
+      "path": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/stack/atalla-functional-sim",
+      "sha": "d3bff9db335eee6ff8e3c2bcd352f5d5d041db3c",
+      "short_sha": "d3bff9d",
+      "branch": "HEAD",
+      "describe": "d3bff9d",
+      "commit_date": "2026-11-11T20:24:25-05:00",
+      "dirty": false,
+      "pinned_by_atalla_inference": "d3bff9db335eee6ff8e3c2bcd352f5d5d041db3c",
+      "matches_pin": true,
+      "expected_sha_prefix": "d3bff9d"
+    },
+    "atalla_sim": {
+      "path": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/stack/atalla-sim",
+      "sha": "42245aa46bb4c3d933ed77a919442ac3229e7f77",
+      "short_sha": "42245aa",
+      "branch": "HEAD",
+      "describe": "v1.3.0-6-g42245aa",
+      "commit_date": "2026-11-22T00:52:16-05:00",
+      "dirty": false,
+      "pinned_by_atalla_inference": "42245aa46bb4c3d933ed77a919442ac3229e7f77",
+      "matches_pin": true,
+      "expected_sha_prefix": "42245aa"
+    },
+    "datasets": {
+      "path": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/stack/atalla-training-datasets",
+      "sha": "c6605704028fa3f3a02032744e2a0861313eff26",
+      "short_sha": "c6605704",
+      "branch": "HEAD",
+      "describe": "c6605704",
+      "commit_date": "2026-11-13T05:04:59-05:00",
+      "dirty": false,
+      "pinned_by_atalla_inference": "c6605704028fa3f3a02032744e2a0861313eff26",
+      "matches_pin": true,
+      "expected_sha_prefix": "c660570"
+    },
+    "atalla_models": {
+      "path": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest",
+      "sha": "a4bfa93a136a9b37b1e68d4b72bb5e8346d0cabf",
+      "short_sha": "a4bfa93",
+      "branch": "close/inference-ingest",
+      "describe": "a4bfa93",
+      "commit_date": "2026-11-16T20:24:31-06:00",
+      "dirty": false
+    }
+  },
+  "expected_set": "verified-2026-11-29",
+  "work_dir": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/alexnet_small_checkpoint__shapes-low-tri_wide__20261129-1634",
+  "notes": []
+}

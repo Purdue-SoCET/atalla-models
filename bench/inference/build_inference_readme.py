@@ -209,7 +209,7 @@ def build(baselines: Path, legacy: Path | None, rtl_repo: Path | None, rtl_rev: 
                    f"program per FX node, host Python between nodes). ELF: `{S['run_id']}` (compiler "
                    f"`{sp['compiler_sha'][:10]}`, functional sim `{sp['functional_sim_sha'][:10]}`, one linked program). "
                    "Same model class, seed 42, same node names. Why the columns differ is explained in "
-                   "`docs/inference_stack_benchmarks.md`, section 6.", ""]
+                   "`docs/inference_stack_benchmarks.md`, section 7.", ""]
 
             def ratio(a, b):
                 return "n/a" if not a or b is None else f"{b / a:.2f}x"
@@ -233,10 +233,17 @@ def build(baselines: Path, legacy: Path | None, rtl_repo: Path | None, rtl_rev: 
                               ("Passthrough nodes (host PyTorch)", "coverage_passthrough"),
                               ("Cycles", "cycles")):
                 a, b = L.get(key), S.get(key)
-                f = "{:,.6g}" if isinstance(a, float) or isinstance(b, float) else "{:,}"
-                rows.append([name, n(a, f), n(b, f),
+                def f(v):
+                    if v is None:
+                        return "n/a"
+                    if isinstance(v, float) and not v.is_integer():
+                        return f"{v:,.0f}" if abs(v) >= 1000 else f"{v:.6g}"
+                    return f"{int(v):,}"
+
+                no_ratio = ("final_cosine", "emulated_layer_count", "coverage_passthrough")
+                rows.append([name, f(a), f(b),
                              ratio(a, b) if isinstance(a, (int, float)) and isinstance(b, (int, float))
-                             and key not in ("final_cosine",) else ""])
+                             and key not in no_ratio else ""])
             rows.insert(5, ["Dynamic packets excluding all-NOP packets", "not recorded",
                             n(S.get("dyn_packets_non_nop")), ""])
             md += table(["Metric (functional sim unless noted)", "Legacy per-node (atalla-models)",

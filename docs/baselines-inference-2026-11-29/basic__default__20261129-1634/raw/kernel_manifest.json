@@ -1,0 +1,297 @@
+{
+  "schema_version": 2,
+  "kernel_revision": "760e3893d68c3d53bf95a8cfbe9d6f0181ec764d",
+  "tile_layout": "canonical padded 32x32 BF16 tiles, or descriptor-tagged prepacked constant GEMM streams",
+  "library_root": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/stack/atalla-inference/atalla-kernels",
+  "compiler_root": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/stack/atalla-inference/aihw-ppci-compiler",
+  "source_policy": "one shared library implementation per operation; graph nodes carry descriptors",
+  "library_sources": [
+    "add.c",
+    "gemm.c",
+    "mul.c",
+    "relu.c"
+  ],
+  "bindings": [
+    {
+      "node": "matmul",
+      "operation": "matmul",
+      "abi_symbol": "matmul_kernel",
+      "input_shapes": [
+        [
+          1,
+          32
+        ],
+        [
+          32,
+          32
+        ]
+      ],
+      "output_shape": [
+        1,
+        32
+      ],
+      "library_source": "gemm.c",
+      "validation_reference": "aihw-ppci-compiler/test_validation_kernels/gemm_tiled_pipelined.c",
+      "implemented": true,
+      "shape_compatible": true,
+      "layout_compatible": true,
+      "parameters_compatible": true,
+      "storage_compatible": true,
+      "supports": "rank-2 BF16 input and output, constant RHS packed in storage_layout 1"
+    },
+    {
+      "node": "add",
+      "operation": "add",
+      "abi_symbol": "add_kernel",
+      "input_shapes": [
+        [
+          1,
+          32
+        ],
+        [
+          32
+        ]
+      ],
+      "output_shape": [
+        1,
+        32
+      ],
+      "library_source": "add.c",
+      "validation_reference": null,
+      "implemented": true,
+      "shape_compatible": true,
+      "layout_compatible": true,
+      "parameters_compatible": true,
+      "storage_compatible": true,
+      "supports": "equal-shaped tensors, or same-shaped lhs/output plus a rank-1 trailing-dimension rhs broadcast"
+    },
+    {
+      "node": "relu",
+      "operation": "relu",
+      "abi_symbol": "relu_kernel",
+      "input_shapes": [
+        [
+          1,
+          32
+        ]
+      ],
+      "output_shape": [
+        1,
+        32
+      ],
+      "library_source": "relu.c",
+      "validation_reference": null,
+      "implemented": true,
+      "shape_compatible": true,
+      "layout_compatible": true,
+      "parameters_compatible": true,
+      "storage_compatible": true,
+      "supports": "same input/output shape and tile grid"
+    },
+    {
+      "node": "matmul_1",
+      "operation": "matmul",
+      "abi_symbol": "matmul_kernel",
+      "input_shapes": [
+        [
+          1,
+          32
+        ],
+        [
+          32,
+          32
+        ]
+      ],
+      "output_shape": [
+        1,
+        32
+      ],
+      "library_source": "gemm.c",
+      "validation_reference": "aihw-ppci-compiler/test_validation_kernels/gemm_tiled_pipelined.c",
+      "implemented": true,
+      "shape_compatible": true,
+      "layout_compatible": true,
+      "parameters_compatible": true,
+      "storage_compatible": true,
+      "supports": "rank-2 BF16 input and output, constant RHS packed in storage_layout 1"
+    },
+    {
+      "node": "add_1",
+      "operation": "add",
+      "abi_symbol": "add_kernel",
+      "input_shapes": [
+        [
+          1,
+          32
+        ],
+        [
+          32
+        ]
+      ],
+      "output_shape": [
+        1,
+        32
+      ],
+      "library_source": "add.c",
+      "validation_reference": null,
+      "implemented": true,
+      "shape_compatible": true,
+      "layout_compatible": true,
+      "parameters_compatible": true,
+      "storage_compatible": true,
+      "supports": "equal-shaped tensors, or same-shaped lhs/output plus a rank-1 trailing-dimension rhs broadcast"
+    },
+    {
+      "node": "relu_1",
+      "operation": "relu",
+      "abi_symbol": "relu_kernel",
+      "input_shapes": [
+        [
+          1,
+          32
+        ]
+      ],
+      "output_shape": [
+        1,
+        32
+      ],
+      "library_source": "relu.c",
+      "validation_reference": null,
+      "implemented": true,
+      "shape_compatible": true,
+      "layout_compatible": true,
+      "parameters_compatible": true,
+      "storage_compatible": true,
+      "supports": "same input/output shape and tile grid"
+    },
+    {
+      "node": "mul",
+      "operation": "mul_scalar",
+      "abi_symbol": "mul_scalar_kernel",
+      "input_shapes": [
+        [
+          1,
+          32
+        ]
+      ],
+      "output_shape": [
+        1,
+        32
+      ],
+      "library_source": "mul.c",
+      "validation_reference": null,
+      "implemented": true,
+      "shape_compatible": true,
+      "layout_compatible": true,
+      "parameters_compatible": true,
+      "storage_compatible": true,
+      "supports": "same input/output shape and tile grid"
+    },
+    {
+      "node": "add_2",
+      "operation": "add",
+      "abi_symbol": "add_kernel",
+      "input_shapes": [
+        [
+          1,
+          32
+        ],
+        [
+          1,
+          32
+        ]
+      ],
+      "output_shape": [
+        1,
+        32
+      ],
+      "library_source": "add.c",
+      "validation_reference": null,
+      "implemented": true,
+      "shape_compatible": true,
+      "layout_compatible": true,
+      "parameters_compatible": true,
+      "storage_compatible": true,
+      "supports": "equal-shaped tensors, or same-shaped lhs/output plus a rank-1 trailing-dimension rhs broadcast"
+    },
+    {
+      "node": "matmul_2",
+      "operation": "matmul",
+      "abi_symbol": "matmul_kernel",
+      "input_shapes": [
+        [
+          1,
+          32
+        ],
+        [
+          32,
+          32
+        ]
+      ],
+      "output_shape": [
+        1,
+        32
+      ],
+      "library_source": "gemm.c",
+      "validation_reference": "aihw-ppci-compiler/test_validation_kernels/gemm_tiled_pipelined.c",
+      "implemented": true,
+      "shape_compatible": true,
+      "layout_compatible": true,
+      "parameters_compatible": true,
+      "storage_compatible": true,
+      "supports": "rank-2 BF16 input and output, constant RHS packed in storage_layout 1"
+    },
+    {
+      "node": "add_3",
+      "operation": "add",
+      "abi_symbol": "add_kernel",
+      "input_shapes": [
+        [
+          1,
+          32
+        ],
+        [
+          32
+        ]
+      ],
+      "output_shape": [
+        1,
+        32
+      ],
+      "library_source": "add.c",
+      "validation_reference": null,
+      "implemented": true,
+      "shape_compatible": true,
+      "layout_compatible": true,
+      "parameters_compatible": true,
+      "storage_compatible": true,
+      "supports": "equal-shaped tensors, or same-shaped lhs/output plus a rank-1 trailing-dimension rhs broadcast"
+    }
+  ],
+  "unsupported": [],
+  "kernel_coverage": true,
+  "linkable": true,
+  "link_blocker": null,
+  "elf": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/basic__default__20261129-1634/build/output.elf",
+  "dram_base": 524288,
+  "dram_bytes": 36864,
+  "entry": "main",
+  "linked_sources": [
+    "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/basic__default__20261129-1634/build/graph_dram.o",
+    "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/basic__default__20261129-1634/build/graph_schedule.o",
+    "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/basic__default__20261129-1634/build/graph_entry.o",
+    "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/basic__default__20261129-1634/build/add.o",
+    "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/basic__default__20261129-1634/build/gemm.o",
+    "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/basic__default__20261129-1634/build/mul.o",
+    "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/basic__default__20261129-1634/build/relu.o"
+  ],
+  "numerical_validation": {
+    "backend": "cycle-accurate",
+    "passed": true,
+    "cycles": 36940,
+    "packets": null,
+    "atol": 0.01,
+    "rtol": 0.03,
+    "elf_sha256": "07c162815f9873a71b4425707120be8b4e8f18ca07bff50d794b5418a979dc6c"
+  }
+}
