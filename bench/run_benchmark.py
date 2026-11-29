@@ -205,7 +205,7 @@ def summarize(metrics: dict, config: dict) -> dict:
         "model_class": metrics.get("model"),
         "tag": config.get("tag"),
         "scale": config.get("scale"),
-        "model_config": metrics.get("model_config"),
+        "model_size": metrics.get("model_size"),
         "seed": config.get("seed_effective"),
         "seed_requested": config.get("seed"),
         "validate_inputs": metrics.get("validate_inputs"),

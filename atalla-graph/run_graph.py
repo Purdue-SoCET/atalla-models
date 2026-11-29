@@ -997,7 +997,7 @@ def run_validate(
     progress: Optional[ProgressWriter] = None,
     model_name: Optional[str] = None,
     strict_coverage: bool = False,
-    model_config: Optional[Dict] = None,
+    model_size: Optional[Dict] = None,
 ) -> Dict:
     """Per-node compile → emulate → compare vs PyTorch golden.
 
@@ -1629,7 +1629,7 @@ def run_validate(
         blob = {
             "model": getattr(model, "__class__", type(model)).__name__,
             # Size parameters the model was built with (CLI --scale/--tokens/--dim/...).
-            "model_config": model_config,
+            "model_size": model_size,
             "validate_inputs": validate_inputs,
             "aggregate_metrics": aggregate_metrics,
             "kernel_metrics": kernel_metrics,
@@ -1912,9 +1912,9 @@ def main():
     except ValueError as exc:
         parser.error(str(exc))
     if args.model == "alexnet_small":
-        model_config = {"scale": args.scale, "input": [1, 3, 32, 32]}
+        model_size = {"scale": args.scale, "input": [1, 3, 32, 32]}
     elif args.model in TRANSFORMER_MODELS:
-        model_config = {
+        model_size = {
             "tokens": 32 if args.tokens is None else args.tokens,
             "dim": 32 if args.dim is None else args.dim,
             "hidden": getattr(getattr(model, "mlp", model), "hidden", None) or args.hidden
@@ -1923,11 +1923,11 @@ def main():
             "heads": 1,
         }
         if args.model == "gpt2_block" and args.blocks > 1:
-            model_config["hidden"] = model.blocks[0].mlp.hidden
+            model_size["hidden"] = model.blocks[0].mlp.hidden
         if args.model == "gpt2_attn":
-            model_config["hidden"] = None
+            model_size["hidden"] = None
     else:
-        model_config = None
+        model_size = None
     verbose = not args.quiet
 
     if args.training and expected_output is None:
@@ -1976,7 +1976,7 @@ def main():
                 progress=progress,
                 model_name=args.model,
                 strict_coverage=args.strict_coverage,
-                model_config=model_config,
+                model_size=model_size,
             )
         if vout and vout.get("verdict") == "fail":
             sys.exit(1)

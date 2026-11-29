@@ -163,6 +163,11 @@ def flatten(summary: dict) -> dict:
     cfg = f"{summary.get('model')} / {summary.get('tag')}"
     if summary.get("scale") is not None:
         cfg += f" / scale={summary['scale']}"
+    size = summary.get("model_size") or {}
+    if size.get("tokens") is not None and (size.get("tokens"), size.get("dim"), size.get("blocks", 1)) != (32, 32, 1):
+        cfg += f" / N={size['tokens']} D={size['dim']}"
+        if size.get("blocks", 1) != 1:
+            cfg += f" x{size['blocks']} blocks"
     s["model_config"] = cfg
     for k in ("strict_fail_reasons", "sched_slot_histogram"):
         if isinstance(s.get(k), (list, dict)):

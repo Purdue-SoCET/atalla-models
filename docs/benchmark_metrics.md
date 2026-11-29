@@ -138,7 +138,7 @@ latter never appear in `km[]`, which is why `stats` is the authoritative source.
 | (missing key, read as `0`) | 2026-11-04 | The 18 run folders in `docs/baselines/` and every run written before 2026-11-29. Same fields as 1.0 without the key. |
 | `1.0` | 2026-11-29 | `schema_version` added. No field removed, renamed or redefined. |
 | `1.1` | 2026-11-29 | `verdict` and `strict_enforced` added (strict end-to-end gate became the default). `strict_pass` is now measured on every chained run instead of only with `--strict-end`. No field removed or renamed. |
-| `1.2` | 2026-11-29 | `model_config` (size parameters the model was built with) and `host_compile_s`, `host_sim_s`, `host_compile_cpu_s`, `host_sim_cpu_s` (host seconds summed over emulated nodes) added. No field removed or renamed. |
+| `1.2` | 2026-11-29 | `model_size` (size parameters the model was built with) and `host_compile_s`, `host_sim_s`, `host_compile_cpu_s`, `host_sim_cpu_s` (host seconds summed over emulated nodes) added. No field removed or renamed. |
 
 Rules: bump the minor number when a field is added; bump the major number when
 a field is removed, renamed, or changes meaning or units. A reader that sees a
@@ -159,7 +159,7 @@ set); a missing metric is never an error and never a zero.
 | `model_class` | string | - | Python class of the traced module |
 | `tag` | string | - | free-text configuration label from `--tag` |
 | `scale` | number or null | - | AlexNetSmall channel scale; null for other models |
-| `model_config` | object or null | - | size parameters from `run_graph.py`: `scale` and `input` for `alexnet_small`; `tokens`, `dim`, `hidden`, `blocks`, `heads` for the transformer models; null for the fixed-size models and before 1.2 |
+| `model_size` | object or null | - | size parameters from `run_graph.py`: `scale` and `input` for `alexnet_small`; `tokens`, `dim`, `hidden`, `blocks`, `heads` for the transformer models; null for the fixed-size models and before 1.2 |
 | `seed` | int | - | effective torch/numpy seed for weights and input |
 | `seed_requested` | int or null | - | seed passed on the command line |
 | `validate_inputs` | string | - | `chained` or `oracle` |
