@@ -1,0 +1,2 @@
+run_dir: /Users/robertzhang/Documents/GitHub/aihw/poster-exp/weight-stationary/runs/alexnet_small__sched-double_buffer__20261117-0127
+returncode=0 elapsed=20.6s strict_pass=None final_cosine=0.9999991719650552 coverage E/N/P=21/0/4 sched_pkts=3926 dyn_pkts=98421 retired=117227 bytes L/W=97120/9128 flops=3125124.0

@@ -1,0 +1,33 @@
+=== basic baseline Mon Nov 16 17:24:12 PST 2026
+rc=0
+=== basic double_buffer Mon Nov 16 17:24:24 PST 2026
+rc=0
+=== basic weight_stationary Mon Nov 16 17:24:35 PST 2026
+rc=0
+=== basic auto Mon Nov 16 17:24:44 PST 2026
+rc=0
+=== gpt2_attn baseline Mon Nov 16 17:24:54 PST 2026
+rc=0
+=== gpt2_attn double_buffer Mon Nov 16 17:25:09 PST 2026
+rc=0
+=== gpt2_attn weight_stationary Mon Nov 16 17:25:24 PST 2026
+rc=0
+=== gpt2_attn auto Mon Nov 16 17:25:40 PST 2026
+rc=0
+=== gpt2_block baseline Mon Nov 16 17:25:56 PST 2026
+rc=0
+=== gpt2_block double_buffer Mon Nov 16 17:26:22 PST 2026
+rc=0
+=== gpt2_block weight_stationary Mon Nov 16 17:26:43 PST 2026
+rc=0
+=== gpt2_block auto Mon Nov 16 17:27:06 PST 2026
+rc=0
+=== alexnet_small baseline Mon Nov 16 17:27:30 PST 2026
+rc=0
+=== alexnet_small double_buffer Mon Nov 16 17:27:53 PST 2026
+rc=0
+=== alexnet_small weight_stationary Mon Nov 16 17:28:15 PST 2026
+rc=0
+=== alexnet_small auto Mon Nov 16 17:28:37 PST 2026
+rc=0
+ALLDONE

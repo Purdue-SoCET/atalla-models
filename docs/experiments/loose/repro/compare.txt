@@ -1,0 +1,22 @@
+basic__strict-chained__20261104-1458 vs basic__repro-strict-chained__20261117-0118
+  final_cosine           1.0                      1.0                      MATCH
+  rel_l2                 0.0                      0.0                      MATCH
+  bytes_loaded           7488                     7488                     MATCH
+  bytes_written          640                      640                      MATCH
+  dyn_packets            2941                     2941                     MATCH
+  sched_packets          1593                     1593                     MATCH
+  retired_instructions   3423                     3423                     MATCH
+  flops                  7884.0                   7884.0                   MATCH
+  emulated_layer_count   10                       10                       MATCH
+  layers 10 10 per-layer diffs: []
+gpt2_block__sched-baseline__20261104-1558 vs gpt2_block__repro-sched-baseline__20261117-0119
+  final_cosine           0.9999956954992844       0.9999956954992844       MATCH
+  rel_l2                 0.0029446794133305113    0.0029446794133305113    MATCH
+  bytes_loaded           162688                   162688                   MATCH
+  bytes_written          61440                    61440                    MATCH
+  dyn_packets            50553                    50553                    MATCH
+  sched_packets          3918                     3918                     MATCH
+  retired_instructions   64589                    64589                    MATCH
+  flops                  1018779.0                1018779.0                MATCH
+  emulated_layer_count   21                       21                       MATCH
+  layers 22 22 per-layer diffs: []
