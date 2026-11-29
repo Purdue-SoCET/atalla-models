@@ -71,9 +71,15 @@ $PY run_graph.py --model basic --mode schedule --out-dir out/sched
 
 # (c) training: forward + MSE loss + backward graph, gradients validated on the emulator
 $PY run_graph.py --model basic --mode validate --training --out-dir out/train
-#   -> 51 nodes: 24 emulated, 0 numpy, 18 passthrough; prediction cos = 1.000000;
-#      loss emu 0.80859 vs ref 0.81361 (rel_l2 0.0062); 6 gradients compared, worst cos = 1.000000
+#   -> 51 nodes: 24 emulated, 0 numpy, 18 passthrough (all layout-only); prediction cos = 1.000000;
+#      loss emu 0.80859 vs ref 0.81361 (rel_l2 0.0062); 6 gradients compared, rel_l2 0.0035-0.0057,
+#      lowest cos 0.999989 (re-measured 2026-11-29; the earlier "worst cos = 1.000000" came from
+#      reference values being copied into alias/cast nodes, see docs/schedule_verify_relu3.md)
 ```
+
+Every run prints a `COVERAGE` line (also with `--quiet`): emulated / host NumPy / skipped /
+passthrough, with passthrough split into layout-only and PyTorch-reference. `--strict-coverage`
+(alias `--no-passthrough`) exits 3 if any operator is not executed on the simulator.
 
 Useful flags: `--quiet`, `--validate-inputs {chained,oracle}`, `--relaxed-end` (the strict end-to-end gate is
 the default; `--strict-end` is accepted as a no-op), `--layer-metrics-csv PATH`,
@@ -87,8 +93,8 @@ Things that look like failures but are documented behaviour:
 
 * The strict end-to-end gate (cos >= 0.999, rel-L2 <= 0.02, rel-max <= 0.05) is enforced by default and a
   miss exits 1. `--relaxed-end` turns a strict miss with cos > 0.95 into `RELAXED PASS` (exit 0).
-* `--training` works with `--mode validate` only. With the default `--mode both` it raises
-  `NotImplementedError` when schedule emission reaches the backward graph.
+* `--verify-schedule` gates on graph outputs; an intermediate over a threshold prints as `WARNING`
+  (`--strict-intermediates` makes it fatal). See `docs/schedule_verify_relu3.md`.
 * `alexnet_small` is validated at `--scale 0.01` (baselines) and passes strict at 0.02; at 0.05 it fails
   strict on `main` (first max-pool node, output 3x16x16 = 768 elements, cos 0.497; measured 2026-11-29, see
   `docs/STATUS_2026-11-29.md`).
