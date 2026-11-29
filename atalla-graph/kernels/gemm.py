@@ -39,10 +39,17 @@ DMA/compute overlap and only two exist.  The functional simulator also resets
 its ``lw.vi`` weight-column counter only on an SP1 DMA load, so weight tiles
 must stream through SP1.  C therefore owns SP0 and W/A share SP1.
 
-Weight-load order: ``push_weights`` walks rows ``0 .. tile_sz-1`` first-to-
-last.  When the upstream ``investigate-weight-load-order`` change flips
-``lw.vi`` to last-to-first, reverse the loop in ``_push_weights_c`` (and the
-one in ``_gemm_c_baseline``); nothing else depends on the order.
+Weight-load order (``ATALLA_GEMM_LWVI_ORDER``): the default ``first`` walks
+SP1 rows ``0 .. tile_sz-1``, which is what the pinned functional sim (f159f0d:
+``lw.vi`` fills from column 0) needs.  ``last`` pushes rows
+``tile_sz-1 .. 0`` for simulators where every ``lw.vi`` inserts at systolic
+column 0 and shifts older columns right: functional_sim >= 30d9f2c (PR #3,
+"column weights loaded last to first") and atalla-sim.  After the 32nd load
+column ``j`` then holds W' row ``j``; all 32 rows are always pushed (partial-N
+rows are zero-padded), so nothing stale survives.  The ``last`` loops count up
+and derive the row index: a count-down ``while (wi >= 0)`` did not terminate on
+the newer toolchain (poster-exp/upstream-rebaseline REPORT.md).  Switch the
+default to ``last`` together with the functional_sim pin bump.
 """
 
 import math
@@ -52,6 +59,18 @@ from .common import ADDR_TABLE, TILE, sdma_ctl_expr
 
 SCHEDULES = ("baseline", "double_buffer", "weight_stationary", "auto")
 SCHEDULE_ENV = "ATALLA_GEMM_SCHEDULE"
+
+
+LWVI_ORDER_ENV = "ATALLA_GEMM_LWVI_ORDER"
+
+
+def lwvi_order() -> str:
+    """``first`` (default: rows 0..31, pinned functional sim) or ``last``
+    (rows 31..0, for ``lw.vi`` that shifts in at column 0)."""
+    v = os.environ.get(LWVI_ORDER_ENV, "").strip().lower() or "first"
+    if v not in ("first", "last"):
+        raise ValueError(f"{LWVI_ORDER_ENV}={v!r}: expected first or last")
+    return v
 
 
 def gemm_schedule() -> str:
@@ -117,12 +136,22 @@ def _gemm_c_baseline(M: int, N: int, K: int) -> str:
         f"        vector_store(zrow, sp_w, wn, {tk1}, 1);\n"
         "        wn = wn + 1;\n"
         "    }\n"
-        "    int wi = 0;\n"
-        "    while (wi < tile_sz) {\n"
-        f"        vec wvec = vector_load(sp_w, wi, {tk1}, 1);\n"
-        "        load_weights(wvec);\n"
-        "        wi = wi + 1;\n"
-        "    }\n"
+        + (
+            "    int wc = 0;\n"
+            "    while (wc < tile_sz) {\n"
+            "        int wi = tile_sz - 1 - wc;\n"
+            f"        vec wvec = vector_load(sp_w, wi, {tk1}, 1);\n"
+            "        load_weights(wvec);\n"
+            "        wc = wc + 1;\n"
+            "    }\n"
+            if lwvi_order() == "last" else
+            "    int wi = 0;\n"
+            "    while (wi < tile_sz) {\n"
+            f"        vec wvec = vector_load(sp_w, wi, {tk1}, 1);\n"
+            "        load_weights(wvec);\n"
+            "        wi = wi + 1;\n"
+            "    }\n"
+        ) +
         "}\n"
         "\n"
         "int main() {\n"
@@ -230,10 +259,25 @@ def _fetch_weight_tile_c(tile_n: int, tk1: int, sdma_z_s: str) -> str:
 def _push_weights_c(tk1: int) -> str:
     """``push_weights``: 32 × ``load_weights`` from SP1, unrolled by 2.
 
-    ``tile_sz`` is always ``TILE`` (32, even).  Order is first-to-last; to
-    reverse it for the pending ``lw.vi`` change start at ``tile_sz - 2`` and
-    step by ``-2`` (loading ``wi + 1`` before ``wi``).
+    ``tile_sz`` is always ``TILE`` (32, even).  Order is first-to-last, or with
+    ``ATALLA_GEMM_LWVI_ORDER=last`` last-to-first (``wi + 1`` then ``wi``,
+    ``wi`` stepping down from ``tile_sz - 2``); see the module docstring.
     """
+    if lwvi_order() == "last":
+        return (
+            "void push_weights(int sp_s, int tile_sz) {\n"
+            "    int wc = 0;\n"
+            "    while (wc < tile_sz) {\n"
+            "        int wi = tile_sz - 2 - wc;\n"
+            "        int wi1 = wi + 1;\n"
+            f"        vec w1 = vector_load(sp_s, wi1, {tk1}, 1);\n"
+            "        load_weights(w1);\n"
+            f"        vec w0 = vector_load(sp_s, wi, {tk1}, 1);\n"
+            "        load_weights(w0);\n"
+            "        wc = wc + 2;\n"
+            "    }\n"
+            "}\n"
+        )
     return (
         "void push_weights(int sp_s, int tile_sz) {\n"
         "    int wi = 0;\n"

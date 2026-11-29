@@ -128,7 +128,9 @@ def test_both_variants_compile_and_double_buffer_structure():
             assert outer.count("scpad_load(sp_c") == 1 and outer.count("scpad_store(sp_c") == 1
             # Weight loop unrolled by 2.
             push_fn = db[db.index("void push_weights"):db.index("int main()")]
-            assert push_fn.count("load_weights(") == 2 and "wi = wi + 2;" in push_fn
+            # (ATALLA_GEMM_LWVI_ORDER=last counts up in `wc` and derives `wi`.)
+            step = "wc = wc + 2;" if os.environ.get("ATALLA_GEMM_LWVI_ORDER", "").strip().lower() == "last" else "wi = wi + 2;"
+            assert push_fn.count("load_weights(") == 2 and step in push_fn
 
             ws = gemm_c(M, N, K, schedule="weight_stationary")
             main = ws[ws.index("int main()"):]
