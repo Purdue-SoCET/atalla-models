@@ -1,0 +1,40 @@
+{
+  "_comment": "Rule set the harness was last reviewed against. Refresh with `python -m codegen.packet_legality --write-pin` (from atalla-graph/) after reading the compiler diff and updating docs/packet_legality.md.",
+  "compiler_sha": "a9f5d529f1665e78581533acaaa90c01012537ed",
+  "fu_limits": {
+    "ALU.S": 1,
+    "ALU.V": 1,
+    "BF16.S": 1,
+    "CONTROL": 1,
+    "DIV.S": 1,
+    "EXP.V": 1,
+    "GEMM": 1,
+    "MEM.S": 1,
+    "MULT.S": 1,
+    "MULT.V": 1,
+    "NONE": 4,
+    "SDMA": 1,
+    "SHIFT": 1,
+    "SQRT.V": 1,
+    "VEC_MEM": 2,
+    "WBMTOS": 1,
+    "WBSTOM": 1,
+    "WBVTOS": 1
+  },
+  "functional_sim_sha": "d3bff9db335eee6ff8e3c2bcd352f5d5d041db3c",
+  "n_checker_opcodes": 57,
+  "n_packetizer_opcodes": 59,
+  "packetizer_max_vec_lanes": 2,
+  "packetizer_max_vlsu": 4,
+  "packetizer_read_port_limits": {
+    "mask_reads": 2,
+    "scalar_reads": 4,
+    "vector_reads": 4
+  },
+  "port_limits": {
+    "mask": 2,
+    "scalar": 4,
+    "vector": 4
+  },
+  "rule_fingerprint": "sha256:e64cfe77c17c62db28af7ac381ff4ba79610a28bca2f1623bb79f711a8c6cc8c"
+}
