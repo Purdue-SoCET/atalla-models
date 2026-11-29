@@ -130,7 +130,7 @@ latter never appear in `km[]`, which is why `stats` is the authoritative source.
 
 ## `summary.json` schema
 
-`summary.json` carries `"schema_version"` (first key). Current version: **1.1**
+`summary.json` carries `"schema_version"` (first key). Current version: **1.2**
 (`SUMMARY_SCHEMA_VERSION` in `bench/run_benchmark.py`).
 
 | Version | Date | Change |
@@ -138,6 +138,7 @@ latter never appear in `km[]`, which is why `stats` is the authoritative source.
 | (missing key, read as `0`) | 2026-11-04 | The 18 run folders in `docs/baselines/` and every run written before 2026-11-29. Same fields as 1.0 without the key. |
 | `1.0` | 2026-11-29 | `schema_version` added. No field removed, renamed or redefined. |
 | `1.1` | 2026-11-29 | `verdict` and `strict_enforced` added (strict end-to-end gate became the default). `strict_pass` is now measured on every chained run instead of only with `--strict-end`. No field removed or renamed. |
+| `1.2` | 2026-11-29 | `model_config` (size parameters the model was built with) and `host_compile_s`, `host_sim_s`, `host_compile_cpu_s`, `host_sim_cpu_s` (host seconds summed over emulated nodes) added. No field removed or renamed. |
 
 Rules: bump the minor number when a field is added; bump the major number when
 a field is removed, renamed, or changes meaning or units. A reader that sees a
@@ -158,6 +159,7 @@ set); a missing metric is never an error and never a zero.
 | `model_class` | string | - | Python class of the traced module |
 | `tag` | string | - | free-text configuration label from `--tag` |
 | `scale` | number or null | - | AlexNetSmall channel scale; null for other models |
+| `model_config` | object or null | - | size parameters from `run_graph.py`: `scale` and `input` for `alexnet_small`; `tokens`, `dim`, `hidden`, `blocks`, `heads` for the transformer models; null for the fixed-size models and before 1.2 |
 | `seed` | int | - | effective torch/numpy seed for weights and input |
 | `seed_requested` | int or null | - | seed passed on the command line |
 | `validate_inputs` | string | - | `chained` or `oracle` |
@@ -195,6 +197,8 @@ set); a missing metric is never an error and never a zero.
 | `backend_values_seen` | object | nodes | count of each `backend` label among `layers[]` |
 | `dyn_retired_<c>` | int | instructions | retired instructions of class `<c>`: `branch_control`, `sdma`, `scalar_mem`, `scalar_alu`, `vector_mem`, `vector_alu`, `gemm_systolic`, `move_convert`; the eight sum to `retired_instructions` |
 | `elapsed_s_run_graph`, `elapsed_s_wall` | number | seconds (host) | Python wall-clock time; not a hardware metric |
+| `host_compile_s`, `host_sim_s` | number or null | seconds (host, wall) | summed over emulated nodes: AtallaC -> assembly -> packets -> `.in` text, and the functional-simulator run (image load, execute, state dumps); depends on host load; null before 1.2 |
+| `host_compile_cpu_s`, `host_sim_cpu_s` | number or null | seconds (host, CPU) | the same two phases as user + system CPU time of the run_graph process and its children; not a hardware metric; null before 1.2 |
 | `cycles`, `stalls` | null | - | always null: the functional sim has no timing model |
 | `layers` | list of object | - | one row per emulated node: `node`, `op`, `backend`, `shape`, `elems`, `cos_sim`, `rel_l2`, `rel_max`, `max_abs_error`, `sched_packets`, `dyn_packets`, `retired_instructions`, `static_fill`, `bytes_*`, `flops*`, `arithmetic_intensity`, `map_kind`, `dyn_retired_<c>`, with the units above |
 | `provenance` | object | - | `atalla_models_sha`, `atalla_models_branch`, `compiler_sha`, `functional_sim_sha`, `python`, `torch`, `numpy`, `hostname`. `dirty` flags and the full command are in `config.json` |

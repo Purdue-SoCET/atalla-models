@@ -91,6 +91,10 @@ _gemm_c = _ek.gemm_c
 _relu_c = _ek.relu_c
 _softmax_c = _ek.softmax_c
 _softmax_c_batched = _ek.softmax_c_batched
+_softmax_c_rows_wide = _ek.softmax_c_rows_wide
+_softmax_wide_vectors = _ek.softmax_wide_vectors
+SOFTMAX_WIDE_MAX_ROW = _ek.SOFTMAX_WIDE_MAX_ROW
+SOFTMAX_PAD_VALUE = _ek.SOFTMAX_PAD_VALUE
 _maxpool_c = _ek.maxpool_c
 _maxpool_tiling = _ek.maxpool_tiling
 _add_c = _ek.add_c
@@ -177,7 +181,7 @@ def _emit_addr_debug(phase: str, node: Node, **kwargs: object) -> None:
 class LayerEmission:
     __slots__ = ("c_source", "instr_text", "dram", "output_addr", "output_shape",
                  "output_elements", "skip_emulator", "numpy_result", "maxpool_post",
-                 "conv_post", "gemm_crop", "sched_packets", "sched_slots_filled", "sched_slot_efficiency",
+                 "conv_post", "pad_crop", "sched_packets", "sched_slots_filled", "sched_slot_efficiency",
                  "sched_slot_histogram", "layer_metrics")
 
     def __init__(self):
@@ -191,9 +195,10 @@ class LayerEmission:
         self.numpy_result: Optional[np.ndarray] = None
         self.maxpool_post: Optional[dict] = None
         self.conv_post: Optional[dict] = None
-        # (Mp, Np, M, N) when a GEMM output tile grid is padded in DRAM: the raw
-        # read-back is (Mp, Np) row-major and the logical result is [:M, :N].
-        self.gemm_crop: Optional[Tuple[int, int, int, int]] = None
+        # (Mp, Np, M, N) when the output is stored on a padded grid in DRAM (GEMM
+        # tile grid, wide-row softmax): the raw read-back is (Mp, Np) row-major
+        # and the logical result is [:M, :N].
+        self.pad_crop: Optional[Tuple[int, int, int, int]] = None
         # Filled by compile_and_assemble() from build_compiler VLIW schedule (static program).
         self.sched_packets: int = 0
         self.sched_slots_filled: int = 0
@@ -391,7 +396,7 @@ def _gemm_image(A: np.ndarray, w_kn: np.ndarray, M: int, N: int, K: int,
     return img, C_GMEM, (Mp, Np, M, N)
 
 
-def gemm_crop_result(flat: np.ndarray, crop: Tuple[int, int, int, int]) -> np.ndarray:
+def crop_padded_result(flat: np.ndarray, crop: Tuple[int, int, int, int]) -> np.ndarray:
     """Logical ``(M, N)`` result from the raw ``(Mp, Np)`` C read-back."""
     Mp, Np, M, N = crop
     return np.ascontiguousarray(np.asarray(flat).reshape(Mp, Np)[:M, :N])
@@ -505,7 +510,7 @@ def emit_conv(node: Node, gm: GraphModule,
     em.output_addr = C_GMEM
     em.output_shape = out_shape if out_shape else (1, N, p["Ho"], p["Wo"])
     em.output_elements = crop[0] * crop[1]
-    em.gemm_crop = crop
+    em.pad_crop = crop
     em.conv_post = {
         "Ho": p["Ho"],
         "Wo": p["Wo"],
@@ -552,7 +557,7 @@ def emit_linear(node: Node, gm: GraphModule,
     em.output_addr = C_GMEM
     em.output_shape = out_shape if out_shape else (M, N)
     em.output_elements = crop[0] * crop[1]
-    em.gemm_crop = crop
+    em.pad_crop = crop
     em.layer_metrics = _gemm_map_metrics(M, N, K, kind="gemm")
     if isinstance(node.args[0], Node):
         pr = node.args[0]
@@ -936,7 +941,10 @@ def emit_softmax(node: Node, input_data: np.ndarray, tc: TileConfig) -> LayerEmi
             f"softmax layout mismatch: got {flat_rows.size} elems, expect {total}"
         )
 
-    if row_len > 32:
+    wide_non_last = bool(out_shape) and row_len > 32 and dim != x.ndim - 1
+    if row_len > SOFTMAX_WIDE_MAX_ROW or wide_non_last:
+        # A row must fit one 32-row scratchpad tile (row_len <= 1024); wide rows on
+        # a non-last axis are not laid out by this emitter.
         em = LayerEmission()
         em.skip_emulator = True
         os = tuple(out_shape) if out_shape else (num_rows, row_len)
@@ -954,22 +962,30 @@ def emit_softmax(node: Node, input_data: np.ndarray, tc: TileConfig) -> LayerEmi
     img.u32(ADDR_TABLE + 0, IN_GMEM)
     img.u32(ADDR_TABLE + 4, 0)
 
-    for i in range(total):
-        img.bf16(IN_GMEM + i * 2, float(flat_rows[i]))
-
     em = LayerEmission()
-    if num_rows == 1 and row_len > 32:
-        em.c_source = _softmax_c(row_len)
+    if row_len > 32:
+        # Wide rows: nv vectors per row, each row padded to nv * 32 in DRAM.
+        nv = _softmax_wide_vectors(row_len)
+        stride = nv * TILE
+        padded = np.full((num_rows, stride), SOFTMAX_PAD_VALUE, dtype=np.float32)
+        padded[:, :row_len] = mat
+        _write_matrix(img, IN_GMEM, padded, num_rows, stride)
+        em.c_source = _softmax_c_rows_wide(num_rows, row_len)
+        em.output_elements = num_rows * stride
+        em.pad_crop = (num_rows, stride, num_rows, row_len)
     else:
+        for i in range(total):
+            img.bf16(IN_GMEM + i * 2, float(flat_rows[i]))
         em.c_source = _softmax_c_batched(num_rows, row_len)
+        em.output_elements = total
     em.dram = img
     em.output_addr = IN_GMEM
     em.output_shape = tuple(out_shape) if out_shape else (num_rows, row_len)
-    em.output_elements = total
     em.layer_metrics = {
         "map_kind": "softmax",
         "map_num_rows": int(num_rows),
         "map_row_len": int(row_len),
+        "map_row_vectors": int(_softmax_wide_vectors(row_len)),
         "bytes_est_io_inplace": int(total * 2),
     }
     return em
@@ -1023,7 +1039,7 @@ def emit_matmul(node: Node, gm: GraphModule,
     em.output_addr = C_GMEM
     em.output_shape = tuple(out_shape) if out_shape else ((M, N) if M > 1 else (N,))
     em.output_elements = crop[0] * crop[1]
-    em.gemm_crop = crop
+    em.pad_crop = crop
     em.layer_metrics = _gemm_map_metrics(M, N, K, kind="gemm")
     return em
 

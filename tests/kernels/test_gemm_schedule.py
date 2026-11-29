@@ -201,7 +201,7 @@ def _sim_child(M: int, N: int, K: int, sched: str, a_path: str, w_path: str, out
     in_path.write_text(ce.render_in_file(em))
     mem, EU = run_graph._run_emulator(str(in_path), str(work), tag)
     raw = run_graph._read_bf16(mem, C_GMEM, Mp * Np)
-    C = ce.gemm_crop_result(raw, crop)
+    C = ce.crop_padded_result(raw, crop)
     np.save(work / "C.npy", C)
     np.save(work / "C_raw.npy", raw.reshape(Mp, Np))
     perf = dict(EU.perf_metrics.metrics) if hasattr(EU, "perf_metrics") else {}

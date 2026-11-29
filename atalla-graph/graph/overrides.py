@@ -388,7 +388,7 @@ def _numpy_reason(op: Optional[str], tc) -> str:
         return (f"fused attention B={p.get('B')} N={p.get('N')} D={p.get('D')}: flash kernel only for "
                 f"B=1,N=32,D=32 with ATALLA_SDPA_FLASH=1")
     if op == "softmax":
-        return f"softmax row_len {p.get('row_len')} > 32: PyTorch reference"
+        return p.get("numpy_reason", f"softmax row_len {p.get('row_len')}: PyTorch reference")
     if op == "layernorm":
         return f"layernorm D={p.get('D')} not a multiple of 32: PyTorch reference"
     if op == "maxpool":
