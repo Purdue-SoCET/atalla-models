@@ -128,7 +128,8 @@ runs `functional_sim/run.py`, and diffs against a BF16 NumPy golden.
 | `ATALLA_COMPILER_PATH` | `atalla-graph/codegen/c_emitter.py`, `tests/kernels/_paths.py` | aihw-ppci-compiler checkout (default: `<repo>/aihw-ppci-compiler`). The graph path puts it on `PYTHONPATH` for the `python -m ppci atalla_cc` subprocess, so it overrides an editable `ppci` install |
 | `PYTHONPATH=<compiler>` | `functional_sim/tests/unit` | the sim's tests import `ppci` |
 | `ATALLA_PACKETIZER` | `atalla-graph/codegen/c_emitter.py` | `legacy` (default: sim `schedule_program`) or `compiler` (compiler packetizer; packets pass `ci/packet_legality.py`) |
-| `ATALLA_GEMM_SCHEDULE` | `atalla-graph/kernels/gemm.py` | `baseline` (default) or `double_buffer` |
+| `ATALLA_GEMM_SCHEDULE` | `atalla-graph/kernels/gemm.py` | `baseline` (default), `double_buffer`, `weight_stationary` or `auto` (picks per GEMM shape; `docs/gemm_schedule_cycle_study.md`) |
+| `ATALLA_GEMM_LWVI_ORDER` | `atalla-graph/kernels/gemm.py` | `last` (default: weight rows pushed last-to-first, required by the pinned sim) or `first` (legacy order for a functional sim older than `30d9f2c`) |
 | `ATALLA_STRIP_NOP_PACKET_ROWS`, `ATALLA_FUNCTIONAL_SCHED_LATENCY` | `functional_sim/build_compiler.py` | set to `0` / `1` by `tests/kernels` for deterministic packing |
 | `FUNCTIONAL_SIM_GEMM_TRACE_FILE` | `functional_sim/src/functional_sim.py` | append GEMM traces as JSON lines (debugging) |
 
