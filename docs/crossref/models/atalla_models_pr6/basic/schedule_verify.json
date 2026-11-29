@@ -1,0 +1,122 @@
+{
+  "passed": true,
+  "thresholds": {
+    "cos_min": 0.999,
+    "rel_l2_max": 0.02,
+    "relmax_max": 0.05
+  },
+  "comparisons": {
+    "matmul": {
+      "passed": true,
+      "cos_sim": 0.9999999999999999,
+      "max_abs_error": 0.0,
+      "mean_abs_error": 0.0,
+      "rmse": 0.0,
+      "rel_l2_error": 0.0,
+      "ref_max_abs": 1.90625,
+      "rel_max_abs_error": 0.0
+    },
+    "add": {
+      "passed": true,
+      "cos_sim": 1.0,
+      "max_abs_error": 0.0,
+      "mean_abs_error": 0.0,
+      "rmse": 0.0,
+      "rel_l2_error": 0.0,
+      "ref_max_abs": 1.9765625,
+      "rel_max_abs_error": 0.0
+    },
+    "relu": {
+      "passed": true,
+      "cos_sim": 1.0,
+      "max_abs_error": 0.0,
+      "mean_abs_error": 0.0,
+      "rmse": 0.0,
+      "rel_l2_error": 0.0,
+      "ref_max_abs": 1.2109375,
+      "rel_max_abs_error": 0.0
+    },
+    "matmul_1": {
+      "passed": true,
+      "cos_sim": 1.0,
+      "max_abs_error": 0.0,
+      "mean_abs_error": 0.0,
+      "rmse": 0.0,
+      "rel_l2_error": 0.0,
+      "ref_max_abs": 0.546875,
+      "rel_max_abs_error": 0.0
+    },
+    "add_1": {
+      "passed": true,
+      "cos_sim": 1.0,
+      "max_abs_error": 0.0,
+      "mean_abs_error": 0.0,
+      "rmse": 0.0,
+      "rel_l2_error": 0.0,
+      "ref_max_abs": 0.60546875,
+      "rel_max_abs_error": 0.0
+    },
+    "relu_1": {
+      "passed": true,
+      "cos_sim": 1.0,
+      "max_abs_error": 0.0,
+      "mean_abs_error": 0.0,
+      "rmse": 0.0,
+      "rel_l2_error": 0.0,
+      "ref_max_abs": 0.60546875,
+      "rel_max_abs_error": 0.0
+    },
+    "mul": {
+      "passed": true,
+      "cos_sim": 1.0,
+      "max_abs_error": 0.0,
+      "mean_abs_error": 0.0,
+      "rmse": 0.0,
+      "rel_l2_error": 0.0,
+      "ref_max_abs": 0.60546875,
+      "rel_max_abs_error": 0.0
+    },
+    "add_2": {
+      "passed": true,
+      "cos_sim": 1.0,
+      "max_abs_error": 0.0,
+      "mean_abs_error": 0.0,
+      "rmse": 0.0,
+      "rel_l2_error": 0.0,
+      "ref_max_abs": 0.78515625,
+      "rel_max_abs_error": 0.0
+    },
+    "matmul_2": {
+      "passed": true,
+      "cos_sim": 1.0,
+      "max_abs_error": 0.0,
+      "mean_abs_error": 0.0,
+      "rmse": 0.0,
+      "rel_l2_error": 0.0,
+      "ref_max_abs": 0.333984375,
+      "rel_max_abs_error": 0.0
+    },
+    "add_3": {
+      "passed": true,
+      "cos_sim": 1.0,
+      "max_abs_error": 0.0,
+      "mean_abs_error": 0.0,
+      "rmse": 0.0,
+      "rel_l2_error": 0.0,
+      "ref_max_abs": 0.43359375,
+      "rel_max_abs_error": 0.0
+    }
+  },
+  "outputs": {
+    "node": "add_3",
+    "source_node": "add_3",
+    "result_path": [],
+    "address": 158912,
+    "shape": [
+      1,
+      32
+    ],
+    "dtype": "bfloat16"
+  },
+  "simulation_seconds": 2.2414309978485107
+}

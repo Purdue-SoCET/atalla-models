@@ -1,0 +1,1 @@
+Started 2026-11-29 on atalla-sim a7f2209 (default machine, --limit 80000000). Not finished when the bundle was committed; no cycle count. If it finishes, summary.json and perf.json appear in sem-close/cycles-work/pr6_alexnet_sim_O0_lwfix/.

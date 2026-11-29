@@ -1,0 +1,4 @@
+{
+ "kernel": "gelu",
+ "error": "CompileError: atalla_cc failed on gelu.c:\n2026-11-29 16:35:02,525 |     INFO |       root | ppci 0.5.9 on CPython 3.11.6 on macOS-26.0.1-arm64-arm-64bit\n2026-11-29 16:35:02,527 |     INFO |   cbuilder | Starting C compilation (c99)\n\u001b[1;31m2026-11-29 16:35:02,532 |    ERROR |       root | Expected \",\", got \"ID\"\u001b[0m\n\u001b[1;31m2026-11-29 16:35:02,532 |    ERROR |       root | (/Users/robertzhang/Documents/GitHub/aihw/sem-close/cycles/docs/crossref/extra_sources/gelu.c, 30, 56, 1)\u001b[0m\n"
+}

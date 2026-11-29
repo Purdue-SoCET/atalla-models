@@ -55,6 +55,11 @@ previous tile survives.  The loops use the same idiom as the compiler's
 Do not write the loop as ``while (wi >= 0)``: the functional simulator
 compares ``blt.s``/``bge.s`` operands as unsigned 32-bit values, so a counter
 that goes to -1 never exits (docs/experiments/signed_branch_countdown_repro.md).
+
+``ATALLA_GEMM_LWVI_ORDER`` (default ``last``) selects this order.  ``first``
+generates the pre-PR #3 loops (rows ``0 .. tile_sz-1``) for a functional sim
+older than 30d9f2c, e.g. the f159f0d pin used until 2026-11-29; it is wrong on
+the current pins and on atalla-sim.
 """
 
 import math
@@ -64,6 +69,19 @@ from .common import ADDR_TABLE, TILE, sdma_ctl_expr
 
 SCHEDULES = ("baseline", "double_buffer", "weight_stationary", "auto")
 SCHEDULE_ENV = "ATALLA_GEMM_SCHEDULE"
+
+
+LWVI_ORDER_ENV = "ATALLA_GEMM_LWVI_ORDER"
+
+
+def lwvi_order() -> str:
+    """``last`` (default: rows 31..0, for ``lw.vi`` that shifts in at column 0,
+    i.e. the current pins and atalla-sim) or ``first`` (rows 0..31, functional
+    sim older than 30d9f2c)."""
+    v = os.environ.get(LWVI_ORDER_ENV, "").strip().lower() or "last"
+    if v not in ("first", "last"):
+        raise ValueError(f"{LWVI_ORDER_ENV}={v!r}: expected first or last")
+    return v
 
 
 def gemm_schedule() -> str:
@@ -130,12 +148,21 @@ def _gemm_c_baseline(M: int, N: int, K: int) -> str:
         "        wn = wn + 1;\n"
         "    }\n"
         # Last-to-first: lw.vi shifts in at column 0 (see module docstring).
-        "    int wi = tile_sz;\n"
-        "    while (wi > 0) {\n"
-        "        wi = wi - 1;\n"
-        f"        vec wvec = vector_load(sp_w, wi, {tk1}, 1);\n"
-        "        load_weights(wvec);\n"
-        "    }\n"
+        + (
+            "    int wi = tile_sz;\n"
+            "    while (wi > 0) {\n"
+            "        wi = wi - 1;\n"
+            f"        vec wvec = vector_load(sp_w, wi, {tk1}, 1);\n"
+            "        load_weights(wvec);\n"
+            "    }\n"
+            if lwvi_order() == "last" else
+            "    int wi = 0;\n"
+            "    while (wi < tile_sz) {\n"
+            f"        vec wvec = vector_load(sp_w, wi, {tk1}, 1);\n"
+            "        load_weights(wvec);\n"
+            "        wi = wi + 1;\n"
+            "    }\n"
+        ) +
         "}\n"
         "\n"
         "int main() {\n"
@@ -246,7 +273,22 @@ def _push_weights_c(tk1: int) -> str:
     ``tile_sz`` is always ``TILE`` (32, even).  Order is last-to-first (row
     ``tile_sz-1`` first, row 0 last) because ``lw.vi`` shifts in at column 0
     (see module docstring).
+    ``ATALLA_GEMM_LWVI_ORDER=first`` restores the pre-PR #3 first-to-last order.
     """
+    if lwvi_order() == "first":
+        return (
+            "void push_weights(int sp_s, int tile_sz) {\n"
+            "    int wi = 0;\n"
+            "    while (wi < tile_sz) {\n"
+            f"        vec w0 = vector_load(sp_s, wi, {tk1}, 1);\n"
+            "        load_weights(w0);\n"
+            "        int wi1 = wi + 1;\n"
+            f"        vec w1 = vector_load(sp_s, wi1, {tk1}, 1);\n"
+            "        load_weights(w1);\n"
+            "        wi = wi + 2;\n"
+            "    }\n"
+            "}\n"
+        )
     return (
         "void push_weights(int sp_s, int tile_sz) {\n"
         "    int wi = tile_sz;\n"

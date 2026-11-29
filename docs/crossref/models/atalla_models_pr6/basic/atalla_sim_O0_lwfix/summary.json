@@ -1,0 +1,80 @@
+{
+ "schedule_dir": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/cycles-work/pr6_basic",
+ "opt": "O0",
+ "lwvi_last_first": true,
+ "weight_loops_patched": 3,
+ "rc": 0,
+ "wall_s": 348.1,
+ "nodes": {
+  "matmul": {
+   "cos": 0.9999999999999999,
+   "max_abs": 0.0,
+   "rel_l2": 0.0,
+   "relmax": 0.0
+  },
+  "add": {
+   "cos": 1.0,
+   "max_abs": 0.0,
+   "rel_l2": 0.0,
+   "relmax": 0.0
+  },
+  "relu": {
+   "cos": 1.0000000000000002,
+   "max_abs": 0.0,
+   "rel_l2": 0.0,
+   "relmax": 0.0
+  },
+  "matmul_1": {
+   "cos": 1.0,
+   "max_abs": 0.0,
+   "rel_l2": 0.0,
+   "relmax": 0.0
+  },
+  "add_1": {
+   "cos": 1.0,
+   "max_abs": 0.0,
+   "rel_l2": 0.0,
+   "relmax": 0.0
+  },
+  "relu_1": {
+   "cos": 1.0000000000000002,
+   "max_abs": 0.0,
+   "rel_l2": 0.0,
+   "relmax": 0.0
+  },
+  "mul": {
+   "cos": 1.0000000000000002,
+   "max_abs": 0.0,
+   "rel_l2": 0.0,
+   "relmax": 0.0
+  },
+  "add_2": {
+   "cos": 1.0,
+   "max_abs": 0.0,
+   "rel_l2": 0.0,
+   "relmax": 0.0
+  },
+  "matmul_2": {
+   "cos": 1.0,
+   "max_abs": 0.0,
+   "rel_l2": 0.0,
+   "relmax": 0.0
+  },
+  "add_3": {
+   "cos": 1.0,
+   "max_abs": 0.0,
+   "rel_l2": 0.0,
+   "relmax": 0.0
+  }
+ },
+ "cycles": 1359020,
+ "first_log_lines": [
+  "assembly written to prog.s",
+  "program image written to prog.in",
+  "graph_schedule.c: 1359020 cycles (344.5 s)",
+  "machine: atalla-0x01: MEISSA, 16 lanes, 16 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-row scratchpad order",
+  "",
+  "1359020 cycles"
+ ],
+ "all_nodes_pass": true
+}

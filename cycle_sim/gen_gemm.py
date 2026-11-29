@@ -13,6 +13,8 @@ DRAM layout is the one tests/kernels/test_gemm_schedule.py::_sim_child uses.
 
 Run with the atalla-models venv (only numpy needed):
   ~/.venvs/atalla/bin/python cycle_sim/gen_gemm.py --out cycle_runs/programs
+For atalla-sim >= 1.4 / functional_sim >= 30d9f2c (lw.vi shifts in at column 0):
+  ATALLA_GEMM_LWVI_ORDER=last ~/.venvs/atalla/bin/python cycle_sim/gen_gemm.py --out <dir>
 """
 import argparse
 import importlib.util
@@ -97,7 +99,7 @@ def main():
             (d / "layout.json").write_text(json.dumps(dict(
                 M=M, N=N, K=K, schedule=sched, k_stride=ks, ADDR_TABLE=ADDR_TABLE,
                 A_GMEM=A_GMEM, W_GMEM=W_GMEM, C_GMEM=C_GMEM, Z_GMEM=Z_GMEM,
-                seed=a.seed, traffic_model=gemm.gemm_traffic(M, N, K, sched)), indent=1))
+                seed=a.seed, lwvi_order=gemm.lwvi_order(), traffic_model=gemm.gemm_traffic(M, N, K, sched)), indent=1))
             print(d)
 
 
