@@ -219,6 +219,14 @@ def write_table(ws, cols, rows):
     ws.freeze_panes = "B2"
 
 
+def _rel(path: Path) -> str:
+    """Repo-relative path for display (absolute if outside the repo)."""
+    try:
+        return str(Path(path).resolve().relative_to(REPO_ROOT.resolve()))
+    except ValueError:
+        return str(path)
+
+
 def build(baselines: Path, xlsx: Path, readme: Path) -> int:
     runs = load_runs(baselines)
     wb = Workbook()
@@ -285,8 +293,8 @@ def build(baselines: Path, xlsx: Path, readme: Path) -> int:
     # README.md
     md = ["# Atalla benchmark baselines", "",
           f"Generated {_dt.datetime.now(_dt.timezone.utc).isoformat(timespec='seconds')} by "
-          "`bench/build_workbook.py` from `docs/baselines/*/summary.json`. "
-          "Workbook: `output/Atalla_Benchmarking_Workbook.xlsx`. "
+          f"`bench/build_workbook.py` from `{_rel(baselines)}/*/summary.json`. "
+          f"Workbook: `{_rel(xlsx)}`. "
           "Metric definitions: `docs/benchmark_metrics.md`.", "",
           "All numbers come from the functional simulator (counts only, no cycle timing). "
           "Each run directory holds `run.log`, `config.json` (provenance), `metrics.json`, "
