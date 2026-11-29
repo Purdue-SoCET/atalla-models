@@ -6,7 +6,7 @@
  * Expected: the loop runs 4 times (i = 3, 2, 1, 0), the program stores 4 at
  * address 0x100 and halts.
  * Observed: the simulator never reaches halt.  The loop test compiles to
- * `blt_s x9, x0, <exit>`; after `subi_s x9, x9, 1` takes i from 0 to -1 the
+ * `blt_s x10, x11, <exit>` (x11 = 0); after `subi_s x10, x10, 1` takes i from 0 to -1 the
  * register holds 0xFFFFFFFF, and the simulator's blt.s/bge.s compare the raw
  * unsigned register values (ScalarRegisterFile.write masks to 32 bits,
  * functional_sim.py compares sregs.read() results directly), so -1 < 0 is
