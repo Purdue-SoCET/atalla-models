@@ -48,6 +48,12 @@ CASES = [
     (2, 64, 64, 3, 2),     # two full column chunks, pool 3 / stride 2
     (1, 33, 65, 3, 1),     # stride 1, overlapping windows, 2 col chunks + 1-col tail
     (2, 9, 100, 2, 2),     # wide and short
+    # Looped window (pool > UNROLL_MAX_POOL). The unrolled form does not compile from
+    # pool = 8 ("Tree MOVMASK[...] not covered"), on main as well as after the tiling fix.
+    (1, 16, 16, 5, 2),     # smallest looped pool
+    (2, 20, 20, 8, 4),     # first pool size the unrolled kernel could not compile
+    (2, 40, 70, 16, 3),    # looped window with row and column tiling
+    (2, 70, 70, 32, 32),   # largest supported window: one output row per row chunk
 ]
 
 

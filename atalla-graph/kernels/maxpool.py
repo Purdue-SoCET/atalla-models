@@ -31,6 +31,11 @@ docs/add_kernel_multitile_fix.md). Byte strides are therefore materialised as
 from .common import ADDR_TABLE, TILE, sdma_ctl_val
 
 
+# Largest pool whose window is unrolled; above it the window is a runtime loop
+# (the compiler cannot select the unrolled form from pool = 8, see maxpool_c).
+UNROLL_MAX_POOL = 4
+
+
 def maxpool_tiling(H: int, W: int, pool: int, stride: int) -> dict:
     """Row/column chunking used by ``maxpool_c`` (exposed for tests and metrics)."""
     if pool < 1 or stride < 1:
@@ -87,12 +92,31 @@ def maxpool_c(H: int, W: int, C: int, pool: int, stride: int) -> str:
             f"{ind}    int in_row{k} = oh{k} * {stride};\n"
             f"{ind}    vec best{k} = vector_load(sp, in_row{k}, {cw_m1}, 0);\n"
         )
-        for p in range(1, pool):
+        # Small windows are unrolled (no loop overhead; this is the code every
+        # registered model runs). Unrolling keeps pool-1 mask values live at
+        # once; ppci has no instruction pattern for the resulting mask spill and
+        # fails with "Tree MOVMASK[...] not covered" from pool = 8 upwards (and
+        # for long unrolled bodies even with a single reused mask). Larger
+        # windows therefore use a runtime loop over one reused row index /
+        # vector / mask.
+        if pool <= UNROLL_MAX_POOL:
+            for p in range(1, pool):
+                s += (
+                    f"{ind}    int r{k}_{p} = in_row{k} + {p};\n"
+                    f"{ind}    vec v{k}_{p} = vector_load(sp, r{k}_{p}, {cw_m1}, 0);\n"
+                    f'{ind}    int gt{k}_{p} = make_mask(">", v{k}_{p}, best{k}, all_mask);\n'
+                    f'{ind}    best{k} = vec_op_masked("+", zero_vec, v{k}_{p}, gt{k}_{p});\n'
+                )
+        else:
             s += (
-                f"{ind}    int r{k}_{p} = in_row{k} + {p};\n"
-                f"{ind}    vec v{k}_{p} = vector_load(sp, r{k}_{p}, {cw_m1}, 0);\n"
-                f'{ind}    int gt{k}_{p} = make_mask(">", v{k}_{p}, best{k}, all_mask);\n'
-                f'{ind}    best{k} = vec_op_masked("+", zero_vec, v{k}_{p}, gt{k}_{p});\n'
+                f"{ind}    win_p = 1;\n"
+                f"{ind}    while (win_p < {pool}) {{\n"
+                f"{ind}        win_r = in_row{k} + win_p;\n"
+                f"{ind}        win_v = vector_load(sp, win_r, {cw_m1}, 0);\n"
+                f'{ind}        win_gt = make_mask(">", win_v, best{k}, all_mask);\n'
+                f'{ind}        best{k} = vec_op_masked("+", zero_vec, win_v, win_gt);\n'
+                f"{ind}        win_p = win_p + 1;\n"
+                f"{ind}    }}\n"
             )
         s += (
             f"{ind}    vector_store(best{k}, sp, oh{k}, {cw_m1}, 0);\n"
@@ -166,7 +190,14 @@ def maxpool_c(H: int, W: int, C: int, pool: int, stride: int) -> str:
         "    int row_out = 0;\n"
         "    int in_p = 0;\n"
         "    int out_p = 0;\n"
-        "    int ch = 0;\n"
+        + (
+            "    int win_p = 0;\n"
+            "    int win_r = 0;\n"
+            "    int win_gt = 0;\n"
+            "    vec win_v = zero_vec;\n"
+            if pool > UNROLL_MAX_POOL else ""
+        )
+        + "    int ch = 0;\n"
         f"    while (ch < {C}) {{\n"
         "        row_in = ch_in;\n"
         "        row_out = ch_out;\n"

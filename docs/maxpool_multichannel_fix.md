@@ -60,6 +60,12 @@ The compiler bound is still `< 4096` at the upstream tip checked on 2026-11-29 (
    silent `W > 32 -> NumPy` fallback is gone. `MaxPool2d` with `padding != 0`, `dilation != 1` or
    `ceil_mode=True` now raises `NotImplementedError` in `_plan_maxpool` (neither the kernel nor the NumPy
    fallback ever implemented them; they were silently ignored).
+   Windows of `pool >= 8` did not compile at all, on main or with the first version of this fix: the
+   unrolled window keeps `pool - 1` mask values live and ppci fails with
+   `Tree MOVMASK[...] not covered` (reproduced with `maxpool_c(16, 16, 1, 8, 8)`). For
+   `pool > UNROLL_MAX_POOL` (4) the kernel now walks the window in a runtime loop with one reused mask;
+   `pool` 5, 8, 16 and 32 are bit-exact in `tests/kernels/test_maxpool.py`. For `pool <= 4` the
+   generated C is byte-identical to the unrolled version, so no registered model's counts change.
 3. **`codegen/c_emitter.py::compile_c` guard.** After ppci, the assembly is scanned for scalar I-type
    ops (`addi_s`, `subi_s`, `muli_s`, `divi_s`, `andi_s`, `ori_s`, `xori_s`, `modi_s`) whose immediate is
    outside [-2048, 2047]; any hit raises `RuntimeError` naming the instruction instead of emulating
