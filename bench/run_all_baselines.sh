@@ -8,6 +8,7 @@
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 SEED="${1:-42}"
+unset ATALLA_PACKETIZER   # the default rows must use the default packetizer
 PY="${ATALLA_PYTHON:-${VIRTUAL_ENV:+$VIRTUAL_ENV/bin/python}}"
 PY="${PY:-$HOME/.venvs/atalla/bin/python}"
 [ -x "$PY" ] || PY=python3
@@ -16,6 +17,8 @@ cd "$REPO"
 # run_graph.py enforces the strict end-to-end gate by default (exit 1 on a miss), so
 # every baseline below is a strict run; the --strict-end extra-args are redundant
 # and kept only so run ids / tags stay comparable with the 2026-11-04 set.
+# Packet legality is part of the strict gate: the default packetizer is the compiler's
+# (ATALLA_PACKETIZER unset), every image is audited, a violating row fails the run.
 # `set -e` stops the script at the first baseline that fails the gate.
 OUT_ROOT="${BASELINE_OUT_ROOT:-$REPO/docs/baselines}"
 XLSX="${BASELINE_XLSX:-$REPO/output/Atalla_Benchmarking_Workbook.xlsx}"
@@ -50,17 +53,23 @@ for sched in baseline double_buffer weight_stationary auto; do
 done
 fi
 
-# Same seven default configs scheduled by the compiler's packetizer: these packets pass the
-# compiler's ci/packet_legality.py; the legacy-packetizer rows above do not
-# (docs/experiments/pin_bump_2026-11-29.md).
+# Packetizer comparison on the seven default configs. The rows above use the default
+# packetizer (compiler: RTL-legal, audited, a violation fails the run). These add
+#   legacy-packetizer    functional_sim schedule_program, the default before 2026-11-29;
+#                        NOT RTL-legal, recorded with packet_rtl_legal=false
+#   compact-packetizer   compiler packets without the all-NOP latency-stall rows; RTL-legal
+# (docs/packet_legality.md).
 if has packetizer; then
-run --model basic           --tag compiler-packetizer --env ATALLA_PACKETIZER=compiler
-run --model layernorm_smoke --tag compiler-packetizer --env ATALLA_PACKETIZER=compiler
-run --model alexnet_small   --tag compiler-packetizer --scale 0.01 --env ATALLA_PACKETIZER=compiler
-run --model vit_micro       --tag compiler-packetizer --env ATALLA_PACKETIZER=compiler
-run --model gpt2_mlp        --tag compiler-packetizer --env ATALLA_PACKETIZER=compiler
-run --model gpt2_attn       --tag compiler-packetizer --env ATALLA_PACKETIZER=compiler
-run --model gpt2_block      --tag compiler-packetizer --env ATALLA_PACKETIZER=compiler
+for pk in legacy compiler-compact; do
+    tag="${pk#compiler-}-packetizer"
+    run --model basic           --tag "$tag" --env "ATALLA_PACKETIZER=$pk"
+    run --model layernorm_smoke --tag "$tag" --env "ATALLA_PACKETIZER=$pk"
+    run --model alexnet_small   --tag "$tag" --scale 0.01 --env "ATALLA_PACKETIZER=$pk"
+    run --model vit_micro       --tag "$tag" --env "ATALLA_PACKETIZER=$pk"
+    run --model gpt2_mlp        --tag "$tag" --env "ATALLA_PACKETIZER=$pk"
+    run --model gpt2_attn       --tag "$tag" --env "ATALLA_PACKETIZER=$pk"
+    run --model gpt2_block      --tag "$tag" --env "ATALLA_PACKETIZER=$pk"
+done
 fi
 
 "$PY" bench/build_workbook.py --baselines "$OUT_ROOT" --xlsx "$XLSX" --readme "$OUT_ROOT/README.md"

@@ -47,7 +47,11 @@ BASELINE_COLS = [
     ("FLOPs vector", "flops_vector", "#,##0"),
     ("FLOPs scalar", "flops_scalar", "#,##0"),
     ("AI (FLOP/B)", "arithmetic_intensity", "0.000"),
+    ("Packetizer", "packetizer", None),
+    ("RTL-legal pkts", "packet_rtl_legal", None),
+    ("Violating rows", "packet_violating_rows", "#,##0"),
     ("Sched pkts", "sched_packets", "#,##0"),
+    ("Stall rows", "sched_packets_empty", "#,##0"),
     ("Dyn pkts", "dyn_packets", "#,##0"),
     ("Retired instrs", "retired_instructions", "#,##0"),
     ("Static fill", "static_fill", "0.0%"),
@@ -116,6 +120,9 @@ METRIC_DEFS = [
     ("Target coverage E/N/P", "stats.emulated / stats.numpy / stats.passthrough -> coverage_emulated / coverage_numpy / coverage_passthrough",
      "Number of graph nodes executed on the Atalla functional sim (E), in the NumPy fallback (N), or passed through from the PyTorch reference (P).",
      "Says how much of the model actually ran on Atalla. A high cosine with low E means little."),
+    ("Packetizer / RTL-legal packets", "packet_legality.packetizer / rtl_legal / violating_rows -> packetizer / packet_rtl_legal / packet_violating_rows",
+     "Which packetizer scheduled the images (compiler = default, RTL-legal; legacy = opt-in, not legal) and the result of auditing every packet row with the compiler's ci/packet_legality.py.",
+     "Packet counts mean something for hardware only when the rows are RTL-legal; a violating row fails the strict gate."),
     ("Scheduled packets", "aggregate_metrics.total_sched_packets -> sched_packets",
      "Static packet count in the compiled program (one VLIW bundle per packet, up to 4 slots).",
      "Code size / static instruction-level parallelism proxy."),
@@ -298,11 +305,17 @@ def build(baselines: Path, xlsx: Path, readme: Path) -> int:
           "Metric definitions: `docs/benchmark_metrics.md`.", "",
           "All numbers come from the functional simulator (counts only, no cycle timing). "
           "Each run directory holds `run.log`, `config.json` (provenance), `metrics.json`, "
-          "`layers.csv`, `summary.json` and the compiled artifacts under `out/`.", ""]
+          "`layers.csv`, `summary.json` and the compiled artifacts under `out/`.", "",
+          "Packets: the `Packetizer` column says which packetizer scheduled the run and `RTL-legal pkts` "
+          "whether every packet row passed the compiler's `ci/packet_legality.py` (`n/a` = the run "
+          "predates the check and used the legacy packetizer: not RTL-legal). Packet counts are only "
+          "comparable between rows with the same packetizer. `Stall rows` are the all-NOP latency rows "
+          "included in `Sched pkts`. See `docs/packet_legality.md`.", ""]
     md_cols = [c for c in BASELINE_COLS if c[1] in (
         "model_config", "strict_pass", "coverage_emulated", "coverage_numpy", "coverage_passthrough",
         "final_cosine", "rel_l2", "rel_max", "bytes_loaded", "bytes_written", "flops",
-        "arithmetic_intensity", "sched_packets", "dyn_packets", "retired_instructions",
+        "arithmetic_intensity", "packetizer", "packet_rtl_legal", "packet_violating_rows",
+        "sched_packets", "sched_packets_empty", "dyn_packets", "retired_instructions",
         "static_fill", "dynamic_fill", "timestamp_utc", "seed", "scale",
         "prov_atalla_models_sha", "prov_compiler_sha", "prov_functional_sim_sha", "run_id")]
 
