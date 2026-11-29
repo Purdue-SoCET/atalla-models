@@ -571,7 +571,7 @@ LAYER_CSV_COLUMNS = [
 
 def write_layers_csv(summary: dict, path) -> None:
     with open(path, "w", newline="") as f:
-        w = csv.writer(f)
+        w = csv.writer(f, lineterminator="\n")
         w.writerow(LAYER_CSV_COLUMNS)
         for r in summary.get("layers", []):
             w.writerow(["x".join(map(str, r[c])) if c == "shape" and r.get(c) else r.get(c)
