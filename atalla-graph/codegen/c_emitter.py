@@ -118,6 +118,25 @@ def _to_bf16_array(tensor: torch.Tensor) -> np.ndarray:
     return tensor.detach().float().cpu().numpy()
 
 
+def _constant_tensor(gm: GraphModule, node: Node) -> Optional[torch.Tensor]:
+    """Real tensor behind a constant graph input, or None.
+
+    ``get_attr`` nodes are read from the module. ``node.meta['val']`` is only a
+    fallback, and never when it is a tracing placeholder: make_fx (backward
+    capture) stores FakeTensors there, which carry shape/dtype but no data.
+    """
+    if getattr(node, "op", None) == "get_attr":
+        attr = gm
+        for part in node.target.split("."):
+            attr = getattr(attr, part)
+        if isinstance(attr, torch.Tensor):
+            return attr
+    val = getattr(node, "meta", {}).get("val")
+    if isinstance(val, torch.Tensor) and type(val) in (torch.Tensor, torch.nn.Parameter):
+        return val
+    return None
+
+
 def _get_module(gm: GraphModule, target: str):
     parts = target.split(".")
     mod = gm
@@ -285,26 +304,13 @@ def emit_conv(node: Node, gm: GraphModule,
         if getattr(mod, "bias", None) is not None:
             bias_np = _to_bf16_array(mod.bias).reshape(-1)
     else:
-        weight_node = node.args[1]
-        weight_tensor = None
-        if hasattr(weight_node, 'meta') and 'val' in weight_node.meta:
-            weight_tensor = weight_node.meta['val']
+        weight_tensor = _constant_tensor(gm, node.args[1])
         if weight_tensor is None:
-            attr = gm
-            for part in weight_node.target.split("."):
-                attr = getattr(attr, part)
-            weight_tensor = attr
+            raise NotImplementedError(
+                f"{node.name}: convolution weight {node.args[1]} is not a constant graph attribute")
         weight_np = _to_bf16_array(weight_tensor)
         if len(node.args) >= 3 and isinstance(node.args[2], Node):
-            bias_node = node.args[2]
-            bias_tensor = None
-            if hasattr(bias_node, "meta") and bias_node.meta.get("val") is not None:
-                bias_tensor = bias_node.meta["val"]
-            if bias_tensor is None and bias_node.op == "get_attr":
-                attr = gm
-                for part in bias_node.target.split("."):
-                    attr = getattr(attr, part)
-                bias_tensor = attr
+            bias_tensor = _constant_tensor(gm, node.args[2])
             if bias_tensor is not None:
                 bias_np = _to_bf16_array(bias_tensor).reshape(-1)
     # PyTorch conv weights are OIHW; im2col emits each patch in (r, s, c) order,
