@@ -130,13 +130,14 @@ latter never appear in `km[]`, which is why `stats` is the authoritative source.
 
 ## `summary.json` schema
 
-`summary.json` carries `"schema_version"` (first key). Current version: **1.0**
+`summary.json` carries `"schema_version"` (first key). Current version: **1.1**
 (`SUMMARY_SCHEMA_VERSION` in `bench/run_benchmark.py`).
 
 | Version | Date | Change |
 |---|---|---|
 | (missing key, read as `0`) | 2026-11-04 | The 18 run folders in `docs/baselines/` and every run written before 2026-11-29. Same fields as 1.0 without the key. |
 | `1.0` | 2026-11-29 | `schema_version` added. No field removed, renamed or redefined. |
+| `1.1` | 2026-11-29 | `verdict` and `strict_enforced` added (strict end-to-end gate became the default). `strict_pass` is now measured on every chained run instead of only with `--strict-end`. No field removed or renamed. |
 
 Rules: bump the minor number when a field is added; bump the major number when
 a field is removed, renamed, or changes meaning or units. A reader that sees a
@@ -162,7 +163,9 @@ set); a missing metric is never an error and never a zero.
 | `validate_inputs` | string | - | `chained` or `oracle` |
 | `flags` | string | - | extra `run_graph.py` arguments followed by ` KEY=VAL` for each `--env` |
 | `timestamp_utc` | string | ISO 8601 | start time of the run |
-| `strict_pass` | bool or null | - | result of the `--strict-end` gate; null when the flag was not given |
+| `strict_pass` | bool or null | - | whether the strict thresholds (cos >= 0.999, rel-L2 <= 0.02, rel-max <= 0.05) were met; measured on every chained run since 1.1 (null in oracle mode, and in runs before 1.1 made without `--strict-end`) |
+| `strict_enforced` | bool or null | - | whether a strict miss fails the run (true by default; false with `--relaxed-end` or oracle inputs); null before 1.1 |
+| `verdict` | string or null | - | `pass`, `relaxed_pass` or `fail` (`run_graph.end_to_end_verdict`); null before 1.1 |
 | `strict_fail_reasons` | list of string or null | - | one entry per violated threshold |
 | `run_returncode` | int | - | exit code of `run_graph.py` |
 | `final_cosine` | number | - | cosine similarity, final emulated output vs BF16 PyTorch |

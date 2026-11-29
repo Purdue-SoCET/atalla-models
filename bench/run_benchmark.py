@@ -70,7 +70,7 @@ BACKEND_BUCKET = {
 # added, MAJOR when a field is removed, renamed or changes meaning/units.
 # Run folders written before 2026-11-29 have no "schema_version" key; readers
 # should treat a missing key as "0" (same fields as 1.0 minus the key itself).
-SUMMARY_SCHEMA_VERSION = "1.0"
+SUMMARY_SCHEMA_VERSION = "1.1"
 
 RETIRED_CLASSES = [
     "branch_control", "sdma", "scalar_mem", "scalar_alu",
