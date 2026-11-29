@@ -57,6 +57,13 @@ Notes.
   adds these three limits on top of the compiler's checker (`RTL_SHARED_UNITS` in
   `atalla-graph/codegen/packet_legality.py`, rule keys `rtl:EX1`, `rtl:EX2`, `rtl:lanes`), and
   `docs/proposals/` holds patches that would put them into the compiler.
+* **The compiler packetizer is not a proof of legality by itself.** Its `OP_TO_FU` table has no entry for
+  `slt.s`, `sltu.s`, `slti.s`, `sltui.s`, `slt.bf` and `mv.stm`, so it applies no unit limit to them and can
+  co-issue, for example, `add.s` with `slt.s` (both EX1). The checker does model those opcodes, so such a row
+  is caught by the audit and fails the run; none occurs in the seven models at these pins. This is why the
+  audit runs on every emitted image instead of trusting the packetizer, and why
+  `tests/kernels/test_packet_legality.py` carries a canary for the unmapped set
+  (`docs/proposals/compiler_packetizer_unmapped_scalar_units.patch`).
 * The boot sequence this repo emits is two packets, `jal main` alone and `halt.s` alone
   (`F:build_compiler.py:1625-1632`), so it does not have the `jal` + `lui.s` boot packet that `rtl_image.py`
   has to rewrite for the hand-built kernel images. The stack pointer is set by the harness, as in
