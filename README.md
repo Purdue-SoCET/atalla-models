@@ -9,8 +9,8 @@ simulator live on Purdue's GitHub Enterprise (ITaP); this repo stays on github.c
 
 | Path | Upstream | Branch | Pin (robert / inference-dev) |
 |------|----------|--------|------|
-| `aihw-ppci-compiler/` | `github.itap.purdue.edu/SoCETOrganization/aihw-ppci-compiler` | `atalla-arch` | `351b5fab` |
-| `functional_sim/` | `github.itap.purdue.edu/SoCETOrganization/atalla-functional-sim` | `main` | `f159f0d` |
+| `aihw-ppci-compiler/` | `github.itap.purdue.edu/SoCETOrganization/aihw-ppci-compiler` | `atalla-arch` | `a9f5d529` (2026-11-28) |
+| `functional_sim/` | `github.itap.purdue.edu/SoCETOrganization/atalla-functional-sim` | `main` | `d3bff9d` (2026-11-11) |
 | `atalla-graph/` | in-tree SoCET Python pipeline (originally forked from Vihaan's graph code; the ITaP `SoCETOrganization/atalla-graph` is now his separate C++/MLIR rewrite and is **not** a dependency) | — | — |
 
 Graph/compiler/emulator deltas are summarized in `pipeline_reference.md` §9. Setup details, versions and
@@ -148,9 +148,11 @@ then export the run to `output/runs/<run>.xlsx` and rebuild `output/Atalla_Bench
 contract: `bench/ui/API_CONTRACT.md`. The same overrides work from the CLI:
 `run_graph.py --overrides ov.json --progress-jsonl progress.jsonl`.
 
-> **Pending upstream change:** the compiler/sim `investigate-weight-load-order` branches flip `lw.vi`
-> weight loading to last-to-first. When the submodule pins move past that, reverse the weight loop in
-> `atalla-graph/kernels/gemm.py` or every GEMM-backed layer fails validation.
+> **Weight-load order (pins `a9f5d529` / `d3bff9d`, 2026-11-29):** `lw.vi` now always shifts its vector in at
+> systolic column 0, so `atalla-graph/kernels/gemm.py` pushes weight rows last-to-first. The pins and that
+> kernel change must move together: at the old pins (`351b5fab` / `f159f0d`) the current kernel is wrong, and
+> at the new pins the old kernel is wrong (basic cosine 0.42). Measured deltas and the committed baselines'
+> pin set: `docs/experiments/pin_bump_2026-11-29.md`.
 
 ## Validation snapshot (representative)
 

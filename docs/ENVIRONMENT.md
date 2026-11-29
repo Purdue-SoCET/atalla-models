@@ -14,8 +14,9 @@ cd atalla-models
 git checkout robert            # or inference-dev
 git submodule update --init    # NOT --remote, NOT --recursive (see gotchas)
 git submodule status
-#  351b5fabf76fa3352ebc2e9571e9793d53c7cbe6 aihw-ppci-compiler (351b5fab)
-#  f159f0db15e48847e344cd8ada2106527278db94 functional_sim (heads/main-15-gf159f0d)
+#  a9f5d529f1665e78581533acaaa90c01012537ed aihw-ppci-compiler (atalla-arch tip, 2026-11-28)
+#  d3bff9db335eee6ff8e3c2bcd352f5d5d041db3c functional_sim (main tip, 2026-11-11)
+# (pins bumped 2026-11-29 from 351b5fab / f159f0d; docs/experiments/pin_bump_2026-11-29.md)
 ```
 
 `.gitmodules` on this branch:
@@ -87,9 +88,9 @@ and the workbook: `bench/run_benchmark.py`, `bench/build_workbook.py` (schema in
 
 | Suite | Command (from repo root) | Needs | Measured |
 |---|---|---|---|
-| graph capture (CPU only) | `$PY -m pytest atalla-graph/tests -q` | torch | **6 passed (+2 subtests)** in 1.8 s; a model missing from `load_model` is skipped, not failed |
-| standalone kernels | `$PY -m pytest tests/kernels -q` or `./run_kernel_tests.sh [avgpool]` | compiler + sim submodules | **21 passed** in 14.7 s |
-| simulator unit tests | `cd functional_sim && PYTHONPATH=$PWD/../aihw-ppci-compiler $PY -m pytest tests/unit -q` | compiler on `PYTHONPATH` | **58 passed** in 1.0 s |
+| graph capture (CPU only) | `$PY -m pytest atalla-graph/tests -q` | torch | **16 passed (+2 subtests)** (2026-11-29, new pins); a model missing from `load_model` is skipped, not failed |
+| standalone kernels | `$PY -m pytest tests/kernels -q` or `./run_kernel_tests.sh [avgpool]` | compiler + sim submodules | **26 passed** (2026-11-29, new pins) |
+| simulator unit tests | `cd functional_sim && PYTHONPATH=$PWD/../aihw-ppci-compiler $PY -m pytest tests/unit -q` | compiler on `PYTHONPATH` | **77 passed** (2026-11-29, sim `d3bff9d`) |
 | compiler's own suite | `cd aihw-ppci-compiler && $PY -m pytest test -q` | - | not measured |
 
 `tests/kernels` resolves the toolchain through `tests/kernels/_paths.py`: `ATALLA_COMPILER_PATH` and
@@ -104,6 +105,8 @@ runs `functional_sim/run.py`, and diffs against a BF16 NumPy golden.
 | `ATALLA_SIM_PATH` | `atalla-graph/codegen/c_emitter.py`, `tests/kernels/_paths.py` | functional_sim checkout (default: `<repo>/functional_sim`) |
 | `ATALLA_COMPILER_PATH` | `tests/kernels/_paths.py` | aihw-ppci-compiler checkout (default: `<repo>/aihw-ppci-compiler`) |
 | `PYTHONPATH=<compiler>` | `functional_sim/tests/unit` | the sim's tests import `ppci` |
+| `ATALLA_PACKETIZER` | `atalla-graph/codegen/c_emitter.py` | `legacy` (default: sim `schedule_program`) or `compiler` (compiler packetizer; packets pass `ci/packet_legality.py`) |
+| `ATALLA_GEMM_SCHEDULE` | `atalla-graph/kernels/gemm.py` | `baseline` (default) or `double_buffer` |
 | `ATALLA_STRIP_NOP_PACKET_ROWS`, `ATALLA_FUNCTIONAL_SCHED_LATENCY` | `functional_sim/build_compiler.py` | set to `0` / `1` by `tests/kernels` for deterministic packing |
 | `FUNCTIONAL_SIM_GEMM_TRACE_FILE` | `functional_sim/src/functional_sim.py` | append GEMM traces as JSON lines (debugging) |
 
@@ -121,8 +124,15 @@ runs `functional_sim/run.py`, and diffs against a BF16 NumPy golden.
 * **`atalla_cc` and PATH.** The script uses `#!/usr/bin/env python3`; outside an activated venv call it as
   `$PY aihw-ppci-compiler/atalla_cc ...`. The graph path avoids the script entirely
   (`python -m ppci atalla_cc -m atalla -S`).
-* **Weight-load order (pending upstream).** `investigate-weight-load-order` on the compiler/sim will flip
-  `lw.vi` to last-to-first. When those pins move, reverse the weight loop in `atalla-graph/kernels/gemm.py`
-  or every GEMM-backed layer (conv/linear/matmul) will fail validation.
+* **Weight-load order.** Since the `a9f5d529` / `d3bff9d` pins `lw.vi` shifts each vector in at systolic
+  column 0 and nothing resets the buffer. `atalla-graph/kernels/gemm.py` pushes rows last-to-first to match.
+  The kernel and the pins must move together (old kernel on new pins: basic cosine 0.42).
+* **No `while (i >= 0)` count-down loops.** The functional sim compares `blt.s`/`bge.s` operands unsigned, so
+  the loop never exits. Use `int i = n; while (i > 0) { i = i - 1; ... }`
+  (`docs/experiments/signed_branch_countdown_repro.md`).
+* **In-process `ppci`.** `functional_sim/build_compiler.py` imports `ppci.arch.atalla.packetizer` in the
+  calling process for `--packetize` / `ATALLA_PACKETIZER=compiler`. If the venv's editable `ppci` points at a
+  different checkout, export `PYTHONPATH=<repo>/aihw-ppci-compiler` (the graph path pins it itself and
+  raises on a mismatch).
 * **Never commit `out/`, `*.in`, `.DS_Store`.** `.gitignore` covers them.
 * `timeout(1)` is not on macOS by default; use `gtimeout` from coreutils if you want to bound a run.

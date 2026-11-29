@@ -201,8 +201,9 @@ in `graph/tile_planner.py` and an `emit_<op>_backward` in `codegen/c_emitter.py`
 Record a baseline with the harness (`bench/run_benchmark.py`, output under `docs/baselines/`; rebuild the
 workbook with `bench/build_workbook.py`).
 
-**GEMM note:** if you bump the compiler/sim pins past the `investigate-weight-load-order` change, the
-`lw.vi` order becomes last-to-first and the weight loop in `kernels/gemm.py` must be reversed.
+**GEMM note:** the pins (`a9f5d529` / `d3bff9d`) are past the `investigate-weight-load-order` change:
+`lw.vi` shifts in at column 0, and `kernels/gemm.py` pushes weight rows last-to-first. Any new kernel that
+calls `load_weights` must do the same and must push a full 32-row tile (nothing clears the buffer).
 <!--
 
 ## Common issues

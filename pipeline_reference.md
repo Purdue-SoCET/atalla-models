@@ -149,7 +149,9 @@ CLI: `--model {basic,alexnet_small,layernorm_smoke,vit_micro}`, `--mode {validat
 - **Stack frame overflow**: Many live vectors exceed 12-bit offset range. Workaround: reduce live vector count.
 - **No vector SQRT / shift.vi**: Only scalar `sqrt()` works. Blocks vector-width ops.
 - **Config loads**: newer kernels read the table through a pointer (`int* cfg_ptr = (int*)60; *(cfg_ptr + n)`) and end with `atalla_halt()`; older generators still use `asm("lw_s ...")` / `asm("halt")`.
-- **Weight-load order (pending)**: the `investigate-weight-load-order` branches flip `lw.vi` to last-to-first; `kernels/gemm.py` must reverse its weight loop when the pins move.
+- **Weight-load order**: since the `a9f5d529` / `d3bff9d` pins every `lw.vi` shifts in at systolic column 0 (no reset on DMA), so `kernels/gemm.py` pushes the 32 weight rows last-to-first (`int wi = tile_sz; while (wi > 0) { wi = wi - 1; ... }`).
+- **Signed count-down loops**: do not write `while (i >= 0)`; the functional sim compares `blt.s`/`bge.s` operands unsigned, so the loop never exits (`docs/experiments/signed_branch_countdown_repro.md`).
+- **Packetizer**: per-layer programs are scheduled by the sim's legacy `schedule_program` by default; its packets fail the compiler's `ci/packet_legality.py` (several scalar-ALU ops per row). `ATALLA_PACKETIZER=compiler` schedules with the compiler's packetizer instead and passes it (`docs/experiments/pin_bump_2026-11-29.md`).
 
 ---
 
@@ -192,7 +194,7 @@ Kernels read parameters from address **0x3C**:
 | Mask RF | m0 and siblings modeled as real predicate registers (not stuck at all-ones). |
 | BF16 in vector regs | Load/store paths match compiler packing (lower 16 bits of float word). |
 | GMEM vector loads (`vreg.ld` / spills) | Spill window vs BF16 tensor linear access (x33 + address rules). |
-| `gemm.vv` / `lw.vi` | Systolic weight buffer reset between tiles; ordering matches tiled GEMM. |
+| `gemm.vv` / `lw.vi` | `lw.vi` shifts in at column 0 and nothing resets the buffer; a tile is replaced by pushing all 32 rows last-to-first. |
 | Stack vs tensors | Stack pointer placed above DRAM image so stack growth does not clobber weights/activations. |
 | SDMA | Three scalar operands: base addresses + packed metadata word (`emit_sdma_metadata_asm` in `build.py`). |
 | `build_compiler.py` | VLIW schedule + encode for compiler-emitted `.s`; paired with `instruction_latency.py`. |
@@ -303,8 +305,8 @@ Typical run: **9** emulated layers, **1** NumPy (`mul`), **1** passthrough; end-
 
 | Component | Upstream (since Oct 2026) | Branch | Pin |
 |-----------|----------|--------|-----|
-| `aihw-ppci-compiler/` | `github.itap.purdue.edu/SoCETOrganization/aihw-ppci-compiler` | `atalla-arch` | `351b5fab` |
-| `functional_sim/` | `github.itap.purdue.edu/SoCETOrganization/atalla-functional-sim` | `main` | `f159f0d` |
+| `aihw-ppci-compiler/` | `github.itap.purdue.edu/SoCETOrganization/aihw-ppci-compiler` | `atalla-arch` | `a9f5d529` |
+| `functional_sim/` | `github.itap.purdue.edu/SoCETOrganization/atalla-functional-sim` | `main` | `d3bff9d` |
 | `atalla-graph/` | in-tree (originally derived from Vihaan's graph code; the ITaP `SoCETOrganization/atalla-graph` is his separate C++/MLIR rewrite, not an upstream of this directory) | — | — |
 
 `atalla-models` itself remains at `github.com/Purdue-SoCET/atalla-models` (`main`, `inference-dev`, `robert`).
