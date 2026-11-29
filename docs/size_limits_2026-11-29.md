@@ -1,0 +1,133 @@
+# How large can the models be? Size limits, measured 2026-11-29
+
+Branch `close/size-push` (from `close/fa26-wrapup` 6b9a8fe), compiler `atalla-arch` a9f5d529, functional sim
+`main` d3bff9d, Python `~/.venvs/atalla` (3.11.6, torch 2.15.0). Every model run in this document is
+`run_graph.py --mode validate --validate-inputs chained --seed 42` through `bench/run_benchmark.py`, with the
+strict end-to-end gate enforced (cos >= 0.999, rel-L2 <= 0.02, rel-max <= 0.05; unchanged). All counts are
+functional-simulator counters. Host times were taken on a machine with a load average of 45 to 75 from other
+jobs, so the CPU-second columns are the comparable ones; wall seconds are an upper bound.
+
+The limitation this replaces: "Models are small: AlexNetSmall at scale 0.01; 32-token, width-32 blocks".
+
+<!-- SUMMARY-BEGIN -->
+<!-- SUMMARY-END -->
+
+## 1. What limited size, with evidence
+
+Three of the limits below were defects in this repo's code generation and are fixed on this branch (rows
+marked **fixed**). The rest are properties of the toolchain, the simulator model or the model definitions.
+
+| # | Limiter | Where (file:line at this commit) | Effect before | State now |
+|---|---|---|---|---|
+| 1 | **Partial GEMM tiles read and write outside their operands.** The kernel moves full 32x32 tiles (`tile_m = min(32, M)`, `tile_n = min(32, N)`), so for `N > 32`, `N % 32 != 0` the last N tile loaded weight rows `N .. Np-1` from whatever followed `W'` and its C tile (stride `N`, width 32) wrapped into the next output row; for `M > 32`, `M % 32 != 0` the last M tile read rows past `A` and stored past `C` (over the zero row `Z`) | `atalla-graph/kernels/gemm.py` `_gemm_c_baseline` (fixed SDMA shapes); old layout in `codegen/c_emitter.py` `emit_conv` / `emit_linear` / `emit_matmul` | Harmless while the stray weight rows were zero padding (`(Np - N) * k_stride * 2 <= 4096` bytes of alignment slack). Beyond that the rows came from the C region: non-finite output at M=2, N=40, K=1024; AlexNetSmall scale 0.75 `conv2d_1` (256x144x432) cos 0.013 | **fixed**: `_gemm_image` (`codegen/c_emitter.py:342`) lays operands out on a padded `(Mp, Np)` tile grid with explicit zeros, the kernel is generated for the padded extents and the result is cropped on read-back (`crop_padded_result`). Same instruction, packet and byte counts |
+| 2 | **Compiler vector-spill area at a fixed DRAM address.** `main`'s prologue sets x32/x33 to 2,000,000 (`lui_s x32, 15625`) and spilled vectors are stored at `x33 - 64k` | `aihw-ppci-compiler/ppci/arch/atalla/arch.py:217` (`self.scpad_fp_start = 2000000`), `:346` (prologue); the harness value written in `run_graph.py:137` (`sregs.write(33, ...)`) is overwritten | Any per-node image covering bytes 1,999,680 .. 1,999,999 had operand data overwritten. AlexNetSmall scale 1.0 `conv2d_3`: 160 BF16 cells of weight row 286 (0x1E8340 .. 0x1E847F), node rel-L2 0.166 | **fixed in the layout** (`_place`, `VEC_SPILL_LO/HI`, `c_emitter.py:267-276`): GEMM operands never straddle [0x1E0000, 0x1E9000). `check_vector_spill_band` (`c_emitter.py:303`, called from `compile_and_assemble`) refuses any image, per-node or single-program, with data in the band. The compiler constant itself is unchanged (not ours) |
+| 3 | **Softmax row longer than one vector.** `use_numpy = row_len > 32` | `graph/tile_planner.py` `_plan_softmax`; `codegen/c_emitter.py` `emit_softmax` | Attention with more than 32 tokens ran its softmax on host PyTorch | **fixed**: `softmax_c_rows_wide` (`kernels/softmax.py`) handles rows of 33 to 1024 on the simulator; beyond 1024 (a row no longer fits one 32-row scratchpad tile) it still falls back, with the reason recorded |
+| 4 | Model sizes hard-coded in the registry | `run_graph.py` `load_model` (was `ViTMicro(dim=32, n_tokens=32)`, `GPT2Block(n_tokens=32, dim=32, hidden=128)`) | No way to ask for another size from the CLI or the harness | **fixed**: `--tokens`, `--dim`, `--hidden`, `--blocks`; defaults unchanged |
+| 5 | BF16 accumulation of the GEMM partial sum, once per 32-wide K tile | `functional_sim/src/components/gemm.py:92-106` (`compute_tile` rounds each tile product), C tile held in a BF16 scratchpad between K steps (`kernels/gemm.py`) | Error grows with `ceil(K / 32)`; section 3 | **inherent in the modelled datapath**; quantified, thresholds not changed |
+| 6 | Signed 12-bit scalar immediates selected for constants up to 4095 | `aihw-ppci-compiler/ppci/arch/atalla/instructions.py:700-756, 1011-1055` (`value < 4096`); decode `functional_sim/src/components/decode.py:41` | `x * 2048` executes as `x * -2048` | guarded since `close/maxpool` (`check_scalar_immediates`, `c_emitter.py:1816`): compile error instead of wrong output. Did not fire in any run here. Remaining literal: `kernels/layernorm.py:39` (`grp * {D} * 2`) would trip the guard at D >= 2048 |
+| 7 | Scratchpad geometry: 2 pads, 32 rows x 32 lanes; SDMA row/column counts are 5-bit fields | `run_graph.py:129-130` (`Scratchpad(slots_per_bank=32)`); `functional_sim/src/functional_sim.py:447-448`; `kernels/common.py:11` | Every kernel must tile to 32x32 | GEMM, add, mul, relu, GELU, max-pool and layer norm tile to any size (layer norm needs `D % 32 == 0`, `kernels/layernorm.py:14`); softmax row <= 1024; max-pool window <= 32; fused flash SDPA only for N = D = 32 (`graph/tile_planner.py:368-372`), so `vit_micro` attention at any other size is computed on the host, as in its default 32x32 baseline |
+| 8 | SDMA row stride (`full_cols - 1`) is a 20-bit field | `functional_sim/src/functional_sim.py:449`; `kernels/common.py:11` | GEMM `k_stride` or `N` above 1,048,576 would alias | not reached (largest here: 4,096) |
+| 9 | Host cost of building and loading the image | `functional_sim/build.py:1232` (`DRAMWriter._bytes`: one dict entry per byte), `:1338` (`render_data_mem`, one text line per 2 bytes); `functional_sim/src/misc/memory.py:21` | AlexNetSmall scale 1.0 `matmul` (4096x4096 weights, 33.5 MB): a 319 MB `.in` file per fully connected layer | unchanged (simulator code). Compile CPU seconds in section 2 are dominated by it |
+| 10 | Simulator speed | functional sim is a Python interpreter loop | measured here: about 35,000 to 40,000 packets per CPU second | unchanged; section 5 |
+| 11 | Single attention head, batch 1, 32x32 input image | `model/gpt2_block.py:76`, `model/vit_micro.py`, `model/alexnet_small.py:29` (`fc_in = sc(256) * 4 * 4`), `run_graph.py` `load_model` (`torch.randn(1, 3, 32, 32)`) | Multi-head attention and larger images are not expressible | unchanged; multi-head needs a head split/merge and batched matmul lowering |
+| 12 | Memory map of the consumers downstream | atalla-sim `models/build_model.py:26` (`DRAM_BASE = 0x80000`) with the same compiler constant (`third_party/aihw-ppci-compiler/ppci/arch/atalla/arch.py:217`) | An ELF with more than 2,000,000 - 0x80000 = 1,475,712 bytes of graph data from `DRAM_BASE` would reach the spill area in the same way | not ours; reported here for the atalla-sim / atalla-inference owners. Not run |
+
+## 2. Root causes
+
+### 2.1 GEMM non-finite output at M=2, N=40, K=1024 (and K=3456)
+
+Reproduced before the fix with `tests/kernels/test_gemm_schedule._run_gemm_on_sim`, baseline schedule, seed 42,
+random BF16 operands, float64 reference:
+
+| Shape (M x N x K) | Before | After |
+|---|---|---|
+| 2 x 40 x 1024 | 1 non-finite element (row 1, column 5) | finite, rel-L2 0.0075 |
+| 2 x 64 x 1024 | rel-L2 0.0059 | unchanged |
+| 1 x 40 x 1024 | rel-L2 0.0060 | unchanged |
+| 2 x 40 x 3456 | NaN metrics (recorded on `close/maxpool`) | finite, rel-L2 0.0157 |
+
+Cause: limiter 1. With N = 40 the second N tile is 8 columns wide, but the kernel's weight DMA is always
+32 rows of `W'`. Rows 40 to 63 start `40 * k_stride * 2` bytes into the weight region; the region was only
+aligned up to the next 4 KiB plus 4 KiB, so for `k_stride = 1024` rows 42 and above were read from the C
+region, that is, partial outputs were loaded as weights. The same tile's C store is 32 columns wide on a
+40-column stride, so the 24 extra columns land on columns 0 to 23 of the next output row. With zero stray
+weights that store rewrites the values it loaded; with partial outputs as weights it feeds results back into
+results, which is how one element diverged to a non-finite value. It is a layout defect in this repo's
+emitter, not a simulator or compiler bug and not precision.
+
+Fix: `_gemm_image` pads `A` to `(Mp, k_stride)`, `W'` to `(Np, k_stride)` and `C` to `(Mp, Np)` with explicit
+zeros, generates the kernel for `(Mp, Np, K)` and crops the read-back. For `M`, `N` each at most 32 or a
+multiple of 32 the image is byte-identical to the old one. For the other shapes the kernel already executed
+the same tile grid, so instruction, packet and SDMA byte counts do not change (checked: `alexnet_small` scale
+0.25, which has a 48-channel layer, 1,934,724 dynamic packets before and after; `gpt2_block` 32x32 49,596,
+equal to the committed baseline). Tests: `tests/kernels/test_gemm_layout.py` (three tail shapes on all three
+schedules, padding stays exactly zero).
+
+### 2.2 AlexNetSmall scale 0.75: garbage from `conv2d_1`
+
+Not known before this sweep. Scale 0.75 gives 48, 144, 288, 192, 192 channels; `conv2d_1` is a 256x144x432
+GEMM with a 16-channel N tail and `k_stride = 448`, so the stray weight rows (16 x 896 bytes) pass the
+alignment slack and come from C. Measured before the fix: `conv2d_1` cos 0.013, final cos -0.427, exit 1.
+Scale 0.25 (48 channels, `k_stride = 160`) passed only because 16 x 320 bytes is exactly the 5,120 bytes of
+slack. Same cause and fix as 2.1.
+
+### 2.3 AlexNetSmall scale 1.0: `conv2d_3` rel-L2 0.166
+
+Reproduced on this branch before the fix: final rel-L2 0.040512 (cos 0.999356), `conv2d_3` (64x256x3456)
+cos 0.986248 / rel-L2 0.165641, every node before it within 0.0104. All extents are multiples of 32, so it
+is not 2.1.
+
+Cause: limiter 2. A 1 x 320 x 3456 GEMM reproduces it in 18 s: exactly one output column (286) is wrong, by
+89. Watching the simulator's memory writes shows no stray store into C; comparing the weight region after
+the run with the image shows 160 BF16 cells of `W'` row 286 changed, at 0x1E8340 .. 0x1E847F. That is
+1,999,680 .. 1,999,999: the 320 bytes below the constant 2,000,000 that the compiler loads into the vector
+spill pointer in `main`'s prologue. `conv2d_3` is the first layer whose image (weights at 0x6E000 ..
+0x21E000) covers that address; `matmul` and `matmul_1` at scale 0.5 and 1.0 cover it too and each lost part
+of one weight row.
+
+Fix: operands are placed around the band and an image with data in the band is refused at compile time
+(`check_vector_spill_band` reads the spill top and frame sizes from the generated assembly, so a compiler
+that moves the constant is caught as well). Test: `tests/kernels/test_gemm_layout.py`
+(`test_weights_across_spill_band_on_sim`, `test_layout_and_spill_guard`).
+
+The harness in `run_graph._run_emulator` sets x33 above the image before the run, which suggests the intent
+was a spill area above the data; the compiler prologue overrides it. A cleaner fix belongs in the compiler
+(take the spill top from the linker or from the caller) and is listed for the compiler owners.
+
+## 3. Precision that is inherent: BF16 accumulation over K tiles
+
+After the two layout fixes the remaining error at large K is arithmetic. The kernel keeps each output tile's
+partial sum in a BF16 scratchpad and adds one 32-wide K tile per step, so the partial sum is rounded to BF16
+`ceil(K / 32)` times. The reference (PyTorch BF16 on CPU) equals the exact product rounded once: it matches
+`bf16(exact)` to the digits shown.
+
+`atalla-graph/scripts/bf16_accumulation_probe.py` (host arithmetic only, no simulator) evaluates every GEMM
+layer of AlexNetSmall with the reference BF16 inputs. rel-L2 against the exact float64 product of the BF16
+operands, seed 42, scale 1.0 (files for 0.5, 0.75 and 1.0 in `docs/baselines-size-2026-11-29/bf16_accumulation/`):
+
+| Layer | M x N x K | K tiles | Kernel model (BF16 partial sum) | Same loop, float32 partial sum | PyTorch BF16 reference | Kernel model vs PyTorch BF16 (what the gate sees) |
+|---|---|---|---|---|---|---|
+| conv2d | 1024 x 64 x 27 | 1 | 0.002384 | 0.001670 | 0.001670 | 0.002824 |
+| conv2d_1 | 256 x 192 x 576 | 18 | 0.005585 | 0.001662 | 0.001662 | 0.005836 |
+| conv2d_2 | 64 x 384 x 1728 | 54 | 0.008845 | 0.001641 | 0.001641 | 0.008980 |
+| conv2d_3 | 64 x 256 x 3456 | 108 | 0.011953 | 0.001655 | 0.001655 | 0.012064 |
+| conv2d_4 | 64 x 256 x 2304 | 72 | 0.010079 | 0.001655 | 0.001655 | 0.010227 |
+| matmul (fc1) | 1 x 4096 x 4096 | 128 | 0.013828 | 0.001654 | 0.001654 | 0.013955 |
+| matmul_1 (fc2) | 1 x 4096 x 4096 | 128 | 0.013337 | 0.001664 | 0.001664 | 0.013422 |
+| matmul_2 (fc3) | 1 x 10 x 4096 | 128 | 0.018099 | 0.001924 | 0.001924 | 0.018644 |
+
+Reading it:
+
+* 0.0017 is the floor for any BF16 output (one rounding). A float32 partial sum reaches that floor at every K.
+* The BF16 partial sum costs 0.0024 at one K tile and 0.012 to 0.018 at 108 to 128 K tiles, per layer, with
+  exact inputs. This is the datapath the functional simulator models, not a kernel defect; the same loop in
+  NumPy reproduces it without the simulator. The strict gate (0.02 on the final output) is therefore reached
+  through arithmetic alone when several such layers are chained.
+* `conv2d_3` at scale 1.0 measured 0.1656 before the fix against 0.0121 predicted here: the difference was
+  the overwritten weight row (section 2.3), not precision.
+* What would lower it without touching thresholds: accumulate K tiles in groups (two-level sum), or keep the
+  partial sum wider than BF16 in the array. Both are design changes outside this branch; not done.
+
+
+<!-- SWEEPS-BEGIN -->
+<!-- SWEEPS-END -->
