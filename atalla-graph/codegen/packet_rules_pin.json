@@ -36,5 +36,34 @@
     "scalar": 4,
     "vector": 4
   },
-  "rule_fingerprint": "sha256:e64cfe77c17c62db28af7ac381ff4ba79610a28bca2f1623bb79f711a8c6cc8c"
+  "rtl_shared_units": [
+    [
+      "rtl:EX1",
+      [
+        "ALU.S",
+        "CONTROL"
+      ],
+      1
+    ],
+    [
+      "rtl:EX2",
+      [
+        "DIV.S",
+        "WBSTOM"
+      ],
+      1
+    ],
+    [
+      "rtl:lanes",
+      [
+        "ALU.V",
+        "MULT.V",
+        "EXP.V",
+        "SQRT.V",
+        "SHIFT"
+      ],
+      2
+    ]
+  ],
+  "rule_fingerprint": "sha256:90ab9e3d6bb33dcb257f93c5fd690c1f456d85a962ea1445cd17401adf0c177c"
 }

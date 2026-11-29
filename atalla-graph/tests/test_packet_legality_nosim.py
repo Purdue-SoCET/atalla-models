@@ -49,6 +49,10 @@ MSG_PORT = "/tmp/test.in: packet 0x0: add.s, mul.s, lw.s: scalar ports 5 > 4"
 MSG_BOTH = "/tmp/t.in: packet 0x14: add.s, add.s, add.s: ALU.S slots 3 > 1, scalar ports 6 > 4"
 MSG_EXCL = "/tmp/t.in: packet 0x14: halt.s, jal: operation exclusion rule"
 MSG_UNMODELLED = "/tmp/t.in: packet 0x3c: no resource model for foo.s, bar.vv"
+# The harness's shared-unit findings use the same sentence shape.
+MSG_EX1 = "/tmp/t.in: packet 0x0: jal, lui.s: rtl:EX1 slots 2 > 1"
+MSG_ALU_EX1 = "/tmp/t.in: packet 0x28: addi.s, addi.s: ALU.S slots 2 > 1, rtl:EX1 slots 2 > 1"
+MSG_LANES = "/tmp/t.in: packet 0x0: rsum.vi, mul.vs, expi.vi: rtl:lanes slots 3 > 2"
 
 
 def test_classify_functional_unit_violation():
@@ -67,9 +71,20 @@ def test_classify_port_combined_exclusion_unmodelled():
     assert c["rules"] == ["unmodelled"] and c["mnemonics"] == ["foo.s", "bar.vv"]
 
 
+def test_classify_rtl_shared_unit_findings():
+    assert pl.classify_violation(MSG_EX1)["rules"] == ["rtl:EX1"]
+    assert pl.classify_violation(MSG_ALU_EX1)["rules"] == ["fu:ALU.S", "rtl:EX1"]
+    assert pl.classify_violation(MSG_LANES)["rules"] == ["rtl:lanes"]
+    assert [k for k, _u, _l in pl.RTL_SHARED_UNITS] == ["rtl:EX1", "rtl:EX2", "rtl:lanes"]
+    assert dict((k, l) for k, _u, l in pl.RTL_SHARED_UNITS) == {"rtl:EX1": 1, "rtl:EX2": 1, "rtl:lanes": 2}
+
+
 def test_unknown_message_shapes_are_counted_not_dropped():
     assert pl.classify_violation("something new")["rules"] == ["unparsed"]
     assert pl.classify_violation("/t.in: packet 0x0: add.s: a brand new reason")["rules"] == ["unparsed"]
+    # e.g. if the compiler adopts shared limits with its own wording, we must notice
+    assert pl.classify_violation(
+        "/t.in: packet 0x0: jal, lui.s: EX1 (ALU.S + CONTROL) slots 2 > 1")["rules"] == ["unparsed"]
     rec = pl.summarize_violations(4, ["something new"])
     assert rec["violating_rows"] == 1 and rec["per_rule"] == {"unparsed": 1}
 

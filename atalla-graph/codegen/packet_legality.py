@@ -15,6 +15,13 @@ them and ``tests/kernels/test_packet_legality.py`` trips until
 ``packet_rules_pin.json`` is refreshed (``python -m codegen.packet_legality
 --write-pin``).
 
+On top of the compiler's checker this module applies three *shared-unit* limits
+(``RTL_SHARED_UNITS``) that the RTL has and the checker at a9f5d529 does not:
+scalar ALU and control share execute unit EX1, ``mv.stm`` shares EX2 with the
+divider, and all lane ops share two lane issue ports.  They reuse the checker's
+own opcode -> unit tables, so they add no second opcode model; the upstream fix
+is proposed in ``docs/proposals/compiler_packet_legality_rtl_shared_units.md``.
+
 Rules, with RTL citations, are written down in ``docs/packet_legality.md``.
 
 The top half of this file (choice, parsing, summarising, verdict) is pure
@@ -52,6 +59,22 @@ LEGAL_PACKETIZERS = frozenset({"compiler", "compiler-compact"})
 LEGALITY_SCHEMA = 1
 MAX_EXAMPLES = 5
 
+#: Issue resources the RTL shares between several of the compiler checker's
+#: functional units (atalla ``FA26_integration_memory`` @ 40b7fcd9):
+#:   rtl:EX1    scalar ALU *and* control (jal, jalr, branches) are one execute
+#:              unit: ``xbar_4x5_exec_comb.sv:34-38`` routes scalar_type_enable
+#:              0000/0001 to EX1 and ``:104-109`` keeps only the first slot.
+#:   rtl:EX2    ``mv.stm`` (mask_reg_write) goes to EX2 with the divider and the
+#:              BF16 conversions (``xbar_4x5_exec_comb.sv:39-42``).
+#:   rtl:lanes  every vector op that is not GSAU, VLSU or a move takes one of
+#:              ``LANE_ISSUE_W`` = 2 lane issue ports (``scheduler_core.sv:403-408``).
+#: (rule key, checker functional units that share the resource, per-packet limit)
+RTL_SHARED_UNITS = (
+    ("rtl:EX1", ("ALU.S", "CONTROL"), 1),
+    ("rtl:EX2", ("DIV.S", "WBSTOM"), 1),
+    ("rtl:lanes", ("ALU.V", "MULT.V", "EXP.V", "SQRT.V", "SHIFT"), 2),
+)
+
 
 def packetizer_choice(env: Optional[dict] = None) -> str:
     """Packetizer selected by ``ATALLA_PACKETIZER`` (unset/empty = ``compiler``)."""
@@ -81,7 +104,8 @@ def classify_violation(message: str) -> dict:
     """Split one checker message into address, mnemonics and rule keys.
 
     Rule keys: ``fu:<UNIT>`` (functional-unit slots), ``ports:<kind>``
-    (register-file read ports), ``exclusion``, ``unmodelled`` (an opcode with no
+    (register-file read ports), ``rtl:EX1`` / ``rtl:EX2`` / ``rtl:lanes`` (this
+    module's shared-unit limits), ``exclusion``, ``unmodelled`` (an opcode with no
     resource model: fails closed), ``unparsed`` (the checker's message format
     changed; the pin-bump tripwire test fails on this).
     """
@@ -102,7 +126,8 @@ def classify_violation(message: str) -> dict:
     for reason in (r.strip() for r in reasons.split(",")):
         fu, port = _FU_RE.match(reason), _PORT_RE.match(reason)
         if fu:
-            rules.append(f"fu:{fu.group('unit')}")
+            unit = fu.group("unit")
+            rules.append(unit if unit.startswith("rtl:") else f"fu:{unit}")
         elif port:
             rules.append(f"ports:{port.group('kind')}")
         elif reason == _EXCLUSION:
@@ -337,11 +362,13 @@ def rule_set() -> dict:
         "max_vlsu": pk.MAX_VLSU,
         "latency": dict(sorted(latency.items())),
     }
-    blob = json.dumps({"checker": checker, "packetizer": packetizer}, sort_keys=True)
+    harness = {"rtl_shared_units": [[key, list(units), limit] for key, units, limit in RTL_SHARED_UNITS]}
+    blob = json.dumps({"checker": checker, "packetizer": packetizer, "harness": harness}, sort_keys=True)
     return {
         "fingerprint": "sha256:" + hashlib.sha256(blob.encode()).hexdigest(),
         "checker": checker,
         "packetizer": packetizer,
+        "harness": harness,
     }
 
 
@@ -349,7 +376,9 @@ def checker_info() -> dict:
     """Small provenance block recorded with every run."""
     rs = rule_set()
     return {
-        "name": "aihw-ppci-compiler ci/packet_legality.py (functional_sim src/misc/packet_checker.py)",
+        "name": "aihw-ppci-compiler ci/packet_legality.py (functional_sim src/misc/packet_checker.py) "
+                "+ codegen/packet_legality.py RTL_SHARED_UNITS",
+        "rtl_shared_units": rs["harness"]["rtl_shared_units"],
         "compiler_sha": _git_sha(compiler_root()),
         "functional_sim_sha": _git_sha(sim_root()),
         "rule_fingerprint": rs["fingerprint"],
@@ -358,9 +387,56 @@ def checker_info() -> dict:
     }
 
 
+def shared_unit_violations(path) -> Dict[int, List[str]]:
+    """``{packet address: [reason, ...]}`` for rows over an ``RTL_SHARED_UNITS`` limit.
+
+    Decoding and the opcode -> functional-unit mapping are the compiler
+    checker's (``decode_packet``, ``OPCODES`` / ``FAMILIES`` / ``INSTRUCTIONS``);
+    only the grouping of units into one RTL resource is added here.  Opcodes the
+    checker has no model for are left to its own ``no resource model`` finding.
+    """
+    chk = load_checker()
+    out: Dict[int, List[str]] = {}
+    image = chk.memory.Memory(str(path))
+    for address, packet in sorted(image.instr_mem.items()):
+        demand: Counter = Counter()
+        for ins in chk.decode.decode_packet(packet):
+            if ins["mnemonic"] == "nop.s":
+                continue
+            res = chk.OPCODES.get(ins["mnemonic"], chk.FAMILIES.get(ins["type"]))
+            if res in chk.INSTRUCTIONS:
+                demand[chk.INSTRUCTIONS[res]["fu"]] += 1
+        for key, units, limit in RTL_SHARED_UNITS:
+            n = sum(demand[u] for u in units)
+            if n > limit:
+                out.setdefault(address, []).append(f"{key} slots {n} > {limit}")
+    return out
+
+
 def audit_image(path) -> dict:
-    """Audit one ``.in`` image with the compiler's checker."""
-    rows, messages = load_checker().audit_image(Path(path))
+    """Audit one ``.in`` image: the compiler's checker plus ``RTL_SHARED_UNITS``."""
+    chk = load_checker()
+    path = Path(path)
+    rows, messages = chk.audit_image(path)
+    extra = shared_unit_violations(path)
+    if extra:
+        by_addr, order = {}, []
+        for msg in messages:
+            m = _VIOLATION_RE.match(msg)
+            key = int(m.group("addr"), 16) if m else msg
+            by_addr[key] = msg
+            order.append(key)
+        image = chk.memory.Memory(str(path))
+        for address, reasons in extra.items():
+            if address in by_addr:
+                if _UNMODELLED not in by_addr[address]:
+                    by_addr[address] += ", " + ", ".join(reasons)
+                continue
+            mnems = [i["mnemonic"] for i in chk.decode.decode_packet(image.instr_mem[address])
+                     if i["mnemonic"] != "nop.s"]
+            by_addr[address] = f"{path}: packet 0x{address:x}: {', '.join(mnems)}: {', '.join(reasons)}"
+            order.append(address)
+        messages = [by_addr[k] for k in sorted(order, key=lambda k: (not isinstance(k, int), k))]
     return summarize_violations(rows, messages)
 
 
@@ -390,6 +466,7 @@ def pin_record() -> dict:
         "rule_fingerprint": rs["fingerprint"],
         "fu_limits": rs["checker"]["fu_limits"],
         "port_limits": rs["checker"]["port_limits"],
+        "rtl_shared_units": rs["harness"]["rtl_shared_units"],
         "packetizer_read_port_limits": rs["packetizer"]["read_port_limits"],
         "packetizer_max_vec_lanes": rs["packetizer"]["max_vec_lanes"],
         "packetizer_max_vlsu": rs["packetizer"]["max_vlsu"],

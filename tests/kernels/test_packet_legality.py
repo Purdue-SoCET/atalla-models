@@ -2,8 +2,10 @@
 """Packet legality on the pinned toolchain (compiler + functional simulator).
 
 1. Negative tests: the audit catches deliberately illegal packets (two scalar-ALU
-   instructions in one packet; five scalar register reads in one packet), and an
-   image scheduled by the legacy packetizer.  A checker that returned "0
+   instructions in one packet; five scalar register reads in one packet; and the
+   three RTL shared-unit cases the compiler's checker alone accepts: control +
+   ALU on EX1, div + mv.stm on EX2, three lane ops), and an image scheduled by
+   the legacy packetizer.  A checker that returned "0
    violations" for everything would fail here.
 2. Pin-bump tripwire: the compiler's rule tables and the API this repository
    calls must match ``atalla-graph/codegen/packet_rules_pin.json``.  A submodule
@@ -62,7 +64,26 @@ def image(*ops):
     text, _ = bc.compile_prepacked_asm("\n".join(lines) + "\n")
     return text.split("\n.data")[0]
 
+def placed(*ops):
+    # one hand-placed packet: no packetizer and no prepacked validation in the way
+    instructions, labels = bc.parse_program("main:\n" + "\n".join(ops) + "\ndone:\nhalt.s\n")
+    packets = [list(range(len(ops))), [len(ops)]]
+    encoded = bc.relocate_and_encode(instructions, packets, labels)
+    return bc.emit_packet_format(packets, instructions, encoded)
+
+def compiler_only(text):
+    import tempfile
+    with tempfile.NamedTemporaryFile("w", suffix=".in", delete=False) as f:
+        f.write(text + "\n.data\n")
+    return len(pl.load_checker().audit_image(__import__("pathlib").Path(f.name))[1])
+
+gaps = {"control_plus_alu": placed("jal x1, done", "lui.s x5, 3"),
+        "div_plus_mv_stm":  placed("div.s x5, x6, x7", "mv.stm m1, x8"),
+        "three_lane_ops":   placed("rsum.vi v1, v2, 0, m0", "mul.vs v3, v4, x5, m0", "expi.vi v6, v7, 0, m0"),
+        "two_lane_ops":     placed("rsum.vi v1, v2, 0, m0", "mul.vs v3, v4, x5, m0")}
 out = {
+    **{k: pl.audit_instr_text(v) for k, v in gaps.items()},
+    "compiler_only": {k: compiler_only(v) for k, v in gaps.items()},
     "legal":      pl.audit_instr_text(image("addi.s x12, x13, 1", "mul.s x15, x16, x17", "lw.s x18, 0(x19)")),
     "two_alu":    pl.audit_instr_text(image("addi.s x12, x13, 1", "addi.s x14, x15, 1")),
     "five_reads": pl.audit_instr_text(image("add.s x12, x13, x14", "mul.s x15, x16, x17", "lw.s x18, 0(x19)")),
@@ -78,7 +99,7 @@ def test_checker_catches_deliberately_illegal_packets():
 
     two_alu = out["two_alu"]
     assert two_alu["violating_rows"] == 1, two_alu
-    assert two_alu["per_rule"] == {"fu:ALU.S": 1}, two_alu
+    assert two_alu["per_rule"] == {"fu:ALU.S": 1, "rtl:EX1": 1}, two_alu
     assert "addi.s, addi.s" in two_alu["examples"][0]
 
     five = out["five_reads"]
@@ -87,8 +108,25 @@ def test_checker_catches_deliberately_illegal_packets():
     two_vec = out["two_vec"]
     assert two_vec["violating_rows"] == 1 and two_vec["per_rule"] == {"fu:ALU.V": 1}, two_vec
 
-    for rec in out.values():                      # the checker's wording is still understood
-        assert "unparsed" not in rec["per_rule"], rec
+    for name, rec in out.items():                 # the checker's wording is still understood
+        if name != "compiler_only":
+            assert "unparsed" not in rec["per_rule"], rec
+
+
+def test_rtl_shared_units_close_the_gaps_in_the_compiler_checker():
+    """Packets the RTL would mangle that ci/packet_legality.py (a9f5d529) accepts.
+
+    If ``compiler_only`` starts reporting them, the compiler adopted the rules
+    (docs/proposals/compiler_packet_legality_rtl_shared_units.md): drop
+    RTL_SHARED_UNITS and this test.
+    """
+    out = json.loads(_child(_HAND_PACKED))
+    assert out["control_plus_alu"]["per_rule"] == {"rtl:EX1": 1}
+    assert out["div_plus_mv_stm"]["per_rule"] == {"rtl:EX2": 1}
+    assert out["three_lane_ops"]["per_rule"] == {"rtl:lanes": 1}
+    assert out["two_lane_ops"]["violating_rows"] == 0            # two lane ops are allowed
+    assert out["compiler_only"] == {"control_plus_alu": 0, "div_plus_mv_stm": 0,
+                                    "three_lane_ops": 0, "two_lane_ops": 0}, out["compiler_only"]
 
 
 _ILLEGAL_RUN = r"""
@@ -119,7 +157,7 @@ def test_default_run_with_an_illegal_packet_fails_the_strict_verdict():
     assert any(r.startswith("packet legality:") for r in out["reasons"]), out["reasons"]
     leg = out["legality"]
     assert leg["packetizer"] == "compiler" and leg["rtl_legal"] is False
-    assert leg["violating_rows"] > 0 and set(leg["per_rule"]) == {"fu:ALU.S"}
+    assert leg["violating_rows"] > 0 and set(leg["per_rule"]) == {"fu:ALU.S", "rtl:EX1"}
 
 
 def test_explicit_legacy_run_passes_accuracy_but_is_stamped_not_legal():
@@ -146,6 +184,8 @@ print(json.dumps({
     "pin": pl.pin_record(),
     "audit_image": sig(chk.audit_image),
     "checker_attrs": [a for a in ("OPCODES", "FAMILIES", "INSTRUCTIONS", "FU_LIMITS", "PORTS") if hasattr(chk, a)],
+    "checker_modules": [a for a in ("decode", "memory", "packet_checker") if hasattr(chk, a)],
+    "decode_packet": sig(chk.decode.decode_packet)[:1],
     "is_valid_packet": sig(chk.packet_checker.is_valid_packet),
     "packetize": sig(pk.packetize),
     "operation_fields": list(pk.Operation.__dataclass_fields__),
@@ -171,6 +211,8 @@ def test_tripwire_api_shape(api):
     """Everything the harness calls in the compiler and simulator still exists with the same shape."""
     assert api["audit_image"] == ["path"]
     assert api["checker_attrs"] == ["OPCODES", "FAMILIES", "INSTRUCTIONS", "FU_LIMITS", "PORTS"]
+    assert api["checker_modules"] == ["decode", "memory", "packet_checker"]
+    assert api["decode_packet"] == ["packet"]
     assert api["is_valid_packet"] == ["packet", "instrs", "fu_limits", "sr_limit", "vr_limit", "mr_limit"]
     assert api["packetize"] == ["infos", "labels", "width"]
     assert api["operation_fields"] == ["mnemonic", "reads", "writes", "is_control", "mem_key"]
@@ -189,7 +231,7 @@ def test_tripwire_rule_set_matches_the_reviewed_pin(api):
     pin_file = _MODELS_ROOT / "codegen" / "packet_rules_pin.json"
     want = json.loads(pin_file.read_text())
     got = api["pin"]
-    keys = ("fu_limits", "port_limits", "packetizer_read_port_limits", "packetizer_max_vec_lanes",
+    keys = ("fu_limits", "port_limits", "rtl_shared_units", "packetizer_read_port_limits", "packetizer_max_vec_lanes",
             "packetizer_max_vlsu", "n_checker_opcodes", "n_packetizer_opcodes", "rule_fingerprint")
     diff = {k: (want.get(k), got.get(k)) for k in keys if want.get(k) != got.get(k)}
     assert not diff, (
@@ -283,7 +325,7 @@ def test_compiler_packets_are_legal_and_legacy_packets_are_not(gemm):
         assert audit["violating_rows"] == 0 and audit["rows_checked"] == gemm[name]["packets"], (name, audit)
     legacy = gemm["legacy"]["audit"]
     assert legacy["violating_rows"] > 0, "the legacy packetizer became legal: retire the opt-in?"
-    assert set(legacy["per_rule"]) <= {"fu:ALU.S", "ports:scalar"}, legacy["per_rule"]
+    assert set(legacy["per_rule"]) <= {"fu:ALU.S", "ports:scalar", "rtl:EX1"}, legacy["per_rule"]
 
 
 def test_compact_is_the_compiler_image_without_its_stall_rows(gemm):
