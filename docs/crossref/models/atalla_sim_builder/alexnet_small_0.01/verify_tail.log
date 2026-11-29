@@ -1,0 +1,30 @@
+  ... (14 more)
+Kernel source bindings: 22; kernel coverage: True; ELF linkable: False
+Kernel capability report: /Users/robertzhang/Documents/GitHub/aihw/sem-close/cycles-atalla-sim/models/out/alexnet_small/kernel_manifest.json: Schedule emitted; run build_model.py to compile and link its ELF.
+<class 'ppci.arch.atalla.arch.AtallaArch'>
+Linked /Users/robertzhang/Documents/GitHub/aihw/sem-close/cycles-atalla-sim/models/out/alexnet_small/output.elf (424152 bytes); DRAM payload 333824 bytes at 0x80000
+PASS conv2d: cos 0.999996; max abs 0.0078125; mean abs 0.000602357
+PASS relu: cos 0.999996; max abs 0.0078125; mean abs 0.000253238
+PASS pool: cos 0.999996; max abs 0.0078125; mean abs 0.000635147
+PASS conv2d_1: cos 0.999993; max abs 0.00390625; mean abs 0.000865906
+PASS relu_1: cos 0.999994; max abs 0.00390625; mean abs 0.000807494
+PASS pool_1: cos 0.999995; max abs 0.00390625; mean abs 0.00112915
+PASS conv2d_2: cos 0.999987; max abs 0.00390625; mean abs 0.000841141
+PASS relu_2: cos 0.999987; max abs 0.00390625; mean abs 0.000494957
+PASS conv2d_3: cos 0.999994; max abs 0.00195312; mean abs 0.000482649
+PASS relu_3: cos 0.999837; max abs 0.00134277; mean abs 5.07832e-05
+PASS conv2d_4: cos 0.999999; max abs 0.000976562; mean abs 8.7738e-05
+PASS relu_4: cos 0.999999; max abs 0.000976562; mean abs 8.7738e-05
+PASS pool_2: cos 0.999999; max abs 0.000976562; mean abs 9.91821e-05
+PASS flatten: cos 0.999999; max abs 0.000976562; mean abs 9.91821e-05
+PASS matmul: cos 0.999996; max abs 0.000976562; mean abs 0.000114441
+PASS add: cos 0.999998; max abs 0.000976562; mean abs 0.000112915
+PASS relu_5: cos 0.999996; max abs 0.000976562; mean abs 7.93457e-05
+PASS matmul_1: cos 0.999994; max abs 0.000488281; mean abs 0.000140381
+PASS add_1: cos 0.999997; max abs 0.000976562; mean abs 0.000120544
+PASS relu_6: cos 0.999998; max abs 0.000976562; mean abs 3.8147e-05
+PASS matmul_2: cos 0.999994; max abs 0.000488281; mean abs 0.000140381
+PASS add_2: cos 0.999999; max abs 0.000488281; mean abs 4.88281e-05
+alexnet_small: PASS; 4,436,782 cycles; status 0
+.venv/bin/atalla-sim models verify alexnet_small --limit 20000000  733.22s user 4.58s system 79% cpu 15:31.84 total
+done

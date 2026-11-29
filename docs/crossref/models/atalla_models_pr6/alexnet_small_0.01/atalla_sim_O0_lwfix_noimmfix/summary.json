@@ -1,0 +1,14 @@
+{
+ "schedule_dir": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/cycles-work/pr6_alexnet",
+ "opt": "O0",
+ "lwvi_last_first": true,
+ "weight_loops_patched": 8,
+ "rc": 1,
+ "wall_s": 4.8,
+ "nodes": {},
+ "cycles": null,
+ "first_log_lines": [
+  "line 3828: muli.s: imm=2048 does not fit 12 bits"
+ ],
+ "all_nodes_pass": false
+}
