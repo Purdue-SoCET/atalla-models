@@ -127,7 +127,8 @@ runs `functional_sim/run.py`, and diffs against a BF16 NumPy golden.
 | `ATALLA_SIM_PATH` | `atalla-graph/codegen/c_emitter.py`, `tests/kernels/_paths.py` | functional_sim checkout (default: `<repo>/functional_sim`) |
 | `ATALLA_COMPILER_PATH` | `atalla-graph/codegen/c_emitter.py`, `tests/kernels/_paths.py` | aihw-ppci-compiler checkout (default: `<repo>/aihw-ppci-compiler`). The graph path puts it on `PYTHONPATH` for the `python -m ppci atalla_cc` subprocess, so it overrides an editable `ppci` install |
 | `PYTHONPATH=<compiler>` | `functional_sim/tests/unit` | the sim's tests import `ppci` |
-| `ATALLA_PACKETIZER` | `atalla-graph/codegen/c_emitter.py` | `legacy` (default: sim `schedule_program`) or `compiler` (compiler packetizer; packets pass `ci/packet_legality.py`) |
+| `ATALLA_PACKETIZER` | `atalla-graph/codegen/packet_legality.py` | `compiler` (default: the compiler's packetizer, RTL-legal, audited), `compiler-compact` (same without the all-NOP latency rows) or `legacy` (sim `schedule_program`; not RTL-legal, the run is stamped `packet_rtl_legal: false`). `docs/packet_legality.md` |
+| `ATALLA_PACKET_AUDIT` | `atalla-graph/codegen/c_emitter.py` | `0` skips the per-image packet audit; a default run then fails the strict verdict as unaudited |
 | `ATALLA_GEMM_SCHEDULE` | `atalla-graph/kernels/gemm.py` | `baseline` (default), `double_buffer`, `weight_stationary` or `auto` (picks per GEMM shape; `docs/gemm_schedule_cycle_study.md`) |
 | `ATALLA_GEMM_LWVI_ORDER` | `atalla-graph/kernels/gemm.py` | `last` (default: weight rows pushed last-to-first, required by the pinned sim) or `first` (legacy order for a functional sim older than `30d9f2c`) |
 | `ATALLA_STRIP_NOP_PACKET_ROWS`, `ATALLA_FUNCTIONAL_SCHED_LATENCY` | `functional_sim/build_compiler.py` | set to `0` / `1` by `tests/kernels` for deterministic packing |
@@ -159,7 +160,7 @@ runs `functional_sim/run.py`, and diffs against a BF16 NumPy golden.
   the loop never exits. Use `int i = n; while (i > 0) { i = i - 1; ... }`
   (`docs/experiments/signed_branch_countdown_repro.md`).
 * **In-process `ppci`.** `functional_sim/build_compiler.py` imports `ppci.arch.atalla.packetizer` in the
-  calling process for `--packetize` / `ATALLA_PACKETIZER=compiler`. If the venv's editable `ppci` points at a
+  calling process for `--packetize` and for the default graph-path packetizer. If the venv's editable `ppci` points at a
   different checkout, export `PYTHONPATH=<repo>/aihw-ppci-compiler` (the graph path pins it itself and
   raises on a mismatch).
 * **Never commit `out/`, `*.in`, `.DS_Store`.** `.gitignore` covers them.

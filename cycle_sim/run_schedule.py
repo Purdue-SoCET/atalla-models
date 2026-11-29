@@ -5,9 +5,10 @@ The schedule directory holds graph_schedule.c, dram.bin (byte image from DRAM
 address 0), schedule.json (node output addresses) and, when it was emitted with
 --verify-schedule, schedule_outputs.npz (reference_<node> = BF16 PyTorch).
 
-The .in that atalla-models writes is packetized by functional_sim's
-schedule_program; atalla-sim rejects those packets (they break the RTL's packet
-rules), so this recompiles graph_schedule.c with atalla-sim's own compiler
+Until 2026-11-29 the .in that atalla-models wrote was packetized by
+functional_sim's schedule_program, and atalla-sim rejects those packets (they
+break the RTL's packet rules).  By default this therefore recompiles
+graph_schedule.c with atalla-sim's own compiler
 submodule (`atalla_cc -p`), loads dram.bin, runs, reads every node output back
 from DRAM and compares it with the PyTorch reference.
 

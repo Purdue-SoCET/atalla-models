@@ -46,10 +46,12 @@ Notes that matter when reading the diagram:
 * **Validate mode runs one emulator per node.** State is fresh for each `.in`; only `activation_cache`
   (BF16 NumPy arrays keyed by node name) links layers. `--validate-inputs oracle` reloads PyTorch
   activations before every emulated op; `chained` (default) feeds the previous emulator output.
-* **Packetization lives in two places.** The compiler has its own packetizer (`aihw-ppci-compiler/
-  ppci/arch/atalla/packetizer.py`, enabled with `atalla_cc -p`); `tests/kernels` uses it with
-  `build_compiler.py --prepacked`. The graph path (`c_emitter.compile_and_assemble`) still uses the legacy
-  `build_compiler.compile_asm` scheduler. Both produce the same `.in` format.
+* **One packetizer.** The compiler's packetizer (`aihw-ppci-compiler/ppci/arch/atalla/packetizer.py`)
+  schedules every program: `tests/kernels` through `atalla_cc -p` and `build_compiler.py --prepacked`, the
+  graph path (`c_emitter.compile_and_assemble`) through `build_compiler.compile_packetized_asm`. Every
+  emitted image is audited (`atalla-graph/codegen/packet_legality.py`) and a violating packet row fails the
+  strict verdict. The legacy `build_compiler.compile_asm` scheduler is opt-in only
+  (`ATALLA_PACKETIZER=legacy`, not RTL-legal). Rules: `docs/packet_legality.md`.
 * **`--training`** builds the forward + MSE loss + backward graph and validates predictions, loss, and
   every parameter gradient on the emulator (`run_validate(training=True)`); `run_schedule` still rejects
   combined graphs.

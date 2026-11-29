@@ -50,7 +50,7 @@ Python: a **3.11** venv with `torch numpy pytest pydot openpyxl` and `pip instal
 | What does a pass mean? | The strict end-to-end gate is the default: the final output must meet cos >= 0.999, rel-L2 <= 0.02, rel-max <= 0.05 or the run exits 1. `--relaxed-end` downgrades a strict miss with cos > 0.95 to `RELAXED PASS` (exit 0). Every run also prints a `COVERAGE` line; read the verdict together with the emulated / NumPy / passthrough counts (`--strict-coverage` exits 3 if anything ran on the host). |
 | What happens to a node with no kernel? | It is computed on the host: NumPy reference (`numpy`) or reshape-only (`passthrough`). There is **no scalar-core C fallback**; an unmapped node never runs on the simulator. |
 | What does `--mode schedule` emit? | `graph_schedule.c`: the whole graph as one AtallaC `main()` with the kernel sources inlined, plus `dram.bin`. `--verify-schedule` compiles it, runs it once on the functional sim and compares every node with PyTorch (measured 2026-11-29, seed 42: `basic`, `vit_micro`, `gpt2_block` pass at every node; `alexnet_small` at scale 0.01 passes at the output with one intermediate, `relu_3`, at rel-L2 0.0200424 against 0.02, printed as a warning; see `docs/schedule_verify_relu3.md`). |
-| Is there a whole-model program? | **Yes, for the functional sim** (single-program schedule mode from `inference-dev`, PR #6). It is one packetized `.in`, not an ELF, and as emitted it does not run on atalla-sim (legacy packetizer; `docs/crossref/README.md`). |
+| Is there a whole-model program? | **Yes, for the functional sim** (single-program schedule mode from `inference-dev`, PR #6). It is one packetized `.in`, not an ELF. Since 2026-11-29 it is packed by the compiler's packetizer and audited, so its packets obey the RTL packet rules (`docs/packet_legality.md`); before that it hung on atalla-sim at the first illegal packet (`docs/crossref/README.md`). |
 | Is there a linked ELF for atalla-sim or RTL? | **No.** Nothing in this repo links an ELF. The ELF-producing model builders are `atalla-sim/models` and `atalla-inference` on ITaP (`basic`, `alexnet_small` at scale 0.01); see `docs/frontend_decision.md`. A flat-RAM hex made from a `.in` here has a code/data overlap at `0x3C` (`docs/flat_ram_layout_finding.md`). |
 | Timing, cycles, energy? | **None.** The functional sim counts packets, instructions and DMA bytes; `cycles` and `stalls` in `summary.json` are always `null` (`docs/benchmark_metrics.md`). |
 
@@ -83,9 +83,9 @@ AtallaC .c ───────────────────────
     |  ppci atalla_cc -S                      |
     v                                         |
 ppci .s                                       |
-    |  functional_sim/build_compiler.compile_asm()
-    |  (legacy VLIW scheduling + encoding; the compiler's
-    |   own packetizer, atalla_cc -p, is used by tests/kernels)
+    |  functional_sim/build_compiler.compile_packetized_asm()
+    |  (compiler packetizer + encoding; every image audited
+    |   against the RTL packet rules, docs/packet_legality.md)
     v                                         |
 instruction section ──── + ────── data section
                          |

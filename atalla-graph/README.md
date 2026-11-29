@@ -243,7 +243,10 @@ each vector in at column 0 (functional_sim `d3bff9d`, compiler `a9f5d529`). Use 
 `int wi = tile_sz; while (wi > 0) { wi = wi - 1; ... }`; a `while (wi >= 0)` loop never exits on the
 functional sim (`../docs/experiments/signed_branch_countdown_repro.md`).
 
-**Packetizer:** `ATALLA_PACKETIZER=compiler` schedules each layer program with the compiler's packetizer
-(`build_compiler.compile_packetized_asm`) instead of the sim's legacy `schedule_program` (default). Only the
-compiler packetizer's packets pass the compiler's `ci/packet_legality.py`.
+**Packetizer:** every program is scheduled by the compiler's packetizer
+(`build_compiler.compile_packetized_asm`; `ATALLA_PACKETIZER=compiler`, the default) and audited with the
+compiler's `ci/packet_legality.py` plus three RTL shared-unit limits; the run prints a `Packets: ...` line
+and fails the strict gate on a violating row. `ATALLA_PACKETIZER=legacy` is the sim's old `schedule_program`
+(not RTL-legal, stamped as such); `compiler-compact` drops the all-NOP latency rows. See
+`../docs/packet_legality.md`.
  
