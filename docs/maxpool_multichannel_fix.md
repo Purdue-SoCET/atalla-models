@@ -81,6 +81,18 @@ AlexNetSmall, seed 42, chained, strict (thresholds cos >= 0.999, rel_l2 <= 0.02,
 | 0.05 | 0.999997 | 0.002652 | 0.999997 / 0.999992 / 0.999993 | PASS, exit 0 | none |
 | 0.125 | 0.999980 | 0.006301 | 0.999997 / 0.999990 / 0.999976 | PASS, exit 0 | none |
 | 0.25 | 0.999988 | 0.005893 | 0.999996 / 0.999991 / 0.999950 | PASS, exit 0 | none |
+| 0.5 | 0.999993 | 0.003755 | 0.999996 / 0.999990 / 0.999923 | PASS, exit 0 (318 s) | none |
+| 1.0 | 0.999300 | 0.043785 | 0.999996 / 0.999984 / 0.996172 | **FAIL, exit 1** (rel_l2 0.043785 > 0.02; 1504 s) | `conv2d_3` (not a pool) |
+
+Scale 1.0 is a different problem, not maxpool: every node up to `relu_2` is within rel_l2 0.0104, then
+`conv2d_3` (384 -> 256 channels, GEMM K = 3456) drops to cos 0.985865 / rel_l2 0.167947 / relmax 0.960280
+and the error carries to the output (`pool_2` only passes its input's error through: 0.0956 in, 0.0874
+out). Not root-caused here. Two observations from a quick isolated-GEMM probe (`tests/kernels/
+test_gemm_schedule._run_gemm_on_sim`, baseline schedule, random BF16 data, float64 reference):
+`M=1, N=64` is clean for K = 1024 ... 4096 (rel_l2 0.008 to 0.017, growing with K), but
+`M=2, N=40, K=1024` returns one non-finite element (row 1, column 5) and `M=2, N=40, K=3456` returns NaN
+metrics, while `M=2` with N = 32 or 64 is clean. So there is a separate GEMM defect for some
+partial-N-tile shapes with M > 1; whether it is what hits `conv2d_3` (N = 256) is not established.
 
 ## Verdict: strict is now the default
 
@@ -106,7 +118,7 @@ Now (`run_graph.py`, `end_to_end_verdict`):
 Strict was made the default because every registered baseline passes it (measured, seed 42, default
 flags, exit 0): basic, layernorm_smoke, vit_micro (default and `ATALLA_SDPA_FLASH=1`), gpt2_mlp (default
 and `ATALLA_GELU_KERNEL=tanh`), gpt2_attn, gpt2_block (default, tanh GELU, and
-`ATALLA_GEMM_SCHEDULE=double_buffer`), `basic --training`, and alexnet_small at the scales above. The
+`ATALLA_GEMM_SCHEDULE=double_buffer`), `basic --training`, and alexnet_small at scales 0.01 to 0.5 (scale 1.0 fails the gate, see above; it was never a baseline). The
 worst rel_l2 in that set is 0.006301 (alexnet_small 0.125) against the 0.02 threshold.
 
 ## Not fixed here
