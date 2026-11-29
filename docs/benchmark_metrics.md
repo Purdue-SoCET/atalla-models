@@ -130,7 +130,7 @@ latter never appear in `km[]`, which is why `stats` is the authoritative source.
 
 ## `summary.json` schema
 
-`summary.json` carries `"schema_version"` (first key). Current version: **1.1**
+`summary.json` carries `"schema_version"` (first key). Current version: **1.2**
 (`SUMMARY_SCHEMA_VERSION` in `bench/run_benchmark.py`).
 
 | Version | Date | Change |
@@ -138,6 +138,7 @@ latter never appear in `km[]`, which is why `stats` is the authoritative source.
 | (missing key, read as `0`) | 2026-11-04 | The 18 run folders in `docs/baselines/` and every run written before 2026-11-29. Same fields as 1.0 without the key. |
 | `1.0` | 2026-11-29 | `schema_version` added. No field removed, renamed or redefined. |
 | `1.1` | 2026-11-29 | `verdict` and `strict_enforced` added (strict end-to-end gate became the default). `strict_pass` is now measured on every chained run instead of only with `--strict-end`. No field removed or renamed. |
+| `1.2` | 2026-11-29 | Packet legality: `packetizer`, `packet_rtl_legal`, `packet_rows_checked`, `packet_violating_rows`, `packet_rule_counts`, `packet_legality`, `sched_packets_empty` and per-layer `packet_violating_rows` added. No field removed or renamed. **The default packetizer changed from `legacy` to `compiler`**, so `sched_packets`, `dyn_packets`, `static_fill` and `dynamic_fill` of a default 1.2 row are comparable with a row of version 1.1 or older only if that row was run with `ATALLA_PACKETIZER=compiler`. A violating or unaudited packet row is now a strict failure (`strict_fail_reasons` gets a `packet legality: ...` entry). |
 
 Rules: bump the minor number when a field is added; bump the major number when
 a field is removed, renamed, or changes meaning or units. A reader that sees a
@@ -179,6 +180,13 @@ set); a missing metric is never an error and never a zero.
 | `static_fill` | number | fraction 0-1 | `sched_slots_filled / (4 * sched_packets)` |
 | `dynamic_fill` | number | fraction 0-1 | `retired_instructions / (4 * dyn_packets)` |
 | `sched_slot_histogram` | object | packets | `{slots_filled: packet_count}` for 0 to 4 slots |
+| `sched_packets_empty` | int | packets | static packets with no instruction (the compiler packetizer's latency-stall rows; 0 with `legacy` and `compiler-compact`, which drop them). Included in `sched_packets` |
+| `packetizer` | string or null | - | packetizer that scheduled every image: `compiler` (default), `compiler-compact` or `legacy` (`ATALLA_PACKETIZER`); null before 1.2 |
+| `packet_rtl_legal` | bool or null | - | true when every emulated image was audited with the compiler's `ci/packet_legality.py`, no row violates a rule, and the packetizer is not `legacy`. `legacy` is always false. Null before 1.2: **a row without this field must be treated as not RTL-legal** |
+| `packet_rows_checked` | int or null | packets | packet rows decoded and checked (equals `sched_packets`) |
+| `packet_violating_rows` | int or null | packets | rows that break at least one packet rule |
+| `packet_rule_counts` | object or null | packets | `{rule: rows}`; rules are `fu:<UNIT>` (more instructions for one functional unit than it takes per packet), `ports:scalar` / `ports:vector` / `ports:mask` (register-file read ports), `exclusion`, `unmodelled` (opcode without a resource model), `unparsed`. A row that breaks two rules counts under both |
+| `packet_legality` | object or null | - | the full block from `metrics.json`: the fields above plus `schema`, `checked`, `images`, `images_checked`, `images_with_violations`, `examples` (up to 5 offending rows) and `checker` (`name`, `compiler_sha`, `functional_sim_sha`, `rule_fingerprint`, `fu_limits`, `port_limits`). Rows are comparable on packet counts only when `packetizer` and `checker.rule_fingerprint` match |
 | `bytes_loaded` | int | bytes | SDMA DRAM-to-scratchpad traffic (2 bytes per BF16 element) |
 | `bytes_written` | int | bytes | SDMA scratchpad-to-DRAM traffic |
 | `bytes_loaded_sp0`, `bytes_loaded_sp1` | int | bytes | `bytes_loaded` split by scratchpad |
@@ -196,7 +204,7 @@ set); a missing metric is never an error and never a zero.
 | `dyn_retired_<c>` | int | instructions | retired instructions of class `<c>`: `branch_control`, `sdma`, `scalar_mem`, `scalar_alu`, `vector_mem`, `vector_alu`, `gemm_systolic`, `move_convert`; the eight sum to `retired_instructions` |
 | `elapsed_s_run_graph`, `elapsed_s_wall` | number | seconds (host) | Python wall-clock time; not a hardware metric |
 | `cycles`, `stalls` | null | - | always null: the functional sim has no timing model |
-| `layers` | list of object | - | one row per emulated node: `node`, `op`, `backend`, `shape`, `elems`, `cos_sim`, `rel_l2`, `rel_max`, `max_abs_error`, `sched_packets`, `dyn_packets`, `retired_instructions`, `static_fill`, `bytes_*`, `flops*`, `arithmetic_intensity`, `map_kind`, `dyn_retired_<c>`, with the units above |
+| `layers` | list of object | - | one row per emulated node: `node`, `op`, `backend`, `shape`, `elems`, `cos_sim`, `rel_l2`, `rel_max`, `max_abs_error`, `sched_packets`, `dyn_packets`, `retired_instructions`, `static_fill`, `bytes_*`, `flops*`, `arithmetic_intensity`, `map_kind`, `dyn_retired_<c>`, `packet_violating_rows`, with the units above |
 | `provenance` | object | - | `atalla_models_sha`, `atalla_models_branch`, `compiler_sha`, `functional_sim_sha`, `python`, `torch`, `numpy`, `hostname`. `dirty` flags and the full command are in `config.json` |
 | `notes` | list of string | - | harness remarks (for example a rejected `--seed`) |
 <!-- summary-schema-end -->
@@ -207,17 +215,26 @@ set); a missing metric is never an error and never a zero.
   but has no pipeline, latency, bank-conflict or DMA-stall model. Dynamic
   packets are an *issue-slot* proxy, not cycles. Nothing in this table can be
   turned into seconds or throughput without a cycle model.
-* **Legacy `compile_asm` packetizer vs compiler `-p` path are not comparable.**
-  `run_graph.py` compiles each node with `python -m ppci atalla_cc -S` and
-  packetizes the assembly with the legacy scheduler
-  `functional_sim/build_compiler.compile_asm` (`c_emitter.compile_and_assemble`).
-  The compiler team's CI, `tests/kernels/`, atalla-sim and RTL use the
-  compiler's own packetizer (`atalla_cc -p`, then `build_compiler --prepacked`),
-  which bundles differently. `sched_packets`, `dyn_packets` and fill values
-  from this harness therefore cannot be compared with packet counts from those
-  flows. Only compare rows whose `compiler_sha` and `functional_sim_sha` match
-  and that went through the same path (all rows in `docs/baselines/` use
-  `run_graph.py`).
+* **Packets are RTL-legal by default; the stall rows are part of the count.**
+  Since schema 1.2 `run_graph.py` schedules every image with the compiler's
+  packetizer (`ATALLA_PACKETIZER=compiler`, the one `atalla_cc -p`, the ELF path,
+  atalla-sim and the RTL flow use) and audits it with the compiler's
+  `ci/packet_legality.py`; a violating row fails the run. That packetizer also
+  emits an all-NOP row for every cycle of producer latency it waits out
+  (`sched_packets_empty`; about a third of the static rows). Those rows are legal
+  and are what the ELF path ships, but they are a property of the packetizer's
+  latency table, not of the packet rules: `ATALLA_PACKETIZER=compiler-compact`
+  drops them and is equally legal. `dyn_packets` therefore counts stall rows the
+  hardware would mostly spend stalled anyway; it is still an issue-slot proxy,
+  not cycles (`docs/packet_legality.md` sections 4 and 5).
+* **`legacy` rows are not hardware numbers.** `ATALLA_PACKETIZER=legacy`
+  (`functional_sim/build_compiler.compile_asm` -> `schedule_program`, the default
+  before 1.2 and the packetizer behind every row in `docs/baselines/` and the
+  non-`compiler-packetizer` rows of `docs/baselines-2026-11-29/`) puts several
+  scalar-ALU instructions in one packet. The RTL issues one instruction per
+  scalar execute unit per packet and drops the rest. Such rows carry
+  `packet_rtl_legal: false` and a note. Only compare packet counts between rows
+  with the same `packetizer`, `compiler_sha` and `functional_sim_sha`.
 * **Chained vs oracle.** See *Validate-inputs mode* above; baseline rows are
   `chained`.
 * **FLOPs are simulator counters**, incremented when arithmetic instructions

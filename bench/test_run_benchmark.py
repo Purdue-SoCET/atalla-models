@@ -34,6 +34,12 @@ METRICS = {
         "total_bytes_memory_traffic": 192, "total_flops": 100, "aggregate_arithmetic_intensity": 100 / 192,
         "emulated_layer_count": 2, "total_dyn_retired_scalar_alu": 7,
     },
+    "packet_legality": {
+        "schema": 1, "packetizer": "compiler", "checked": True, "images": 2, "images_checked": 2,
+        "images_with_violations": 0, "rows_checked": 10, "violating_rows": 0, "per_rule": {},
+        "examples": [], "rtl_legal": True,
+        "checker": {"rule_fingerprint": "sha256:0", "fu_limits": {"ALU.S": 1}},
+    },
     "kernel_metrics": [
         {"name": "matmul", "op": "matmul", "backend": "emulator", "shape": [1, 32], "cos_sim": 1.0,
          "flops_total": 60, "flops_matmul": 60, "packets_executed": 12, "instructions_executed": 14},
@@ -71,6 +77,27 @@ def test_summary_values_and_rollups():
     assert [r["dyn_packets"] for r in s["layers"]] == [12, 8]
     assert s["provenance"]["compiler_sha"] == "b" * 40
     json.dumps(s)  # must be JSON-serialisable
+
+
+def test_packet_legality_fields():
+    s = rb.summarize(METRICS, CONFIG)
+    assert s["packetizer"] == "compiler" and s["packet_rtl_legal"] is True
+    assert (s["packet_rows_checked"], s["packet_violating_rows"], s["packet_rule_counts"]) == (10, 0, {})
+    assert s["packet_legality"]["checker"]["rule_fingerprint"] == "sha256:0"
+    legacy = {**METRICS, "packet_legality": {
+        **METRICS["packet_legality"], "packetizer": "legacy", "violating_rows": 3,
+        "per_rule": {"fu:ALU.S": 3}, "rtl_legal": False}}
+    s = rb.summarize(legacy, CONFIG)
+    assert s["packetizer"] == "legacy" and s["packet_rtl_legal"] is False
+    assert s["packet_rule_counts"] == {"fu:ALU.S": 3}
+
+
+def test_runs_without_a_legality_block_are_never_stamped_legal():
+    """A metrics.json from before schema 1.2 (or a crashed run) has no legality block."""
+    old = {k: v for k, v in METRICS.items() if k != "packet_legality"}
+    s = rb.summarize(old, CONFIG)
+    assert s["packetizer"] is None and s["packet_rtl_legal"] is None
+    assert s["packet_violating_rows"] is None and s["packet_legality"] is None
 
 
 def test_missing_metrics_become_null_not_errors():
