@@ -214,6 +214,8 @@ Before the fixes, same command on the same branch point (6b9a8fe), for compariso
 |---|---|---|---|---|---|---|---|---|---|
 | gpt2_block N=128 D=256 | legacy (default) | PASS | 0.999995 | 0.0032 | 3,871 | 5,840,162 | 7,142,446 | 29.5% / 30.6% | 165 |
 | gpt2_block N=128 D=256 | compiler | PASS | 0.999995 | 0.0032 | 6,766 (1.75x) | 20,729,780 (3.55x) | 7,143,107 | 17.0% / 8.6% | 228 |
+| vit_micro N=128 D=256 | legacy (default) | PASS | 0.999982 | 0.0060 | 3,405 | 4,189,834 | 5,127,332 | 29.4% / 30.6% | 120 |
+| vit_micro N=128 D=256 | compiler | PASS | 0.999982 | 0.0060 | 5,810 (1.71x) | 14,749,974 (3.52x) | 5,127,863 | 17.3% / 8.7% | 167 |
 <!-- LEGAL-ROWS -->
 
 The cosine is identical to all printed digits and retired instructions differ by 0.01%: the two packetizers
@@ -234,6 +236,7 @@ Multiplying compiler-packetizer dynamic packets by 5.25 and dividing by the thro
 | Config | Compiler-packetizer dynamic packets | Estimated cycles | Estimated atalla-sim time |
 |---|---|---|---|
 | gpt2_block N=128 D=256 | 20,729,780 (measured) | about 109 M | about 5.3 CPU hours; 15 to 19 hours wall at the loaded rates above |
+| vit_micro N=128 D=256 | 14,749,974 (measured) | about 77 M | about 3.8 CPU hours; 11 to 14 hours wall at the loaded rates above |
 <!-- CYCLE-ROWS -->
 
 These are order-of-magnitude figures: the 5.25 ratio comes from one single-GEMM program, other kernels
