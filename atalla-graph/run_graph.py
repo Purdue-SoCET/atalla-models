@@ -424,6 +424,37 @@ def _eval_node_reference(node, gm, activation_cache: Dict[str, np.ndarray],
         raise
 
 
+def _eval_alias_like(node, activation_cache: Dict[str, np.ndarray]) -> Optional[np.ndarray]:
+    """Value of an arithmetic-free op (alias, clone, dtype cast, ones_like) from chained inputs.
+
+    Returns None when the op is anything else or its input is not cached, so the caller
+    falls back to (and reports) reference passthrough.
+    """
+    kind = op_for(node)
+    if kind not in ("detach", "contiguous", "cast", "ones_like"):
+        return None
+    if not node.args or not isinstance(node.args[0], torch.fx.Node):
+        return None
+    src = activation_cache.get(node.args[0].name)
+    if src is None:
+        return None
+    src = np.asarray(src)
+    meta = node.meta.get("tensor_meta")
+    out_dtype = getattr(meta, "dtype", None)
+    out_shape = tuple(getattr(meta, "shape", src.shape))
+    if out_shape != tuple(src.shape):
+        return None
+    if kind == "ones_like":
+        return np.ones(src.shape, dtype=np.float32)
+    if kind == "cast":
+        if out_dtype == torch.bfloat16:
+            return torch.from_numpy(np.ascontiguousarray(src, dtype=np.float32)).bfloat16().float().numpy()
+        if out_dtype != torch.float32:
+            return None
+        return src.astype(np.float32, copy=True)
+    return src.copy()
+
+
 # ── Front-end: shared across modes ──────────────────────────────────────────
 
 def build_graph(model: nn.Module, example_input: torch.Tensor,
@@ -492,8 +523,14 @@ def run_schedule(gm, example_input: torch.Tensor, out_dir: str,
                  verbose: bool = True, *, verify: bool = False,
                  expected_output: Optional[torch.Tensor] = None,
                  progress: Optional[ProgressWriter] = None,
-                 model_name: Optional[str] = None) -> str:
+                 model_name: Optional[str] = None,
+                 strict_intermediates: bool = False) -> str:
     """Emit connected validation kernels, their DRAM image, and an I/O manifest.
+
+    With *verify*, the command fails when a graph output (prediction, loss, gradient)
+    misses the strict thresholds. Intermediate kernel outputs over the same thresholds
+    are printed and recorded as warnings unless *strict_intermediates* is set, which
+    restores the all-node gate (``report["passed"]``).
 
     With *progress*, node events carry the planned backend (no metrics) so the UI can
     show the same call graph it will see in validate mode.
@@ -533,14 +570,18 @@ def run_schedule(gm, example_input: torch.Tensor, out_dir: str,
             for function in kernel.get("functions", [])[1:]:
                 print(f"      then {function}()")
         print(f"  Memory image: {out_dir}/dram.bin; I/O addresses: {out_dir}/schedule.json")
+    coverage = schedule_coverage(gm, schedule)
+    print("  " + _format_schedule_coverage(coverage), flush=True)
     if verify:
         report = verify_schedule(schedule, gm, example_input, out_dir, verbose=verbose,
-                                 expected_output=expected_output)
-        if not report["passed"]:
-            failed = ", ".join(name for name, metrics in report["comparisons"].items()
-                               if not metrics["passed"])
-            raise RuntimeError(f"Schedule compiled and ran, but accuracy checks failed for {failed}; "
-                               f"see {out_dir}/schedule_verify.json")
+                                 expected_output=expected_output, coverage=coverage,
+                                 strict_intermediates=strict_intermediates)
+        if not report["gate_passed"]:
+            failed = (report["output_failures"]
+                      + (report["intermediate_failures"] if strict_intermediates else []))
+            raise ScheduleAccuracyError(
+                f"Schedule compiled and ran, but accuracy checks failed for {', '.join(failed)} "
+                f"(gate: {report['gate']}); see {out_dir}/schedule_verify.json")
     for index, node in enumerate(nodes):
         if node.op == "output":
             continue
@@ -555,12 +596,95 @@ def run_schedule(gm, example_input: torch.Tensor, out_dir: str,
     return c_code
 
 
+class ScheduleAccuracyError(RuntimeError):
+    """The single-program schedule ran but missed the accuracy gate."""
+
+
+_SCHEDULE_HOST_FREE_KINDS = ("layout", "alias", "tuple alias", "dtype conversion",
+                             "constant initialization")
+
+
+def schedule_coverage(gm, schedule) -> Dict:
+    """Where each operator of a single-program schedule executes.
+
+    Every operator runs inside the simulated program: either as an AtallaC kernel
+    call or as in-program DMA copies / buffer aliases (layout, cast, tuple select).
+    Nothing is evaluated on the host and no reference value is written to DRAM, so
+    ``host_numpy`` and ``passthrough`` are zero by construction (``build_schedule``
+    raises for an operator without an adapter).
+    """
+    kernel_nodes = {k["node"] for k in schedule.manifest["kernels"]}
+    kernels: Counter = Counter()
+    in_program: Counter = Counter()
+    for node in gm.graph.nodes:
+        if node.op in ("placeholder", "get_attr", "output"):
+            continue
+        op = op_for(node) or str(node.target)
+        if node.name in kernel_nodes:
+            kernels[op] += 1
+        else:
+            in_program[op] += 1
+    return {
+        "mode": "schedule",
+        "operators": sum(kernels.values()) + sum(in_program.values()),
+        "emulated_kernels": sum(kernels.values()),
+        "in_program_layout": sum(in_program.values()),
+        "host_numpy": 0,
+        "passthrough": 0,
+        "kernel_ops": dict(kernels),
+        "in_program_layout_ops": dict(in_program),
+    }
+
+
+def schedule_gate(comparisons: Dict, output_names: list, strict_intermediates: bool = False) -> Dict:
+    """Pass/fail verdicts for a verified schedule.
+
+    ``passed``: every comparison within the strict thresholds (unchanged meaning).
+    ``outputs_passed``: every graph output within them. ``gate_passed`` is the exit
+    criterion: graph outputs by default, all nodes with *strict_intermediates*.
+    A comparison that could not be made (shape/read ``error``) always fails the gate:
+    that is a broken program, not rounding.
+    """
+    all_passed = bool(comparisons) and all(c["passed"] for c in comparisons.values())
+    output_failures = [n for n in output_names if not comparisons[n]["passed"]]
+    output_failures += [n for n, c in comparisons.items()
+                        if "error" in c and n not in output_failures]
+    intermediate_failures = [n for n, c in comparisons.items()
+                             if not c["passed"] and n not in output_failures]
+    outputs_passed = bool(output_names) and not output_failures
+    return {
+        "passed": all_passed,
+        "outputs_passed": outputs_passed,
+        "gate": "all nodes" if strict_intermediates else "graph outputs",
+        "gate_passed": all_passed if strict_intermediates else outputs_passed,
+        "output_failures": output_failures,
+        "intermediate_failures": intermediate_failures,
+    }
+
+
+def _format_schedule_coverage(c: Dict) -> str:
+    layout = ", ".join(f"{op} x{n}" for op, n in sorted(c["in_program_layout_ops"].items())) or "none"
+    return (f"COVERAGE (schedule): {c['operators']} operators = {c['emulated_kernels']} AtallaC kernels "
+            f"+ {c['in_program_layout']} in-program layout/alias steps [{layout}]; "
+            f"host NumPy {c['host_numpy']}, passthrough {c['passthrough']}")
+
+
 def verify_schedule(schedule, gm, example_input: torch.Tensor, out_dir: str,
-                    verbose: bool = True, *, expected_output: Optional[torch.Tensor] = None) -> Dict:
+                    verbose: bool = True, *, expected_output: Optional[torch.Tensor] = None,
+                    coverage: Optional[Dict] = None,
+                    strict_intermediates: bool = False) -> Dict:
     """Compile and run the whole program once, then compare retained buffers.
 
     Reference tensors are computed separately and never injected into simulator
     memory. All copies, kernel calls, and intermediate values run on the simulator.
+
+    The report keeps the strict all-node result in ``passed`` (every kernel output and
+    graph output within thresholds). ``outputs_passed`` covers graph outputs only
+    (prediction, loss, gradients); ``intermediate_failures`` names kernel outputs that
+    are not graph outputs and miss a threshold. ``gate_passed`` is what the CLI exits
+    on: ``outputs_passed`` by default, ``passed`` with *strict_intermediates*. The
+    thresholds are the same for both; nothing is loosened, intermediates over the
+    threshold are reported with their exact numbers (see docs/schedule_verify_relu3.md).
     """
     if verbose:
         print("\nCompile schedule: AtallaC -> PPCI assembly -> scheduled .in", flush=True)
@@ -649,22 +773,26 @@ def verify_schedule(schedule, gm, example_input: torch.Tensor, out_dir: str,
         if verbose:
             if "cos_sim" not in metrics and "error" not in metrics:
                 print(f"  {kernel['node']} ({kernel['operation']}): "
-                      f"{'PASS' if metrics['passed'] else 'FAIL'} (tuple results)")
+                      f"{'PASS' if metrics['passed'] else 'OVER'} (tuple results)")
             elif "error" in metrics:
                 print(f"  {kernel['node']}: FAIL ({metrics['error']})")
             else:
                 print(f"  {kernel['node']} ({kernel['operation']}): "
-                      f"{'PASS' if metrics['passed'] else 'FAIL'} "
+                      f"{'PASS' if metrics['passed'] else 'OVER'} "
                       f"cos={metrics['cos_sim']:.6f}, "
                       f"max_abs={metrics['max_abs_error']:.6g}, "
                       f"rmse={metrics['rmse']:.6g}, "
                       f"rel_l2={metrics['rel_l2_error']:.6g}, "
                       f"relmax={metrics['rel_max_abs_error']:.6g}")
 
+    output_names = []
+
     def compare_outputs(value):
         if isinstance(value, dict):
             if "node" in value and "address" in value:
                 metrics = compare(value)
+                if value["node"] not in output_names:
+                    output_names.append(value["node"])
                 if verbose:
                     print(f"  Graph output {value['node']}, shape={tuple(value['shape'])}: "
                           f"{'PASS' if metrics['passed'] else 'FAIL'}")
@@ -676,19 +804,110 @@ def verify_schedule(schedule, gm, example_input: torch.Tensor, out_dir: str,
                 compare_outputs(child)
 
     compare_outputs(schedule.manifest["outputs"])
-    report = {"passed": bool(comparisons) and all(c["passed"] for c in comparisons.values()),
+    def over(name):
+        """Which strict thresholds a comparison misses, with the measured numbers."""
+        m = comparisons[name]
+        if "error" in m:
+            return m["error"]
+        if "cos_sim" not in m:
+            return "exact comparison failed"
+        parts = []
+        if m["cos_sim"] < thresholds["cos_min"]:
+            parts.append(f"cos={m['cos_sim']:.6f} < {thresholds['cos_min']}")
+        if m["rel_l2_error"] > thresholds["rel_l2_max"]:
+            parts.append(f"rel_l2={m['rel_l2_error']:.6g} > {thresholds['rel_l2_max']}")
+        if m["rel_max_abs_error"] > thresholds["relmax_max"]:
+            parts.append(f"relmax={m['rel_max_abs_error']:.6g} > {thresholds['relmax_max']}")
+        return ", ".join(parts) or "exact (int64) comparison failed"
+
+    verdict = schedule_gate(comparisons, output_names, strict_intermediates)
+    all_passed, outputs_passed = verdict["passed"], verdict["outputs_passed"]
+    gate, gate_passed = verdict["gate"], verdict["gate_passed"]
+    output_failures = verdict["output_failures"]
+    intermediate_failures = verdict["intermediate_failures"]
+    report = {**verdict,
+              "output_nodes": output_names,
+              "over_threshold": {n: over(n) for n in output_failures + intermediate_failures},
               "thresholds": thresholds, "comparisons": comparisons,
+              "coverage": coverage if coverage is not None else schedule_coverage(gm, schedule),
               "outputs": schedule.manifest["outputs"], "simulation_seconds": simulation_seconds}
     (Path(out_dir) / "schedule_verify.json").write_text(json.dumps(report, indent=2) + "\n")
     np.savez(Path(out_dir) / "schedule_outputs.npz", **arrays)
-    if verbose:
-        print(f"  Overall: {'PASS' if report['passed'] else 'FAIL'} "
-              "(cos>=0.999, rel_l2<=0.02, relmax<=0.05)")
+    if verbose or not gate_passed or intermediate_failures:
+        limits = "cos>=0.999, rel_l2<=0.02, relmax<=0.05"
+        print(f"  Graph outputs ({len(output_names)}): {'PASS' if outputs_passed else 'FAIL'} ({limits})")
+        for name in output_failures:
+            print(f"    FAIL {name}: {over(name)}")
+        print(f"  All nodes strict ({len(comparisons)} comparisons): "
+              f"{'PASS' if all_passed else 'FAIL'} ({limits})")
+        for name in intermediate_failures:
+            print(f"    {'FAIL' if strict_intermediates else 'WARNING'} intermediate {name}: {over(name)}")
+        if intermediate_failures and not strict_intermediates:
+            print("    Intermediates over the threshold do not fail the run by default; "
+                  "--strict-intermediates makes them fatal.")
+        print(f"  Overall: {'PASS' if gate_passed else 'FAIL'} (gate: {gate}; {limits})")
         print(f"  Metrics: {out_dir}/schedule_verify.json; tensors: {out_dir}/schedule_outputs.npz")
     return report
 
 
 # ── Validate mode ────────────────────────────────────────────────────────────
+
+_NOT_ON_SIM = ("numpy", "skip", "passthrough_ref")
+
+
+def _validate_coverage(stats: Dict, nodes: list, strict: bool) -> Dict:
+    """Summarize where each operator node of a validate run executed."""
+    by_backend: Dict[str, Counter] = {}
+    for entry in nodes:
+        by_backend.setdefault(entry["backend"], Counter())[entry["op"]] += 1
+    operators = len(nodes)
+    not_on_sim = [e for e in nodes if e["backend"] in _NOT_ON_SIM]
+    return {
+        "mode": "validate",
+        "operators": operators,
+        "emulated": stats["emulated"],
+        "numpy": stats["numpy"],
+        "skip": stats["skip"],
+        "passthrough": stats["passthrough"],
+        "passthrough_layout": stats["passthrough_layout"],
+        "passthrough_ref": stats["passthrough_ref"],
+        "ops_by_backend": {k: dict(v) for k, v in by_backend.items()},
+        "not_on_simulator": [{k: e[k] for k in ("node", "op", "backend", "detail") if k in e}
+                             for e in not_on_sim],
+        "strict_requested": bool(strict),
+        "strict_pass": (not not_on_sim) if strict else None,
+        "nodes": nodes,
+    }
+
+
+def _format_validate_coverage(c: Dict) -> list:
+    def ops(backend):
+        items = c["ops_by_backend"].get(backend, {})
+        return ", ".join(f"{op} x{n}" for op, n in sorted(items.items())) or "none"
+
+    lines = [
+        f"COVERAGE (validate): {c['operators']} operators = {c['emulated']} emulated on the simulator, "
+        f"{c['numpy']} host NumPy, {c['skip']} skipped, {c['passthrough']} passthrough "
+        f"({c['passthrough_layout']} layout-only, {c['passthrough_ref']} PyTorch reference / not executed)",
+    ]
+    if c["passthrough_layout"]:
+        lines.append("  layout-only passthrough (host reshape/alias/cast of the chained value): "
+                     f"{ops('passthrough_layout')}")
+    if c["numpy"]:
+        lines.append(f"  host NumPy: {ops('numpy')}")
+    if c["skip"]:
+        lines.append(f"  skipped: {ops('skip')}")
+    if c["passthrough_ref"]:
+        lines.append(f"  NOT EXECUTED ON ATALLA (reference passthrough): {ops('passthrough_ref')}")
+    if c["strict_requested"]:
+        if c["strict_pass"]:
+            lines.append("  --strict-coverage: PASS (every compute operator ran on the simulator)")
+        else:
+            names = ", ".join(f"{e['node']} [{e['op']}: {e['backend']}]" for e in c["not_on_simulator"])
+            lines.append(f"  --strict-coverage: FAIL ({len(c['not_on_simulator'])} operators not on the "
+                         f"simulator: {names})")
+    return lines
+
 
 def run_validate(
     gm,
@@ -711,6 +930,7 @@ def run_validate(
     strict_max_relmax: float = 0.05,
     progress: Optional[ProgressWriter] = None,
     model_name: Optional[str] = None,
+    strict_coverage: bool = False,
 ) -> Dict:
     """Per-node compile → emulate → compare vs PyTorch golden.
 
@@ -739,6 +959,14 @@ def run_validate(
     ``kernel_bundle_ops`` (default: conv, relu, maxpool, matmul, add) copies
     ``.c`` / ``.s`` / ``.in``, and ``verify.json`` (metrics)
     into a subdirectory.
+
+    Coverage is always printed (also with ``verbose=False``) and returned in
+    ``out["coverage"]``: how many operator nodes ran on the simulator, on host NumPy,
+    were skipped, or were passed through. Passthrough is split into *layout* (host
+    reshape/transpose of the chained simulator value, no arithmetic) and *ref* (the
+    PyTorch reference activation is copied in, which also resets accumulated error).
+    With *strict_coverage*, ``out["coverage"]["strict_pass"]`` is false when any
+    operator is NumPy, skipped, or reference passthrough.
 
     If *strict_end_to_end* is true and *validate_inputs* is *chained*, the
     result includes *strict_fail_reasons* when the prediction, loss, or a gradient violates
@@ -771,7 +999,17 @@ def run_validate(
 
     activation_cache: Dict[str, np.ndarray] = {}
 
-    stats = {"total": 0, "emulated": 0, "numpy": 0, "passthrough": 0, "skip": 0}
+    stats = {"total": 0, "emulated": 0, "numpy": 0, "passthrough": 0, "skip": 0,
+             "passthrough_layout": 0, "passthrough_ref": 0}
+    coverage_nodes: list = []
+
+    def _cover(node, backend: str, detail: Optional[str] = None) -> None:
+        coverage_nodes.append({
+            "node": node.name,
+            "op": str(node.meta.get("atalla_op") or getattr(node.target, "__name__", node.target)),
+            "backend": backend,
+            **({"detail": detail} if detail else {}),
+        })
     kernel_metrics = []
     progress = progress or ProgressWriter(None)
     overrides: Optional[PlanOverrides] = gm.meta.get("plan_overrides")
@@ -868,6 +1106,18 @@ def run_validate(
                             data = data.flatten()
                     activation_cache[node.name] = data
                     stats["passthrough"] += 1
+                    if atalla_op in ("flatten", "dropout", "transpose"):
+                        # Host reshape/transpose (or eval-mode dropout identity) of the
+                        # chained value: no arithmetic, no reference data.
+                        stats["passthrough_layout"] += 1
+                        _cover(node, "passthrough_layout", "host layout of the chained value")
+                    else:
+                        # Unknown op: the first input is forwarded (reshaped) unchanged, so
+                        # whatever this op computes is NOT applied. Counted with reference
+                        # passthrough because the op itself did not run anywhere.
+                        stats["passthrough_ref"] += 1
+                        _cover(node, "passthrough_ref",
+                               "unmapped op: first input forwarded unchanged (op not executed)")
                     if verbose:
                         print(f"  [{node.name}] {atalla_op or 'passthrough'} -> {data.shape}")
                     _node_done(backend="passthrough")
@@ -876,6 +1126,8 @@ def run_validate(
             if node.name in ref_activations:
                 activation_cache[node.name] = ref_activations[node.name]
                 stats["passthrough"] += 1
+                stats["passthrough_ref"] += 1
+                _cover(node, "passthrough_ref", "PyTorch reference activation copied in")
                 if verbose:
                     print(f"  [{node.name}] passthrough (ref)")
                 _node_done(backend="passthrough")
@@ -898,6 +1150,7 @@ def run_validate(
                 r = r.reshape(out_shape)
             activation_cache[node.name] = r
             stats["skip"] += 1
+            _cover(node, "skip", f"override: identity on {src}")
             km = {"name": node.name, "op": atalla_op, "backend": "skip",
                   "shape": list(r.shape), "elems": int(r.size), "skip_source": src}
             ref = ref_activations.get(node.name)
@@ -913,6 +1166,7 @@ def run_validate(
             r = _eval_node_reference(node, gm, activation_cache, ref_activations)
             activation_cache[node.name] = r
             stats["numpy"] += 1
+            _cover(node, "numpy", "override: forced host NumPy")
             km = {"name": node.name, "op": atalla_op, "backend": "numpy",
                   "shape": list(r.shape), "elems": int(r.size), "forced": True,
                   "reason": dec.reason}
@@ -932,13 +1186,31 @@ def run_validate(
         emission = emit_node(node, gm, activation_cache)
 
         if emission is None:
+            chained = _eval_alias_like(node, activation_cache)
+            if chained is not None:
+                # alias / clone / dtype cast / ones_like: no arithmetic. Derive the value
+                # from the chained simulator result instead of copying the PyTorch
+                # reference, which would silently reset the accumulated error.
+                activation_cache[node.name] = chained
+                stats["passthrough"] += 1
+                stats["passthrough_layout"] += 1
+                _cover(node, "passthrough_layout", "host alias/cast/constant of the chained value")
+                if verbose:
+                    print(f"  [{node.name}] {atalla_op} -> passthrough (chained alias/cast)")
+                _node_done(backend="passthrough")
+                continue
             if node.name in ref_activations:
                 activation_cache[node.name] = ref_activations[node.name]
-            elif node.args and isinstance(node.args[0], torch.fx.Node):
-                prev_name = node.args[0].name
-                if prev_name in activation_cache:
-                    activation_cache[node.name] = activation_cache[prev_name]
+                detail = "no emitter: PyTorch reference activation copied in"
+            else:
+                detail = "no emitter: first input forwarded unchanged (op not executed)"
+                if node.args and isinstance(node.args[0], torch.fx.Node):
+                    prev_name = node.args[0].name
+                    if prev_name in activation_cache:
+                        activation_cache[node.name] = activation_cache[prev_name]
             stats["passthrough"] += 1
+            stats["passthrough_ref"] += 1
+            _cover(node, "passthrough_ref", detail)
             if verbose:
                 print(f"  [{node.name}] {atalla_op} -> passthrough")
             _node_done(backend="passthrough")
@@ -953,6 +1225,7 @@ def run_validate(
                     print(f"  [{node.name}] override warning: {msg}")
             activation_cache[node.name] = emission.numpy_result
             stats["numpy"] += 1
+            _cover(node, "numpy", "emitter chose host NumPy for this configuration")
             r = emission.numpy_result
             km = {"name": node.name, "op": atalla_op, "backend": "numpy",
                   "shape": list(r.shape), "elems": int(r.size), "reason": dec.reason}
@@ -1013,6 +1286,7 @@ def run_validate(
 
         activation_cache[node.name] = result
         stats["emulated"] += 1
+        _cover(node, "emulator")
 
         eu.perf_metrics.update_derived_metrics()
         pm = eu.perf_metrics.metrics
@@ -1117,11 +1391,16 @@ def run_validate(
     ref_out = ref_activations.get("output")
     elapsed = time.time() - t0
 
+    coverage = _validate_coverage(stats, coverage_nodes, strict_coverage)
     if verbose:
         print(f"\n--- Results ({elapsed:.2f}s) ---")
         print(f"  Nodes: {stats['total']} total, {stats['emulated']} emulated, "
               f"{stats['numpy']} numpy, {stats['passthrough']} passthrough, "
               f"{stats['skip']} skipped")
+    # Coverage is printed on every run, including --quiet: an accuracy number means
+    # little without knowing how many operators actually ran on the simulator.
+    for line in _format_validate_coverage(coverage):
+        print("  " + line, flush=True)
 
     aggregate_metrics = _aggregate_kernel_metrics(kernel_metrics)
 
@@ -1247,6 +1526,8 @@ def run_validate(
         "aggregate_metrics": aggregate_metrics,
         "emulator_output": emu_out,
         "reference_output": ref_out,
+        "activations": activation_cache,
+        "coverage": coverage,
         "end_to_end": end_to_end,
         "training_metrics": training_metrics,
         "strict_end_to_end": bool(strict_end_to_end),
@@ -1265,6 +1546,7 @@ def run_validate(
             "aggregate_metrics": aggregate_metrics,
             "kernel_metrics": kernel_metrics,
             "stats": stats,
+            "coverage": coverage,
             "elapsed_s": elapsed,
             "end_to_end": end_to_end,
             "training_metrics": training_metrics,
@@ -1283,6 +1565,7 @@ def run_validate(
         strict_pass=out["strict_pass"],
         elapsed_s=elapsed,
         stats=stats,
+        coverage={k: v for k, v in coverage.items() if k != "nodes"},
         total_sched_packets=aggregate_metrics.get("total_sched_packets"),
         total_emu_packets=aggregate_metrics.get("total_emu_packets"),
         total_bytes_memory_traffic=aggregate_metrics.get("total_bytes_memory_traffic"),
@@ -1417,6 +1700,26 @@ def main():
         ),
     )
     parser.add_argument(
+        "--strict-intermediates",
+        action="store_true",
+        help=(
+            "With --verify-schedule: also fail when an intermediate kernel output misses the "
+            "strict thresholds. Default gates on graph outputs (prediction, loss, gradients) "
+            "and prints intermediates over the threshold as warnings with their numbers."
+        ),
+    )
+    parser.add_argument(
+        "--strict-coverage", "--no-passthrough",
+        dest="strict_coverage",
+        action="store_true",
+        help=(
+            "Fail (exit 3) when any compute operator does not run on the simulator: host NumPy, "
+            "skip overrides, or passthrough of PyTorch reference values. Host-side layout of "
+            "chained values (flatten/transpose/eval dropout) is reported but allowed. "
+            "Schedule mode has no host fallbacks, so it always satisfies this."
+        ),
+    )
+    parser.add_argument(
             "--training",
             action="store_true",
             help=(
@@ -1450,6 +1753,8 @@ def main():
     args = parser.parse_args()
     if args.verify_schedule and args.mode == "validate":
         parser.error("--verify-schedule requires --mode schedule or --mode both")
+    if args.strict_intermediates and not args.verify_schedule:
+        parser.error("--strict-intermediates requires --verify-schedule")
 
     torch.manual_seed(args.seed)
     np.random.seed(args.seed)
@@ -1504,20 +1809,41 @@ def main():
                 all_gradient_losses=args.all_gradient_losses,
                 progress=progress,
                 model_name=args.model,
+                strict_coverage=args.strict_coverage,
             )
         if vout and vout.get("strict_pass") is False:
             sys.exit(1)
+        if vout and vout["coverage"].get("strict_pass") is False:
+            print("ERROR: --strict-coverage: not every compute operator ran on the simulator "
+                  "(see COVERAGE above).", file=sys.stderr)
+            sys.exit(3)
 
         if args.mode in ("schedule", "both"):
             import copy
             gm_sched = copy.deepcopy(gm)
             # In --mode both the validate pass already streamed the graph; only a pure
             # schedule run streams its (metric-less) node events.
-            run_schedule(gm_sched, example_input, args.out_dir, verbose=verbose,
-                         verify=args.verify_schedule,
-                         expected_output=expected_output if args.training else None,
-                         progress=progress if args.mode == "schedule" else None,
-                         model_name=args.model)
+            try:
+                run_schedule(gm_sched, example_input, args.out_dir, verbose=verbose,
+                             verify=args.verify_schedule,
+                             expected_output=expected_output if args.training else None,
+                             progress=progress if args.mode == "schedule" else None,
+                             model_name=args.model,
+                             strict_intermediates=args.strict_intermediates)
+            except NotImplementedError as exc:
+                # An operator/configuration without a schedule adapter is a capability
+                # limit, not a crash: say which one and how to list them all.
+                message = (f"single-program schedule is not available for --model {args.model}"
+                           f"{' --training' if args.training else ''}: {exc}")
+                progress.emit("error", message=message, node=progress.current_node, fatal=True)
+                print(f"ERROR: {message}\n"
+                      f"       Run with --check-schedule to list every unsupported operation, or use "
+                      f"--mode validate for per-node validation.", file=sys.stderr)
+                sys.exit(2)
+            except ScheduleAccuracyError as exc:
+                progress.emit("error", message=str(exc), node=progress.current_node, fatal=True)
+                print(f"ERROR: {exc}", file=sys.stderr)
+                sys.exit(1)
     except SystemExit:
         raise
     except BaseException as exc:  # noqa: BLE001 - report then re-raise

@@ -109,6 +109,12 @@ python run_graph.py --model basic --mode schedule --out-dir out/schedule --verif
 # Compile and verify prediction, loss, and all parameter gradients together.
 python run_graph.py --model basic --training --mode schedule --out-dir out/schedule-training --verify-schedule
 
+# Also fail on intermediate kernel outputs over the limits (default: graph outputs gate, intermediates warn).
+python run_graph.py --model alexnet_small --mode schedule --verify-schedule --strict-intermediates
+
+# Fail (exit 3) if any operator ran on host NumPy or was filled from the PyTorch reference.
+python run_graph.py --model vit_micro --mode validate --strict-coverage
+
 # List every missing kernel/configuration before generation.
 python run_graph.py --model vit_micro --training --mode schedule --check-schedule
 

@@ -69,9 +69,15 @@ $PY run_graph.py --model basic --mode schedule --out-dir out/sched
 
 # (c) training: forward + MSE loss + backward graph, gradients validated on the emulator
 $PY run_graph.py --model basic --mode validate --training --out-dir out/train
-#   -> 51 nodes: 24 emulated, 0 numpy, 18 passthrough; prediction cos = 1.000000;
-#      loss emu 0.80859 vs ref 0.81361 (rel_l2 0.0062); 6 gradients compared, worst cos = 1.000000
+#   -> 51 nodes: 24 emulated, 0 numpy, 18 passthrough (all layout-only); prediction cos = 1.000000;
+#      loss emu 0.80859 vs ref 0.81361 (rel_l2 0.0062); 6 gradients compared, rel_l2 0.0035-0.0057,
+#      lowest cos 0.999989 (re-measured 2026-11-29; the earlier "worst cos = 1.000000" came from
+#      reference values being copied into alias/cast nodes, see docs/schedule_verify_relu3.md)
 ```
+
+Every run prints a `COVERAGE` line (also with `--quiet`): emulated / host NumPy / skipped /
+passthrough, with passthrough split into layout-only and PyTorch-reference. `--strict-coverage`
+(alias `--no-passthrough`) exits 3 if any operator is not executed on the simulator.
 
 Useful flags: `--quiet`, `--validate-inputs {chained,oracle}`, `--strict-end`, `--layer-metrics-csv PATH`,
 `--export-kernel-bundle DIR`, `--all-gradient-losses`, `--scale` (AlexNetSmall channel scale), and `--seed`

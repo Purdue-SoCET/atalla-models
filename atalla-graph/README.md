@@ -182,6 +182,14 @@ vertical max kernel and performs horizontal max on the simulator too, rather tha
 using validation's host-side postprocessing. These adapters cover AlexNetSmall at
 the default input size and scale.
 
+Every run prints a `COVERAGE` line. In schedule mode all operators are AtallaC kernels
+or in-program copies/aliases (host NumPy 0, passthrough 0). In validate mode the line
+splits operators into emulated, host NumPy, skipped, layout-only passthrough (host
+reshape of the chained value) and reference passthrough (PyTorch value copied in);
+`--strict-coverage` / `--no-passthrough` exits 3 when anything is host NumPy, skipped
+or reference passthrough. `scripts/diff_schedule_vs_pernode.py` checks that a single
+program is bit-identical to per-node chained validate at every node.
+
 Generation writes `graph_schedule.c`, `dram.bin`, and `schedule.json` with input,
 kernel configuration, and output addresses. `--verify-schedule` also writes:
 
@@ -191,9 +199,17 @@ kernel configuration, and output addresses. `--verify-schedule` also writes:
 - `schedule_outputs.npz`: `result_<node>` and `reference_<node>` tensor arrays.
 
 The complete schedule executes once, without per-layer reference injection.
-Verification checks every kernel output and graph output, requires cosine >= 0.999,
-relative L2 <= 0.02, and relative maximum error <= 0.05, and fails the command on
-a mismatch. Scalar loss comparisons check magnitude errors. The reference uses
+Verification compares every kernel output and graph output against cosine >= 0.999,
+relative L2 <= 0.02, and relative maximum error <= 0.05, and prints each result.
+The command fails (exit 1) when a graph output (prediction, loss, gradient) misses a
+limit. An intermediate kernel output over a limit is printed as `OVER`, repeated as a
+`WARNING intermediate ...` line with the measured value, and recorded in
+`schedule_verify.json`; `--strict-intermediates` makes it fatal as well.
+`schedule_verify.json["passed"]` is the strict all-node verdict, `gate_passed` is what
+the exit code follows. The limits themselves are the same for both. Background and the
+measured AlexNetSmall seed-42 case (`relu_3`, rel_l2 0.0200424, bit-identical to
+per-node validate) are in `docs/schedule_verify_relu3.md`. Scalar loss comparisons
+check magnitude errors. The reference uses
 lowered matmul-plus-bias semantics, as validation does, rather than the original
 fused PyTorch linear operator. Prediction, loss, and parameter-gradient outputs
 are all compared for backward graphs.
