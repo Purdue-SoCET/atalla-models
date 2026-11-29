@@ -4,8 +4,9 @@
 For each (M, N, K, schedule) writes into <out>/<sched>_<M>x<N>x<K>/:
   gemm.c        the AtallaC kernel exactly as gemm_c(M, N, K, schedule) emits it
   params.npy    u32 ADDR_TABLE words (same as c_emitter._write_gemm_params)   @ 60
-  a.npy         A padded to (M, k_stride), float32 holding BF16 values        @ A_GMEM
-  wt.npy        W.T padded to (N, k_stride) (c_emitter._write_gemm_rhs_weight) @ W_GMEM
+  a_pad.npy     A padded to (M, k_stride), float32 holding BF16 values        @ A_GMEM
+  wt_pad.npy    W.T padded to (N, k_stride) (c_emitter._write_gemm_rhs_weight) @ W_GMEM
+  A.npy, W.npy  the unpadded operands (inputs of the functional-sim child)
   z.npy         one zero row (TILE)                                           @ Z_GMEM
   ref.npy       NumPy reference A @ W (fp32 accumulate of BF16 inputs), (M, N)
   args.txt      the atalla-sim run arguments (one per line)
@@ -91,16 +92,19 @@ def main():
             d.mkdir(parents=True, exist_ok=True)
             (d / "gemm.c").write_text(gemm.gemm_c(M, N, K, schedule=sched))
             np.save(d / "params.npy", params)
-            np.save(d / "a.npy", a_pad)
-            np.save(d / "wt.npy", wt)
+            # Not "a.npy": on a case-insensitive filesystem (macOS default) it is the
+            # same file as A.npy below, which silently replaced the padded image with
+            # the unpadded one and gave wrong rows whenever K was not a multiple of 32.
+            np.save(d / "a_pad.npy", a_pad)
+            np.save(d / "wt_pad.npy", wt)
             np.save(d / "z.npy", np.zeros(TILE, np.float32))
             np.save(d / "A.npy", A)
             np.save(d / "W.npy", W)
             np.save(d / "ref.npy", ref)
             args = [
                 f"--input=params.npy@{ADDR_TABLE}:u32",
-                f"--input=a.npy@{A_GMEM:#x}:bf16",
-                f"--input=wt.npy@{W_GMEM:#x}:bf16",
+                f"--input=a_pad.npy@{A_GMEM:#x}:bf16",
+                f"--input=wt_pad.npy@{W_GMEM:#x}:bf16",
                 f"--input=z.npy@{Z_GMEM:#x}:bf16",
                 f"--output={C_GMEM:#x}:{M}x{N}:bf16=C_cycle.npy",
             ]
