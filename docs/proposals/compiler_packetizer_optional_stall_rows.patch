@@ -1,0 +1,27 @@
+--- a/ppci/arch/atalla/packetizer.py	2026-11-29 23:31:11
++++ b/ppci/arch/atalla/packetizer.py	2026-11-29 23:31:11
+@@ -114,10 +114,13 @@
+     mem_key: tuple = None
+ 
+ 
+-def packetize(infos, labels, width=4):
++def packetize(infos, labels, width=4, stall_rows=True):
+     """Schedule real, non-NOP operations; remap labels to reordered block starts.
+ 
+     Each result row contains source indices. Empty rows are latency stalls.
++    With ``stall_rows=False`` they are not emitted: the order and contents of
++    the remaining rows are unchanged, and the scheduler core's scoreboard
++    (dependency_checker.sv) holds a row until its sources are ready.
+     RAW/WAW edges use producer latency, WAR edges retain all readers, and
+     memory operations remain ordered conservatively. Priority is critical path
+     length with source-order ties. Control operations occupy a packet alone.
+@@ -322,7 +325,8 @@
+                 elif fu == FU_SCPAD:
+                     sdma_used = True
+ 
+-            packets.append(packet)
++            if packet or stall_rows:
++                packets.append(packet)
+ 
+             for global_i in packet:
+                 local_i = local_index[global_i]
