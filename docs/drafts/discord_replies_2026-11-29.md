@@ -1,31 +1,36 @@
 # Discord reply drafts, 2026-11-29 (NOT SENT)
 
 Drafts for the unanswered asks 1-11 aimed at Software Benchmarking / atalla-models. Nothing here has been
-posted. Each reply is written to be pasted as-is; `[CHECK ...]` marks a value that depends on work that was
-still in progress on 2026-11-29 (branches `close/pins`, `close/pr6`, `close/maxpool`) or that another person
-has to confirm. Remove or resolve every `[CHECK]` before sending.
+posted. Each reply is written to be pasted as-is.
 
-Facts behind the replies: `main` is a4bfa93, compiler pin 351b5fab, functional sim pin f159f0d
-(both 2026-11-03). Sources: `README.md` ("What this repo produces and does not produce"),
-`docs/STATUS_2026-11-29.md`, `docs/frontend_decision.md`.
+Every number below was measured on 2026-11-29 on the local branch `close/fa26-wrapup` (pins: compiler
+a9f5d529, functional sim d3bff9d) unless the reply says otherwise. **The replies describe that branch as if it
+were available to the reader. Push the branch (or merge it to `main`) before sending replies 1, 2, 4, 7, 10
+and 11, and replace "branch close/fa26-wrapup" with "main" if it has been merged.** `main` on GitHub is still
+a4bfa93 with pins 351b5fab / f159f0d. Replies 7 and 8 describe Vihaan's MLIR repository from reading it; he
+has not confirmed them, so check with him before sending those two.
+
+Sources: `README.md`, `docs/STATUS_2026-11-29.md`, `docs/baselines-2026-11-29/DELTA.md`,
+`docs/crossref/README.md`, `docs/frontend_decision.md`.
 
 ---
 
 ## 1. Peter KG (10/6-10/7): `ValueError: Unsupported scratchpad sid for vreg.st: 3`
 
-@Peter late reply, sorry. this is fixed on atalla-models `main` since 11/16. the functional_sim pin there
-(f159f0d) includes the vreg spill fix (sid 3), so `python atalla-graph/run_graph.py` and
-`--model basic --mode validate` both run clean now (basic: 10 emulated nodes, cos 1.000000). pull main and
-`git submodule update --init`. if you still see it, `git submodule status` is probably showing a `+`
-(submodule not at the pin), in that case run `git submodule sync && git submodule update --init`.
+@Peter late reply, sorry. this is fixed on atalla-models `main` since 11/16: the functional_sim pin there
+includes the vreg spill fix (sid 3), so `python atalla-graph/run_graph.py` and `--model basic --mode validate`
+run clean (basic: 10 emulated nodes, cos 1.000000). pull main and `git submodule update --init`. if you still
+see it, `git submodule status` is probably showing a `+` (submodule not at the pin), in that case run
+`git submodule sync && git submodule update --init`.
 
 ## 2. Peter KG (10/9): functional_sim pin ef513d0b "not our ref"
 
-@Peter use `main` (a4bfa93). it pins compiler 351b5fab (atalla-arch) and functional_sim f159f0d (main), both
-on ITaP, and a fresh clone + `git submodule update --init` works. ef513d0b only existed on the old github.com
-sim repo, which is why it failed after the ITaP move. branches `atalla-linalg-kernels` and `sparsity` still
-carry that old pin and will fail the same way. setup notes are in docs/ENVIRONMENT.md.
-[CHECK: if the pin bump lands before sending, replace the two SHAs with the new pins]
+@Peter use `main`. it pins compiler 351b5fab (atalla-arch) and functional_sim f159f0d (main), both on ITaP,
+and a fresh clone + `git submodule update --init` works. ef513d0b only existed on the old github.com sim
+repo, which is why it failed after the ITaP move. branches `atalla-linalg-kernels` and `sparsity` still carry
+that old pin and will fail the same way. heads up: branch close/fa26-wrapup moves the pins to the current
+upstream tips (compiler a9f5d529, functional_sim d3bff9d); after it merges you need
+`git submodule update --init` again. setup notes are in docs/ENVIRONMENT.md.
 
 ## 3. Peter KG (10/9): how does validate mode work
 
@@ -34,20 +39,23 @@ AtallaC program, compiles it with ppci, builds a `.in` (instructions + that node
 a fresh functional sim, reads the output tensor back and compares it to the same node in BF16 PyTorch.
 python passes the tensors between nodes; with the default `--validate-inputs chained` each node gets the
 previous node's emulator output, so the last cosine is a real end-to-end number. nodes without a kernel run
-on the host (numpy or passthrough) and are counted separately in the summary line. weights and input are
-random with `--seed`. one catch: the default verdict is "RELAXED PASS (cos>0.95 only)", add `--strict-end`
-for the real gate (cos >= 0.999, rel_l2 <= 0.02, relmax <= 0.05). diagram is in docs/REPO_GUIDE.md section 1.
+on the host (numpy or passthrough) and are counted in the COVERAGE line. weights and input are random with
+`--seed`. on `main` today the default verdict is "RELAXED PASS (cos>0.95 only)" and you need `--strict-end`
+for the real gate (cos >= 0.999, rel_l2 <= 0.02, relmax <= 0.05); on branch close/fa26-wrapup strict is the
+default and a miss exits 1. diagram is in docs/REPO_GUIDE.md section 1.
 
 ## 4. Vihaan / Hassan (10/7, 10/19): compiling graph_schedule.c + kernels into a final ELF
 
-@Hassan @Vihaan status on the end-to-end ELF from atalla-models: it does not exist on `main`. schedule mode
-there writes `graph_schedule.c` + `dram.bin`, but the `*_kernel` bodies in kernels/kernels.c are stubs and
-the file doesn't compile with atalla_cc (stops at `stddef.h`), so Vihaan's 10/7 description is still right
-for main. what exists: PR #6 (inference-dev merged with main, Aaditi's single-program mode) compiles the
-whole graph into one AtallaC main() and runs it once on the functional sim, per-node checked. that is one
-`.in`, not a linked ELF. the linked-ELF builders today are atalla-sim `models/` and atalla-inference
-(basic and alexnet_small @0.01), which use copies of our FX graph code with their own C kernel library.
-[CHECK: PR #6 state and result after close/pr6]
+@Hassan @Vihaan status on the end-to-end program from atalla-models. on `main` schedule mode only writes a
+call list (`graph_schedule.c` + `dram.bin`, kernel bodies are stubs, doesn't compile). on branch
+close/fa26-wrapup (PR #6 = Aaditi's single-program mode merged with main, plus fixes) the whole graph
+compiles into one AtallaC main() and runs once on the functional sim with every node checked. measured
+11/29 at seed 42 on the current upstream pins: basic 10/10 nodes, vit_micro 21/21, gpt2_block 22/22 pass
+strict; alexnet_small @0.01 passes at the output (cos 0.999999, rel_l2 0.0013) with one intermediate, relu_3,
+at rel_l2 0.0200424 vs the 0.02 limit; basic training schedule 28/28. that is one packetized `.in`, not a
+linked ELF, and as emitted it does not run on atalla-sim (it is packetized by the legacy functional-sim
+scheduler; it hangs at cycle 57,344 on a packet with more than one scalar-ALU op). the linked-ELF builders
+today are atalla-sim `models/` and atalla-inference (basic and alexnet_small @0.01).
 
 ## 5. Hassan (10/7): generic fallback for un-mapped nodes on the scalar core
 
@@ -71,26 +79,31 @@ kernels. so for atalla-sim before end of semester the options are basic and alex
 
 ## 7. Rafael to Vihaan (10/30): what is left to feed the graph lowering to the compiler for atalla-sim
 
-@Rafael answering for the atalla-models (FX) side, Vihaan can add the MLIR side. what is left before our
-graph output can go compiler -> atalla-sim as one program:
-1. land PR #6 so the graph is one AtallaC program instead of one program per node
-2. bump the submodule pins and reverse the lw.vi weight order in kernels/gemm.py (main still loads
-   first-to-last, so GEMM/conv output is column-reversed on atalla-sim)
-3. build with `atalla_cc -p` instead of the legacy `build_compiler.compile_asm` packetizer we use now
-4. link to an ELF with the data segment layout atalla-sim expects (your models/ flow already defines one:
-   data at 0x80000 plus kernel_manifest.json / tensor_manifest.json)
-what already works: 6 single-GEMM programs from our kernels on atalla-sim 1.2.0 (PR #5), -O0 only.
-[CHECK: items 1 and 2 after close/pr6 and close/pins] [CHECK: Vihaan to add the MLIR path status]
+@Rafael answering for the atalla-models (FX) side, Vihaan can add the MLIR side. state on branch
+close/fa26-wrapup as of 11/29:
+1. graph as one AtallaC program instead of one per node: done (PR #6 merged in), verified on the functional
+   sim for basic, alexnet_small @0.01, vit_micro, gpt2_block
+2. submodule pins at the upstream tips (compiler a9f5d529, functional_sim d3bff9d) and lw.vi weight order
+   reversed in kernels/gemm.py: done, all 7 models pass strict, outputs match numpy on atalla-sim with no
+   column flip
+3. packets that are legal for the RTL: opt-in only. `ATALLA_PACKETIZER=compiler` uses the compiler packetizer
+   and passes ci/packet_legality with 0 violating rows; the default legacy scheduler does not (alexnet_small
+   237 of 3,629 rows). the single-program path still uses the legacy one
+4. link to an ELF with the data layout atalla-sim expects: not done
+also found: the single-program basic, recompiled with atalla-sim's compiler at -O0, costs 1,359,020 cycles
+vs 36,515 for atalla-sim's own basic ELF, because our glue copies tensors one element at a time with a divide
+per element. what works on atalla-sim from our kernels: 6 single-GEMM programs (a7f2209, -O0), e.g.
+128x32x32 baseline 38,411 cycles vs weight_stationary 29,646.
 
 ## 8. Rafael to Vihaan (11/15): is all the linalg MLIR compile infrastructure under atalla-graph
 
-@Rafael from what is in the repos (Vihaan please correct): ITaP `atalla-graph` main takes StableHLO or
-Linalg MLIR and outputs verified Linalg MLIR, nothing more. the C backend (typed kernel schedule ->
-graph_schedule.c + kernels + dram.bin + plan.json, MLP and full AlexNet schedules, built with ppci) is on
-the branch `cleanup/atallac-backend`, last commit 11/11, not merged. separately, Aman's linalg-named C
-kernels are in atalla-models on branch `atalla-linalg-kernels`, and your conv kernels are PR #4 on top of
-that branch. nothing in atalla-models main depends on the MLIR repo. comparison table in
-atalla-models docs/frontend_decision.md. [CHECK: Vihaan to confirm branch status]
+@Rafael from what is in the repos (Vihaan please correct, I have only read the repo, not built it): ITaP
+`atalla-graph` main takes StableHLO or Linalg MLIR and outputs verified Linalg MLIR, nothing more. the C
+backend (typed kernel schedule -> graph_schedule.c + kernels + dram.bin + plan.json, MLP and full AlexNet
+schedules, built with ppci) is on the branch `cleanup/atallac-backend`, last commit 11/11, not merged as of
+the clone I read on 11/29. separately, Aman's linalg-named C kernels are in atalla-models on branch
+`atalla-linalg-kernels`, and your conv kernels are PR #4 on top of that branch. nothing in atalla-models main
+depends on the MLIR repo. comparison table in atalla-models docs/frontend_decision.md.
 
 ## 9. myles (11/18): golden model or reference outputs
 
@@ -104,25 +117,33 @@ per-node reference tensors for a given model + seed if that helps, tell me the f
 
 ## 10. Hassan (11/21, 11/29): end-to-end on RTL, numbers to cross-reference against the sim
 
-@Hassan nothing from atalla-models has been run on RTL, and I don't have numbers that can be compared
-directly with RTL. what we have for alexnet_small @0.01 (seed 42) is per-layer functional-sim counts:
-21 nodes emulated, final cos 0.999999, 101,215 dynamic packets, 119,805 retired instructions, 97,652 /
-9,276 SDMA bytes loaded / written. caveats: these are from per-node programs, packetized by the legacy
-functional-sim scheduler (not `atalla_cc -p`), on the 11/3 compiler pin with the old lw.vi order, so
-packet counts will not match what RTL executes and there are no cycles. the references that match RTL's
-binaries are the compiler CI kernels (test_validation_kernels) and atalla-sim's model ELF (alexnet_small
-@0.01, about 5.2M cycles per its docs). which ELF ran on 11/29? if it is the atalla-sim / atalla-inference
-alexnet ELF, the right cross-reference is atalla-sim's numerical_report.json for the same ELF hash.
-[CHECK: replace counts with the re-baselined numbers if close/pins lands first]
+@Hassan nothing from atalla-models has been run on RTL. there are now numbers meant for cross-referencing:
+docs/crossref/ on branch close/fa26-wrapup. for the 12 compiler validation kernels it has the exact image,
+final DRAM hash, retired-instruction count and atalla-sim cycles (add 619, relu 643, softmax 647, layernorm
+1,377, maxpool 722, conv_baseline 1,178, gemm_tiled_baseline 5,299), plus atalla-sim's model ELFs: basic
+36,515 cycles and alexnet_small @0.01 4,436,782 cycles (4,520,805 with the 8 KB icache). final DRAM and
+instruction counts should match RTL exactly for the same image; cycles are a model prediction (atalla-sim
+a7f2209, fixed 6-cycle DRAM). to line them up I need: the compiler commit and flags you build with, the
+testbench DRAM latency, the icache size, and whether the RTL has 2 or 4 scratchpads (atalla-sim's alexnet ELF
+uses pads 2 and 3). no gelu numbers, gelu.c from atalla-arch-gelu-kernels doesn't compile on 4830deaa.
+our own per-layer functional-sim counts for alexnet_small @0.01 (seed 42, new pins): cos 0.999999, 98,980
+dynamic packets, 117,593 retired instructions, 97,652 / 9,276 SDMA bytes; those packets are from the legacy
+scheduler and are not RTL-legal (with the compiler packetizer: 319,364 dynamic packets, 117,614 instructions).
+which ELF ran on 11/29?
 
 ## 11. Aaditi (11/27): alexnet_small larger errors for some nodes in a single end-to-end pass
 
-@Aaditi I see it too, and it depends on the seed. on the PR #6 branch, alexnet_small @0.01 single-program
-verify: seed 0 passes; seed 42 fails overall because one intermediate node, relu_3, has rel_l2 0.0200424
-against the 0.02 threshold. the final output still passes. per-node validate on main gives
-the same picture at seed 0 (worst node relu_4: rel_l2 0.0087). so it looks like accumulated BF16 error
-sitting right at the threshold, not a kernel bug. separate real bug that shows up if you raise the scale:
-maxpool is wrong for the larger pool outputs (ok at 1x16x16, wrong at 3x16x16), so alexnet_small fails from scale 0.05
-(first pool cos 0.497); 0.01 and 0.02 are fine. which branch, pins, scale and seed were you on? if your
-errors are bigger than 2% I'd like to reproduce them.
-[CHECK: relu_3 number and maxpool status after close/pr6 and close/maxpool]
+@Aaditi I see it too, and it depends on the seed. alexnet_small @0.01 single-program verify, re-measured
+11/29 on the current upstream pins: seed 42 has one intermediate node over the limit, relu_3 at rel_l2
+0.0200424 vs 0.02; the final output passes (cos 0.999999, rel_l2 0.0013). seed 0 passes at every node
+(worst relu_4, rel_l2 0.0087; that one measured at the 11/3 pins). it is not a schedule bug: the single program is bit-identical to
+per-node validate at all 21 nodes, and the ReLU is exact on its input. only 12 of 128 elements survive that
+ReLU, so the relative error is inflated (the BF16 PyTorch reference itself is 0.011 from FP32 there). on
+branch close/fa26-wrapup verify now gates on graph outputs and prints intermediates over the limit as
+warnings; `--strict-intermediates` gives the old behaviour. details in docs/schedule_verify_relu3.md.
+separate real bug, now fixed on that branch: maxpool was wrong with more than one channel of 32x32 input
+(`ch * 2048` compiled to muli_s with an immediate that wraps to -2048), so alexnet_small failed from scale
+0.05 (first pool cos 0.497). with the fix 0.02 / 0.05 / 0.125 pass strict (rel_l2 0.0028 / 0.0027 / 0.0063),
+0.25 and 0.5 also pass, full scale still fails at conv2d_3 (rel_l2 0.044 at the output, not root-caused).
+which branch, pins, scale and seed were you on? if your errors are bigger than 2% I'd like to reproduce them.
+

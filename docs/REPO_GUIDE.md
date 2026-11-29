@@ -143,7 +143,7 @@ Repo-level: `tests/kernels/` (standalone kernel suite: compile with `atalla_cc -
 | `pending_kernel_ops` lists an op | no tile planner in `tile_planner.plan_tiles` for that ATen op (backward graphs) |
 | Submodule checkout fails / wrong pins | `.gitmodules` points at ITaP; see `ENVIRONMENT.md`; never `git submodule update --remote`. `not our ref ef513d0b`: you are on a branch with the pre-ITaP pin, use `main`. Leading `+` in `git submodule status`: run `git submodule sync && git submodule update --init` |
 | `Undeclared identifier: "atalla_halt"` when compiling a kernel | the compiler submodule is checked out at an old commit, not the pin; same fix as above |
-| Validate says `RELAXED PASS` but the output looks wrong | the default gate is cos > 0.95 only; rerun with `--strict-end` |
+| Validate says `RELAXED PASS` but the output looks wrong | only printed with `--relaxed-end` or oracle inputs (cos > 0.95 only); the default is the strict gate and exits 1 on a miss |
 | AlexNetSmall wrong above scale 0.02 | max-pool kernel, see `STATUS_2026-11-29.md` limitations |
 | Flat hex for RTL does not run | `docs/flat_ram_layout_finding.md` (code/data overlap at `0x3C`) |
 | Metrics missing fields | `run_graph._aggregate_kernel_metrics` and `graph/layer_metrics_csv.py`; the harness schema is in `docs/benchmark_metrics.md` |

@@ -1,8 +1,9 @@
 # Environment setup (verified recipe)
 
-Written on 2026-11-04 and re-checked on 2026-11-29 against `main` (a4bfa93; compiler `351b5fab`,
-functional_sim `f159f0d`) on macOS (Darwin 25). Test counts in section 4 are from the 2026-11-29 run; the
-example outputs in section 3 are from the 2026-11-04 session and reproduce at these pins.
+Written on 2026-11-04 and re-checked on 2026-11-29 on branch `close/fa26-wrapup` (compiler `a9f5d529`,
+functional_sim `d3bff9d`) on macOS (Darwin 25). Test counts in section 4 are from the 2026-11-29 run on that
+branch. Packet and instruction counts in the section 3 example comments are from the 2026-11-04 pins; current
+values are in `docs/baselines-2026-11-29/`.
 
 ## 1. Clone with submodules (ITaP URLs, ssh)
 
@@ -87,7 +88,7 @@ the default; `--strict-end` is accepted as a no-op), `--layer-metrics-csv PATH`,
 (default 0; the committed baselines use 42), `--overrides FILE`, `--progress-jsonl FILE`.
 
 Registered models: `basic`, `alexnet_small`, `layernorm_smoke`, `vit_micro`, `gpt2_mlp`, `gpt2_attn`,
-`gpt2_block`. All seven validate at these pins (`docs/baselines/README.md`).
+`gpt2_block`. All seven validate at these pins (`docs/baselines-2026-11-29/README.md`).
 
 Things that look like failures but are documented behaviour:
 
@@ -95,9 +96,9 @@ Things that look like failures but are documented behaviour:
   miss exits 1. `--relaxed-end` turns a strict miss with cos > 0.95 into `RELAXED PASS` (exit 0).
 * `--verify-schedule` gates on graph outputs; an intermediate over a threshold prints as `WARNING`
   (`--strict-intermediates` makes it fatal). See `docs/schedule_verify_relu3.md`.
-* `alexnet_small` is validated at `--scale 0.01` (baselines) and passes strict at 0.02; at 0.05 it fails
-  strict on `main` (first max-pool node, output 3x16x16 = 768 elements, cos 0.497; measured 2026-11-29, see
-  `docs/STATUS_2026-11-29.md`).
+* `alexnet_small` baselines use `--scale 0.01`. With the max-pool fix it passes strict at 0.02, 0.05 and
+  0.125 (re-measured on this branch) and at 0.25 and 0.5 (measured on `close/maxpool`); scale 1.0 fails strict
+  at `conv2d_3` (rel-L2 0.043785 at the output; `docs/maxpool_multichannel_fix.md`).
 
 The benchmark harness wraps (a) with provenance and writes `docs/baselines/<model>__<config>__<stamp>/`
 and the workbook: `bench/run_benchmark.py`, `bench/build_workbook.py` (`summary.json` schema and field
@@ -107,11 +108,11 @@ table in `docs/benchmark_metrics.md`).
 
 | Suite | Command (from repo root) | Needs | Measured |
 |---|---|---|---|
-| front-end, torch only | `$PY -m pytest atalla-graph/tests/test_frontend_nosim.py bench/test_run_benchmark.py -q` | torch, numpy (no submodules) | **17 passed in 1.8 s (13 front-end + 4 harness schema tests)**; this is what CI runs (`.github/workflows/tests.yml`) |
-| graph capture, backward graph, overrides | `$PY -m pytest atalla-graph/tests -q` | torch + `functional_sim` submodule (`run_graph.py` imports the sim at module load; without it collection fails with `ModuleNotFoundError: No module named 'src'`); `test_overrides_inspect.py` also runs the compiler and emulator | **29 passed (+2 subtests) in 59 s: the 16 emulator-dependent tests plus the 13 torch-only ones** |
-| standalone kernels | `$PY -m pytest tests/kernels -q` or `./run_kernel_tests.sh [avgpool]` | compiler + sim submodules | **24 passed in 30 s** |
+| front-end, torch only | `$PY -m pytest atalla-graph/tests/test_frontend_nosim.py bench/test_run_benchmark.py -q` | torch, numpy (no submodules) | **17 passed (13 front-end + 4 harness schema tests)**; this is what CI runs (`.github/workflows/tests.yml`) |
+| graph capture, backward graph, overrides | `$PY -m pytest atalla-graph/tests -q` | torch + `functional_sim` submodule (`run_graph.py` imports the sim at module load; without it collection fails with `ModuleNotFoundError: No module named 'src'`); `test_overrides_inspect.py` also runs the compiler and emulator | **108 passed (+7 subtests) in about 4 to 6 minutes** (capture, backward graphs, overrides, max-pool, verdict, schedule adapters, coverage and gate) |
+| standalone kernels | `$PY -m pytest tests/kernels -q` or `./run_kernel_tests.sh [avgpool]` | compiler + sim submodules | **28 passed in about 1.5 minutes** |
 | workbench API | `$PY -m pytest bench/ui/test_server.py -q` | fastapi, httpx; run folders with their gitignored `out/` directories | 9 passed, 1 failed in a fresh checkout: `test_run_detail_log_artifact` needs `docs/baselines/<run>/out/matmul.c`, and `out/` is gitignored. Side effect: the file rewrites the tracked `output/Atalla_Benchmarking_Tracker.xlsx` and creates `output/runs/` |
-| simulator unit tests | `cd functional_sim && PYTHONPATH=$PWD/../aihw-ppci-compiler $PY -m pytest tests/unit -q` | compiler on `PYTHONPATH` | **58 passed** in 1.0 s |
+| simulator unit tests | `cd functional_sim && PYTHONPATH=$PWD/../aihw-ppci-compiler $PY -m pytest tests/unit -q` | compiler on `PYTHONPATH` | **77 passed** (sim `d3bff9d`) |
 | compiler's own suite | `cd aihw-ppci-compiler && $PY -m pytest test -q` | - | not measured |
 
 `tests/kernels` resolves the toolchain through `tests/kernels/_paths.py`: `ATALLA_COMPILER_PATH` and
@@ -141,12 +142,12 @@ runs `functional_sim/run.py`, and diffs against a BF16 NumPy golden.
 * **`gh` needs a Purdue login for ITaP.** `gh auth status` here shows github.com only; for ITaP use
   `gh auth login --hostname github.itap.purdue.edu` or plain `git` over ssh.
 * **Old pin `ef513d0b` ("not our ref").** Before 2026-11-16 `main` pinned functional_sim `ef513d0b`, a
-  commit that exists only on the pre-ITaP github.com remote, so `git submodule update` failed. `main` now
-  pins `f159f0d` and a fresh clone works. Branches that still carry the old pair (`atalla-linalg-kernels`,
+  commit that exists only on the pre-ITaP github.com remote, so `git submodule update` failed. `main` has pinned
+  ITaP commits since then and a fresh clone works. Branches that still carry the old pair (`atalla-linalg-kernels`,
   `sparsity`: compiler `fda49604`, sim `ef513d0`) still fail the same way.
 * **Existing checkout from before the ITaP move.** If `git submodule status` shows a leading `+` or the
   submodule remotes still point at github.com, run `git submodule sync && git submodule update --init`.
-  A run from a checkout whose submodules are not at the pins does not reproduce `docs/baselines`.
+  A run from a checkout whose submodules are not at the pins does not reproduce `docs/baselines-2026-11-29`.
 * **`atalla_cc` and PATH.** The script uses `#!/usr/bin/env python3`; outside an activated venv call it as
   `$PY aihw-ppci-compiler/atalla_cc ...`. The graph path avoids the script entirely
   (`python -m ppci atalla_cc -m atalla -S`).

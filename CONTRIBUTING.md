@@ -20,7 +20,7 @@ Layer 4: atalla-graph/codegen/c_emitter.py — emit_* + DRAMWriter + graph plumb
 
 Work bottom-up: validate Layer 1 on the emulator, then promote. Layers 1 and 2 live in the submodules and are
 optional reading; kernels added this semester started at Step 2b (static `.c` + `tests/kernels/`) and that is the
-recommended route. Paths below were checked against the pins on `main` (compiler `351b5fab`, sim `f159f0d`).
+recommended route. Paths below were checked against the 2026-11-03 pins (compiler `351b5fab`, sim `f159f0d`); the pins are now `a9f5d529` / `d3bff9d`.
 
 ## Step 0: Study `relu`
 

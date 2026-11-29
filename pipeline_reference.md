@@ -290,7 +290,7 @@ After `lower_linear_modules`: **42 nodes** — 21 emulated (5 conv, 7 relu, 3 ma
 
 The functional simulator is not cycle-accurate; every metric is a count (packets, retired instructions, SDMA bytes).
 
-Measured results are kept in one place: **`docs/baselines/README.md`** (18 runs, seed 42, compiler `351b5fab`, sim `f159f0d`), summarised with caveats in `docs/STATUS_2026-11-29.md`. Field definitions: `docs/benchmark_metrics.md`. The spring-2026 figures that used to be quoted here (BasicModule with `mul` on NumPy, AlexNetSmall cos 0.996) are superseded: at the current pins `basic` is 10 emulated / 0 NumPy with cos 1.000000 and `alexnet_small` at scale 0.01 is 21 / 0 / 4 with cos 0.999999.
+Measured results are kept in one place: **`docs/baselines-2026-11-29/README.md`** (33 runs, seed 42, compiler `a9f5d529`, sim `d3bff9d`; the 2026-11-04 set at the old pins stays in `docs/baselines/`, compared in `docs/baselines-2026-11-29/DELTA.md`), summarised with caveats in `docs/STATUS_2026-11-29.md`. Field definitions: `docs/benchmark_metrics.md`. The spring-2026 figures that used to be quoted here (BasicModule with `mul` on NumPy, AlexNetSmall cos 0.996) are superseded: at the current pins `basic` is 10 emulated / 0 NumPy with cos 1.000000 and `alexnet_small` at scale 0.01 is 21 / 0 / 4 with cos 0.999999.
 
 To reproduce a row, run `bench/run_benchmark.py` (or `run_graph.py --mode validate --seed 42 --strict-end --metrics-json ...`).
 

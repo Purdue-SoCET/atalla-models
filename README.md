@@ -32,7 +32,7 @@ schedule mode, backprop) pins an older toolchain (compiler `0df04a93`, sim `13ad
 git clone git@github.com:Purdue-SoCET/atalla-models.git
 cd atalla-models                     # main
 git submodule update --init          # pins only; never --remote
-git submodule status                 # expect 351b5fab... and f159f0db... with no leading '+'
+git submodule status                 # expect a9f5d529... and d3bff9db... with no leading '+'
 ```
 
 You need **`functional_sim`** and **`aihw-ppci-compiler`** populated for validate mode (both require a
@@ -43,14 +43,14 @@ Python: a **3.11** venv with `torch numpy pytest pydot openpyxl` and `pip instal
 
 ## What this repo produces and does not produce
 
-| Question | Answer on `main` (pins `351b5fab` / `f159f0d`) |
+| Question | Answer at pins `a9f5d529` / `d3bff9d` (2026-11-29) |
 |---|---|
 | What does `--mode validate` run? | **One program per graph node.** Each emulated node is compiled to its own AtallaC `.c`, assembled to its own `.in` (instructions + that node's DRAM image), and run on a fresh functional-sim state. Python carries activations between nodes (`activation_cache`); with `--validate-inputs chained` (default) node *i* gets the emulator output of node *i-1*. |
 | What is the reference? | The same `nn.Module` run in **BF16 PyTorch** on the host, with **seeded random weights and a seeded random input** (`--seed`, default 0; every committed baseline uses 42). There is no trained checkpoint and no stored golden tensor in this repo; a run recomputes the reference. |
-| What does a pass mean? | Without `--strict-end` the verdict is `RELAXED PASS (cos>0.95 only)` and the exit code is 0. With `--strict-end` the final output must meet cos >= 0.999, rel-L2 <= 0.02, rel-max <= 0.05. Always read the verdict together with the emulated / NumPy / passthrough node counts. |
+| What does a pass mean? | The strict end-to-end gate is the default: the final output must meet cos >= 0.999, rel-L2 <= 0.02, rel-max <= 0.05 or the run exits 1. `--relaxed-end` downgrades a strict miss with cos > 0.95 to `RELAXED PASS` (exit 0). Every run also prints a `COVERAGE` line; read the verdict together with the emulated / NumPy / passthrough counts (`--strict-coverage` exits 3 if anything ran on the host). |
 | What happens to a node with no kernel? | It is computed on the host: NumPy reference (`numpy`) or reshape-only (`passthrough`). There is **no scalar-core C fallback**; an unmapped node never runs on the simulator. |
-| What does `--mode schedule` emit? | `graph_schedule.c` (sequential `*_kernel(GlobalTile*)` calls) and `dram.bin`. On `main` this is a call list, not a runnable program: the kernel bodies in `atalla-graph/kernels/kernels.c` are stubs (`return 0`), and `atalla_cc -S graph_schedule.c` stops at `kernels/kernels.h` (`Could not find stddef.h`; measured 2026-11-29 for `basic`). |
-| Is there a whole-model program? | **Not on `main`.** PR #6 (`merge/inference-dev-into-main`, open) adds a single-program schedule mode: the whole graph as one AtallaC `main()`, run once on the functional sim and checked per node. It is one `.in` for the functional sim, not an ELF. |
+| What does `--mode schedule` emit? | `graph_schedule.c`: the whole graph as one AtallaC `main()` with the kernel sources inlined, plus `dram.bin`. `--verify-schedule` compiles it, runs it once on the functional sim and compares every node with PyTorch (measured 2026-11-29, seed 42: `basic`, `vit_micro`, `gpt2_block` pass at every node; `alexnet_small` at scale 0.01 passes at the output with one intermediate, `relu_3`, at rel-L2 0.0200424 against 0.02, printed as a warning; see `docs/schedule_verify_relu3.md`). |
+| Is there a whole-model program? | **Yes, for the functional sim** (single-program schedule mode from `inference-dev`, PR #6). It is one packetized `.in`, not an ELF, and as emitted it does not run on atalla-sim (legacy packetizer; `docs/crossref/README.md`). |
 | Is there a linked ELF for atalla-sim or RTL? | **No.** Nothing in this repo links an ELF. The ELF-producing model builders are `atalla-sim/models` and `atalla-inference` on ITaP (`basic`, `alexnet_small` at scale 0.01); see `docs/frontend_decision.md`. A flat-RAM hex made from a `.in` here has a code/data overlap at `0x3C` (`docs/flat_ram_layout_finding.md`). |
 | Timing, cycles, energy? | **None.** The functional sim counts packets, instructions and DMA bytes; `cycles` and `stalls` in `summary.json` are always `null` (`docs/benchmark_metrics.md`). |
 
@@ -158,8 +158,9 @@ python run_graph.py --model basic --mode validate --training --out-dir out/train
 
 Models (`--model`): `basic`, `alexnet_small`, `layernorm_smoke`, `vit_micro`, `gpt2_mlp`, `gpt2_attn`,
 `gpt2_block`. `load_model` returns `(model, example_input, expected_output_or_None)`.
-`--training` is supported with `--mode validate` only (the default `--mode both` raises
-`NotImplementedError` when it reaches schedule emission for a backward graph).
+`--training` works in validate and schedule mode for `basic` (measured 2026-11-29: default `--mode both`
+exits 0; `--mode schedule --verify-schedule` passes 28 of 28 comparisons at seed 42). An operator without a
+schedule adapter exits 2 with a message; `--check-schedule` lists them.
 
 
 Schedule mode prints every kernel call in graph order, including its source,
@@ -251,7 +252,9 @@ contract: `bench/ui/API_CONTRACT.md`. The same overrides work from the CLI:
 
 Measured numbers are **not** kept in this README. The table of record is
 **`docs/baselines/README.md`** (generated by `bench/build_workbook.py` from
-`docs/baselines/*/summary.json`: 18 runs, seed 42, compiler `351b5fab`, sim `f159f0d`, 2026-11-04), and
+`docs/baselines/*/summary.json`: 18 runs, seed 42, compiler `351b5fab`, sim `f159f0d`, 2026-11-04) for the old
+pins and **`docs/baselines-2026-11-29/README.md`** (33 runs, seed 42, clean tree, strict gate on every run,
+compiler `a9f5d529`, sim `d3bff9d`) for the current ones; `docs/baselines-2026-11-29/DELTA.md` compares the two, and
 `docs/STATUS_2026-11-29.md` summarises it with its caveats. Field definitions and the `summary.json`
 schema: `docs/benchmark_metrics.md`. The spring-2026 tables that used to be here (for example AlexNetSmall
 cos 0.996, FLOPs 85,559) came from an older toolchain and a different FLOP counter and must not be
