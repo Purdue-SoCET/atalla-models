@@ -7,7 +7,7 @@ End-to-end pipeline: PyTorch model → AtallaC → Atalla assembly → **atalla-
 Two **Git submodules** plus an in-tree graph frontend (not a submodule). Since Oct 2026 the compiler and
 simulator live on Purdue's GitHub Enterprise (ITaP); this repo stays on github.com.
 
-| Path | Upstream | Branch | Pin (robert / inference-dev) |
+| Path | Upstream | Branch | Pin on `main` |
 |------|----------|--------|------|
 | `aihw-ppci-compiler/` | `github.itap.purdue.edu/SoCETOrganization/aihw-ppci-compiler` | `atalla-arch` | `351b5fab` |
 | `functional_sim/` | `github.itap.purdue.edu/SoCETOrganization/atalla-functional-sim` | `main` | `f159f0d` |
@@ -15,17 +15,24 @@ simulator live on Purdue's GitHub Enterprise (ITaP); this repo stays on github.c
 
 Graph/compiler/emulator deltas are summarized in `pipeline_reference.md` §9. Setup details, versions and
 gotchas: **`docs/ENVIRONMENT.md`**. Visual map of the repo and pipeline: **`docs/REPO_GUIDE.md`**.
+End-of-semester status, requirements versus delivered, and limitations: **`docs/STATUS_2026-11-29.md`**.
+Which graph front-end is which (FX here, MLIR on ITaP, FX copies in atalla-sim / atalla-inference):
+**`docs/frontend_decision.md`**.
 
-**Branches:** `main` (shared integration; its old sim pin `ef513d0b` is dangling after the ITaP move),
-`inference-dev` (inference pipeline), `robert` (this semester's working branch: training path, benchmark
-harness, kernel suite, docs).
+**Branches:** `main` is the branch to clone; since the 2026-11-16 merge (PR #3) it carries the harness,
+GPT-2 blocks, kernel suite, workbench and docs, and its submodule pins resolve on ITaP. `robert` has the
+same tree as `main` and is kept only for history. `inference-dev` (multi-tiling team: single-program
+schedule mode, backprop) pins an older toolchain (compiler `0df04a93`, sim `13ad7e5`); its merge into
+`main` is PR #6, open as of 2026-11-29. The pins are dated 2026-11-03 and are behind the ITaP heads
+(compiler `atalla-arch` `a9f5d529`, sim `main` `d3bff9d` on 2026-11-29); see "Upstream `lw.vi` change" below.
 
 ## Clone and submodules
 
 ```bash
 git clone git@github.com:Purdue-SoCET/atalla-models.git
-cd atalla-models && git checkout robert
+cd atalla-models                     # main
 git submodule update --init          # pins only; never --remote
+git submodule status                 # expect 351b5fab... and f159f0db... with no leading '+'
 ```
 
 You need **`functional_sim`** and **`aihw-ppci-compiler`** populated for validate mode (both require a
@@ -33,6 +40,29 @@ Purdue ITaP login over ssh). The nested `aihw-ppci-compiler/functional_sim` copy
 
 Python: a **3.11** venv with `torch numpy pytest pydot openpyxl` and `pip install -e aihw-ppci-compiler`
 (never `-r requirements.txt`). Homebrew python 3.14 does not work. See `docs/ENVIRONMENT.md`.
+
+## What this repo produces and does not produce
+
+| Question | Answer on `main` (pins `351b5fab` / `f159f0d`) |
+|---|---|
+| What does `--mode validate` run? | **One program per graph node.** Each emulated node is compiled to its own AtallaC `.c`, assembled to its own `.in` (instructions + that node's DRAM image), and run on a fresh functional-sim state. Python carries activations between nodes (`activation_cache`); with `--validate-inputs chained` (default) node *i* gets the emulator output of node *i-1*. |
+| What is the reference? | The same `nn.Module` run in **BF16 PyTorch** on the host, with **seeded random weights and a seeded random input** (`--seed`, default 0; every committed baseline uses 42). There is no trained checkpoint and no stored golden tensor in this repo; a run recomputes the reference. |
+| What does a pass mean? | Without `--strict-end` the verdict is `RELAXED PASS (cos>0.95 only)` and the exit code is 0. With `--strict-end` the final output must meet cos >= 0.999, rel-L2 <= 0.02, rel-max <= 0.05. Always read the verdict together with the emulated / NumPy / passthrough node counts. |
+| What happens to a node with no kernel? | It is computed on the host: NumPy reference (`numpy`) or reshape-only (`passthrough`). There is **no scalar-core C fallback**; an unmapped node never runs on the simulator. |
+| What does `--mode schedule` emit? | `graph_schedule.c` (sequential `*_kernel(GlobalTile*)` calls) and `dram.bin`. On `main` this is a call list, not a runnable program: the kernel bodies in `atalla-graph/kernels/kernels.c` are stubs (`return 0`), and `atalla_cc -S graph_schedule.c` stops at `kernels/kernels.h` (`Could not find stddef.h`; measured 2026-11-29 for `basic`). |
+| Is there a whole-model program? | **Not on `main`.** PR #6 (`merge/inference-dev-into-main`, open) adds a single-program schedule mode: the whole graph as one AtallaC `main()`, run once on the functional sim and checked per node. It is one `.in` for the functional sim, not an ELF. |
+| Is there a linked ELF for atalla-sim or RTL? | **No.** Nothing in this repo links an ELF. The ELF-producing model builders are `atalla-sim/models` and `atalla-inference` on ITaP (`basic`, `alexnet_small` at scale 0.01); see `docs/frontend_decision.md`. A flat-RAM hex made from a `.in` here has a code/data overlap at `0x3C` (`docs/flat_ram_layout_finding.md`). |
+| Timing, cycles, energy? | **None.** The functional sim counts packets, instructions and DMA bytes; `cycles` and `stalls` in `summary.json` are always `null` (`docs/benchmark_metrics.md`). |
+
+Model shapes behind every number in `docs/baselines/`:
+
+| Model | Shape | Note |
+|---|---|---|
+| `basic` | `BasicModule(dim=32, depth=2)`, input 1x32 | smoke model |
+| `alexnet_small` | `AlexNetSmall(scale=0.01, num_classes=10)`, input 1x3x32x32 | channel-scaled AlexNet, **not** torchvision AlexNet. Baselines are scale 0.01 only; see `docs/STATUS_2026-11-29.md` for larger scales |
+| `layernorm_smoke` | `LayerNormSmoke(dim=32)`, input 1x32 | |
+| `vit_micro` | `ViTMicro(dim=32, n_tokens=32)`, input 1x32x32 | 1 head; fused attention kernel exists for N=32, D=32 only |
+| `gpt2_mlp`, `gpt2_attn`, `gpt2_block` | N=32 tokens, D=32, 1 head, MLP hidden 128, input 32x32 | GPT-2-style blocks sized to one 32-wide tile. **Not GPT-2 Small** (D=768, 12 heads) |
 
 
 ## Pipeline flow
@@ -80,12 +110,14 @@ atalla-models/
         kernels/               AtallaC generators (*.py) + static reference kernels (*.c)
         model/                 basic.py, alexnet_small.py, layernorm_smoke.py, vit_micro.py, ...
         scripts/               generate_schedule.py, golden/regression harnesses
-        tests/                 CPU graph-capture tests (pytest)
+        tests/                 graph-capture, backward and override tests (need functional_sim); test_frontend_nosim.py (torch only)
         run_graph.py           validate | schedule | both, --training
     tests/kernels/             Standalone kernel suite (compile -> spill check -> assemble -> sim -> golden)
     run_kernel_tests.sh        Runner for tests/kernels (uses the venv)
-    bench/                     run_benchmark.py (harness), build_workbook.py (xlsx)
-    docs/                      REPO_GUIDE, ENVIRONMENT, benchmark_metrics, baselines/, flat_ram_layout_finding
+    bench/                     run_benchmark.py (harness), build_workbook.py (xlsx), ui/ (workbench), test_run_benchmark.py
+    docs/                      STATUS_2026-11-29, REPO_GUIDE, ENVIRONMENT, benchmark_metrics, frontend_decision, baselines/,
+                               flat_ram_layout_finding, sprint-1-*/ sprint-2-*/ (evidence), senior-design-* (proposal, roadmap)
+    .github/workflows/         tests.yml (pure-Python tests only)
     functional_sim/            Submodule (emulator + build.py + build_compiler + merged_in_to_ram_hex.py)
     aihw-ppci-compiler/        Submodule (ppci / atalla_cc / packetizer)
     pipeline_reference.md      Technical deep-dive
@@ -97,9 +129,9 @@ atalla-models/
 ```bash
 cd atalla-graph
 
-python run_graph.py --model basic --mode validate
-python run_graph.py --model alexnet_small --mode validate --scale 0.01
-
+python run_graph.py --model basic --mode validate --strict-end
+python run_graph.py --model alexnet_small --mode validate --scale 0.01 --seed 42 --strict-end
+python run_graph.py --model gpt2_block --mode validate --seed 42 --strict-end
 
 python run_graph.py --model basic --mode schedule --out-dir out/graph
 
@@ -109,16 +141,23 @@ python run_graph.py --model alexnet_small --mode validate --metrics-json metrics
 python run_graph.py --model basic --mode validate --training --out-dir out/train
 ```
 
-Models: `basic`, `alexnet_small`, `layernorm_smoke`, `vit_micro` (`load_model` returns
-`(model, example_input, expected_output_or_None)`; names not yet re-registered raise `Unknown model`).
+Models (`--model`): `basic`, `alexnet_small`, `layernorm_smoke`, `vit_micro`, `gpt2_mlp`, `gpt2_attn`,
+`gpt2_block`. `load_model` returns `(model, example_input, expected_output_or_None)`.
+`--training` is supported with `--mode validate` only (the default `--mode both` raises
+`NotImplementedError` when it reaches schedule emission for a backward graph).
 
 ### Tests
 
 ```bash
-python -m pytest atalla-graph/tests -q     # graph capture, CPU only
-python -m pytest tests/kernels -q          # standalone kernels on the emulator (~15-25 s)
+python -m pytest atalla-graph/tests -q     # graph front-end + overrides; needs the functional_sim submodule
+python -m pytest tests/kernels -q          # standalone kernels on the emulator (~35 s); needs both submodules
+python -m pytest atalla-graph/tests/test_frontend_nosim.py bench/test_run_benchmark.py -q   # torch only
 ./run_kernel_tests.sh avgpool              # one kernel, verbose
 ```
+
+Counts measured on 2026-11-29 at the pins are in `docs/ENVIRONMENT.md` section 4. CI
+(`.github/workflows/tests.yml`) runs only the last line, because the submodules are on ITaP and a
+github.com runner cannot fetch them; the emulator-backed suites are run locally.
 
 ### Benchmark harness
 
@@ -148,69 +187,39 @@ then export the run to `output/runs/<run>.xlsx` and rebuild `output/Atalla_Bench
 contract: `bench/ui/API_CONTRACT.md`. The same overrides work from the CLI:
 `run_graph.py --overrides ov.json --progress-jsonl progress.jsonl`.
 
-> **Pending upstream change:** the compiler/sim `investigate-weight-load-order` branches flip `lw.vi`
-> weight loading to last-to-first. When the submodule pins move past that, reverse the weight loop in
-> `atalla-graph/kernels/gemm.py` or every GEMM-backed layer fails validation.
+> **Upstream `lw.vi` change (merged upstream 2026-11-11, not adopted on `main`):** the compiler
+> (`atalla-arch`) and functional sim (`main`) now load systolic weights with `lw.vi` last-to-first.
+> `main`'s pins predate that change and `atalla-graph/kernels/gemm.py` still pushes weights first-to-last.
+> Consequences: (1) do not hand GEMM/conv programs built from `main` to atalla-sim or RTL, their outputs
+> come back column-reversed; (2) moving the submodule pins past the change requires reversing the weight
+> loop in `gemm.py`, otherwise every GEMM-backed layer (conv/linear/matmul) fails validation.
 
-## Validation snapshot (representative)
+## Results and metrics
 
-| Model | Emulated | NumPy | Passthrough | End-to-end cos sim |
-|-------|----------|-------|-------------|-------------------|
-| BasicModule (dim=32, depth=2) | 9 | 1 (`mul`) | 1 | ≈ **0.99999** |
-| AlexNetSmall (`scale=0.01`) | 21 | 0 | 4 | ≈ **0.996** |
+Measured numbers are **not** kept in this README. The table of record is
+**`docs/baselines/README.md`** (generated by `bench/build_workbook.py` from
+`docs/baselines/*/summary.json`: 18 runs, seed 42, compiler `351b5fab`, sim `f159f0d`, 2026-11-04), and
+`docs/STATUS_2026-11-29.md` summarises it with its caveats. Field definitions and the `summary.json`
+schema: `docs/benchmark_metrics.md`. The spring-2026 tables that used to be here (for example AlexNetSmall
+cos 0.996, FLOPs 85,559) came from an older toolchain and a different FLOP counter and must not be
+compared with the current rows.
 
-
-## Performance metrics (poster / roofline)
-
+To produce a row:
 
 ```bash
-cd atalla-graph
-python run_graph.py --model basic --mode validate --metrics-json metrics_basic.json
-python run_graph.py --model alexnet_small --mode validate --metrics-json metrics_alexnet.json
+python bench/run_benchmark.py --model alexnet_small --scale 0.01 --seed 42 --tag my-run --extra-args="--strict-end"
+python bench/build_workbook.py     # regenerates docs/baselines/README.md and the workbook
 ```
 
-Each emulated layer gets a row in `kernel_metrics`; the file also contains `aggregate_metrics` over **all** emulated layers. Tables below used **fixed seeds** (`torch`/`numpy` 42), **`scale=0.01`** for AlexNetSmall, current `main` submodules.
-
-### Metrics from Akshath
-
-| Metric | Meaning |
-|--------|---------|
-| **Static VLIW slot efficiency (scheduled)** | `sched_slots_filled / (sched_packets × 4)` from `build_compiler` packets. Measures how full each **4-slot** issue row is in the **static** `.in` program. |
-| **Non-empty packet efficiency** | Same numerator; denominator uses only packets with **≥1** non-`nop` issue (excludes scheduler padding rows). Reported as `aggregate_static_slot_efficiency_nonempty`. |
-| **Dynamic slot efficiency** | `instructions_retired / (emu_packets × 4)` from the functional model (counts what actually retired). Loops / control flow differ from static schedule. |
-| **Bytes loaded / written** | BF16 traffic counted on **SDMA loads** (`scpad.ld`) and **stores** (`scpad.st`) in the emulator (2 bytes per element moved). Does not yet count every scalar/GMEM path. |
-| **FLOPs (`flops_total`)** | Emulator counters: vector ALU + matmul contributions (approximate; use for relative comparisons). |
-| **Arithmetic intensity** | `flops_total / (bytes_loaded + bytes_written)` after the layer run (“roofline-style” bytes moved for modeled DMA). **`arithmetic_intensity_loads`** uses **loads only** in the denominator. |
-| **`sched_slot_histogram`** | Count of scheduled packets by **number of filled slots** (0–4). Explains padding-heavy schedules. |
-
-### What these enable
-
-- **Kernel comparison:** same op with handwritten `build_*.py` vs ppci output — compare static slot efficiency and bytes moved.
-- **Tiling comparison:** baseline vs pipelined / different tile sizes — watch total bytes and intensity.
-- **Per-layer insight:** e.g. large **conv** tiles should show high byte traffic; **matmul** depth shows in FLOPs vs bytes.
-
-### Full model aggregates
-
-| Model | Emul. layers | Static slot η (all pkts) | Static slot η (non-empty) | Dynamic slot η | Bytes L / W | Total bytes | FLOPs (cnt) | AI (FLOP/B) |
-|-------|--------------|-------------------------|----------------------------|----------------|-------------|-------------|-------------|-------------|
-| BasicModule | 9 | 0.037 | **0.269** | 0.063 | 7168 / 576 | 7744 | 1528 | 0.20 |
-| AlexNetSmall (`scale=0.01`) | 21 | 0.043 | **0.271** | 0.097 | 94196 / 9276 | 103472 | 85559 | 0.83 |
-
-### Per-layer samples (same runs)
-
-| Node (model) | Op | Static slot η | Bytes load / store | FLOPs | AI (FLOP/B) |
-|--------------|-----|---------------|--------------------|-------|-------------|
-| `matmul` (Basic) | matmul | 0.042 | 2176 / 64 | 278 | 0.12 |
-| `relu` (Basic) | relu | 0.051 | 64 / 64 | 159 | 1.24 |
-| `add` (Basic) | add | 0.027 | 128 / 64 | 94 | 0.49 |
-| `conv2d` (AlexNetSmall) | conv | 0.042 | 59072 / 2048 | 50504 | 0.83 |
-
+or, without the harness, `run_graph.py ... --metrics-json m.json` (raw per-layer `kernel_metrics` and
+`aggregate_metrics`). All values are functional-simulator counts (packets, retired instructions, SDMA
+bytes); none is a time.
 
 ## Design notes
 
 - **Decoupled Architecture (Operation Without Kernels):** `atalla-models` operates independently of custom kernel compilation. Any op without a custom AtallaC kernel or marked `skip_emulator = True` automatically falls back to PyTorch/NumPy reference passthrough, allowing models to validate end-to-end without custom kernels.
-- **Standalone C Goldens:** Kernels are developed as standalone `.c` files with vector intrinsics and 0 stack spills, verified independently against NumPy goldens on `atalla-functional-sim`, and designed to be ported directly to the native C++ MLIR compiler (`atalla-graph`).
-- **Compiler path for compute ops.** Conv, Linear, Matmul, ReLU, Softmax, MaxPool, Add go through AtallaC → ppci → `build_compiler` → emulator. **`mul`** on the basic module may still use a NumPy fallback unless a kernel is added.
+- **Standalone C Goldens:** Newer kernels are developed as standalone `.c` files with vector intrinsics and 0 stack spills in the loop, verified independently against NumPy goldens on `atalla-functional-sim` (`tests/kernels/`). The ITaP MLIR `atalla-graph` has its own runtime kernels and does not consume these files today (`docs/frontend_decision.md`).
+- **Compiler path for compute ops.** Conv, Linear, Matmul, ReLU, Softmax, MaxPool, Add, Mul, LayerNorm, GELU (opt-in), fused SDPA (opt-in) and the training ops go through AtallaC → ppci → `build_compiler` → emulator. `basic` runs with 10 emulated nodes and no NumPy node.
 - **Passthrough ops** (flatten, transpose, dropout at inference): reshapes only — no `.in` file.
 - **Graph owns `.data`.** `DRAMWriter` (ADDR_TABLE at `0x3C`) + `render_testfile()`; see `pipeline_reference.md` §6.2. The instruction section starts at 0 and overlaps `0x3C` in a flat RAM image; see `docs/flat_ram_layout_finding.md` before handing `.in` files to RTL.
 - **Per-layer emulator run.** Fresh emulator state per layer; `activation_cache` passes BF16-aligned activations.

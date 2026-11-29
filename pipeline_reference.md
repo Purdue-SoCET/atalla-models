@@ -29,7 +29,7 @@ PyTorch nn.Module
 
 ```
 PATH 1: HAND-WRITTEN ASSEMBLY (ground truth, standalone validation)
-  build_relu.py ──► encode + DRAMWriter ──► complete .in ──► functional_sim
+  kernels/build_relu.py ──► encode + DRAMWriter ──► complete .in ──► functional_sim
 
 PATH 2: C COMPILER (primary graph pipeline)
   c_emitter.py ──► .c kernel ──► ppci ──► .s ──► build_compiler ──► instruction section
@@ -94,8 +94,9 @@ DRAM addresses start at `0x1000`, 2KB-aligned. `0x00`–`0x3C` reserved for ADDR
 | softmax | `emit_softmax` | On-chip |
 | maxpool | `emit_maxpool` | On-chip (vertical max) |
 | add | `emit_add` | On-chip (dual scratchpad) |
-| mul | `emit_mul` | NumPy fallback |
-| adaptive_avg_pool | `emit_adaptive_avg_pool` | NumPy fallback |
+| mul | `emit_mul` | On-chip |
+| layernorm, gelu (opt-in), atalla_sdpa (opt-in flash kernel), threshold_backward, sum_dim, mse_loss, mse_loss_backward | `emit_<op>` | On-chip; GELU and SDPA default to the NumPy reference unless `ATALLA_GELU_KERNEL` / `ATALLA_SDPA_FLASH` is set |
+| adaptive_avg_pool | no kernel | NumPy reference |
 
 Each `emit_*` returns a `LayerEmission` with: `c_source` (AtallaC), `dram` (DRAMWriter with config + tensors), `output_addr`, `output_elements`.
 
@@ -149,7 +150,7 @@ CLI: `--model {basic,alexnet_small,layernorm_smoke,vit_micro}`, `--mode {validat
 - **Stack frame overflow**: Many live vectors exceed 12-bit offset range. Workaround: reduce live vector count.
 - **No vector SQRT / shift.vi**: Only scalar `sqrt()` works. Blocks vector-width ops.
 - **Config loads**: newer kernels read the table through a pointer (`int* cfg_ptr = (int*)60; *(cfg_ptr + n)`) and end with `atalla_halt()`; older generators still use `asm("lw_s ...")` / `asm("halt")`.
-- **Weight-load order (pending)**: the `investigate-weight-load-order` branches flip `lw.vi` to last-to-first; `kernels/gemm.py` must reverse its weight loop when the pins move.
+- **Weight-load order (merged upstream 2026-11-11, not adopted at these pins)**: compiler `atalla-arch` and functional_sim `main` flipped `lw.vi` to last-to-first; `kernels/gemm.py` still loads first-to-last and must reverse its weight loop when the pins move. GEMM/conv programs built at the current pins are column-reversed on atalla-sim and RTL.
 
 ---
 
@@ -205,8 +206,8 @@ Three levels, validated bottom-up:
 
 | Level | Location | Purpose |
 |-------|----------|---------|
-| Ground truth | `functional_sim/build_*.py` | Hand-written asm + DRAMWriter data, run on emulator |
-| Reference C | `aihw-ppci-compiler/atalla_tests/kernels/*.c` | AtallaC with intrinsics, compiled via ppci |
+| Ground truth | `functional_sim/kernels/build_*.py` | Hand-written asm + DRAMWriter data, run on emulator |
+| Reference C | `aihw-ppci-compiler/test_validation_kernels/*.c` (compiler CI kernels), `atalla-graph/kernels/*.c` (this repo, tested by `tests/kernels/`) | AtallaC with intrinsics, compiled via ppci |
 | Generators | `atalla-graph/kernels/*.py` | Parameterized AtallaC for arbitrary tensor shapes |
 
 ### GEMM Algorithm (used by conv, linear, matmul)
@@ -285,15 +286,11 @@ After `lower_linear_modules`: **42 nodes** — 21 emulated (5 conv, 7 relu, 3 ma
 
 ## 8. Validation Results
 
-The functional simulator is not cycle-accurate. For **poster / roofline metrics** (static vs dynamic VLIW slot efficiency, SDMA bytes moved, FLOP counters, arithmetic intensity, per-layer histograms), run `run_graph.py --mode validate --metrics-json …` and see **`README.md` § Performance metrics (poster / roofline)**.
+The functional simulator is not cycle-accurate; every metric is a count (packets, retired instructions, SDMA bytes).
 
-### BasicModule (dim=32, depth=2)
+Measured results are kept in one place: **`docs/baselines/README.md`** (18 runs, seed 42, compiler `351b5fab`, sim `f159f0d`), summarised with caveats in `docs/STATUS_2026-11-29.md`. Field definitions: `docs/benchmark_metrics.md`. The spring-2026 figures that used to be quoted here (BasicModule with `mul` on NumPy, AlexNetSmall cos 0.996) are superseded: at the current pins `basic` is 10 emulated / 0 NumPy with cos 1.000000 and `alexnet_small` at scale 0.01 is 21 / 0 / 4 with cos 0.999999.
 
-Typical run: **9** emulated layers, **1** NumPy (`mul`), **1** passthrough; end-to-end cosine **≈0.99999** (BF16 + depth).
-
-### AlexNetSmall (scale=0.01)
-
-**21** emulated, **0** NumPy compute ops, **4** passthrough reshapes; end-to-end cosine **≈0.996** with accumulated BF16 error across conv + FC stack. Run `run_graph.py --mode validate` for exact metrics (`max_diff`, per-node cos).
+To reproduce a row, run `bench/run_benchmark.py` (or `run_graph.py --mode validate --seed 42 --strict-end --metrics-json ...`).
 
 ---
 
@@ -307,19 +304,19 @@ Typical run: **9** emulated layers, **1** NumPy (`mul`), **1** passthrough; end-
 | `functional_sim/` | `github.itap.purdue.edu/SoCETOrganization/atalla-functional-sim` | `main` | `f159f0d` |
 | `atalla-graph/` | in-tree (originally derived from Vihaan's graph code; the ITaP `SoCETOrganization/atalla-graph` is his separate C++/MLIR rewrite, not an upstream of this directory) | — | — |
 
-`atalla-models` itself remains at `github.com/Purdue-SoCET/atalla-models` (`main`, `inference-dev`, `robert`).
+`atalla-models` itself remains at `github.com/Purdue-SoCET/atalla-models`. Clone `main`; `robert` has the same tree, `inference-dev` pins an older toolchain (see `README.md`).
 
 ### Compiler (`aihw-ppci-compiler`)
 
 - `ppci/arch.py` minor guard change
-- additive: `atalla_tests/kernels/` reference C kernels + validation scripts
+- reference C kernels and their validation script live in `test_validation_kernels/` (`run_kernel_validation.py`); `atalla_tests/` holds compiler unit programs only
 
 ### Emulator (`functional_sim`) — [atalla-functional-sim](https://github.com/Purdue-SoCET/atalla-functional-sim)
 
 Developed in lockstep with this repo; consumed as a **submodule** at `functional_sim/` (no longer copied from the full `atalla` monorepo in-tree).
 
 - **Memory / ISA fidelity:** BF16 GMEM linear access vs spill slots, mask register file, GEMM weight lifecycle, SDMA metadata, stack placement.
-- **Tooling:** `build.py` (assembler + `DRAMWriter` + `emit_sdma_metadata_asm`), `build_compiler.py` (scheduler/encoder), `instruction_latency.py`, assorted `build_*.py` references, `validate_and_benchmark.py`, `validate_build_generators.py`.
+- **Tooling:** `build.py` (assembler + `DRAMWriter` + `emit_sdma_metadata_asm`), `build_compiler.py` (scheduler/encoder), `instruction_latency.py`, `kernels/build_*.py` references, `collect_kernel_metrics.py`, `experiments/` (GEMM and metrics studies).
 - **Docs:** `ASSEMBLY_SYNTAX.md` (VM `vreg.ld`/`st` 5-operand form, 3-operand SDMA, etc.).
 
 ### Graph (`atalla-graph`)
@@ -342,6 +339,8 @@ Developed in lockstep with this repo; consumed as a **submodule** at `functional
 - **Benchmark harness:** `bench/run_benchmark.py` / `bench/build_workbook.py`, schema `docs/benchmark_metrics.md`, baselines under `docs/baselines/`. Timing fields are placeholders until a cycle model exists.
 - **RTL hand-off:** code/data overlap in the flat image (`docs/flat_ram_layout_finding.md`) needs an answer from the simulator/RTL owners on memory model and packet width.
 
-- **`mul` kernel:** last common NumPy fallback on **BasicModule**; not required for AlexNetSmall.
+- **Remaining host fallbacks:** GELU (default; opt-in kernel), the default SDPA reference in ViT Micro, and `adaptive_avg_pool`. `mul` runs on the emulator; `basic` has no NumPy node.
+- **Toolchain age:** pins are from 2026-11-03; the upstream `lw.vi` order change is not adopted (section 3.3).
+- **No whole-model program or ELF on `main`:** see `README.md` "What this repo produces and does not produce".
 - **Opcode / mnemonic drift:** keep `ppci` `opcode_table.py` and `functional_sim` `opcode_table.py` in sync when adding instructions; watch for historical `sltu.bf` / `sqrt.bf` style collisions in older notes.
 - **Compiler limits:** stack frame / live-vector pressure; large immediates still often need `li_s` asm patterns (see `kernels/common.py`).
