@@ -87,3 +87,53 @@ def test_expected_op_mix():
     assert ops["alexnet_small"]["conv"] == 5 and ops["alexnet_small"]["maxpool"] == 3
     assert ops["gpt2_block"]["layernorm"] == 2 and ops["gpt2_block"]["softmax"] == 1
     assert ops["gpt2_block"]["gelu"] == 1
+
+
+def _plan(model, shape):
+    torch.manual_seed(0)
+    gm = symbolic_trace(model.bfloat16().eval())
+    gm = lower_linear_modules(gm)
+    ShapeProp(gm).propagate(torch.randn(*shape).bfloat16())
+    return plan_tiles(normalize_ops(gm))
+
+
+def test_softmax_planner_by_row_length():
+    """Rows up to 1024 on the last axis are planned for the simulator (wide-row kernel)."""
+    from model.gpt2_block import GPT2AttnBlock
+
+    for tokens, on_sim in ((32, True), (64, True), (128, True)):
+        gm = _plan(GPT2AttnBlock(n_tokens=tokens, dim=32), (tokens, 32))
+        sm = [n for n in gm.graph.nodes if n.meta.get("atalla_op") == "softmax"]
+        assert len(sm) == 1
+        p = sm[0].meta["tile_config"].params
+        assert p["row_len"] == tokens and p["num_rows"] == tokens
+        assert p["use_numpy"] is (not on_sim)
+
+    class Wide(torch.nn.Module):
+        def __init__(self, dim):
+            super().__init__()
+            self.dim = dim
+
+        def forward(self, x):
+            return torch.softmax(x, dim=self.dim)
+
+    too_long = [n for n in _plan(Wide(-1), (2, 1056)).graph.nodes if n.meta.get("atalla_op") == "softmax"][0]
+    assert too_long.meta["tile_config"].params["use_numpy"] is True
+    assert "1024" in too_long.meta["tile_config"].params["numpy_reason"]
+    first_axis = [n for n in _plan(Wide(0), (64, 4)).graph.nodes if n.meta.get("atalla_op") == "softmax"][0]
+    assert first_axis.meta["tile_config"].params["use_numpy"] is True
+
+
+def test_gpt2_stack_and_sized_models_plan():
+    from model.gpt2_block import GPT2Stack
+    from model.vit_micro import ViTMicro
+
+    gm = _plan(GPT2Stack(n_blocks=2, n_tokens=64, dim=64), (64, 64))
+    ops = Counter(n.meta.get("atalla_op") for n in gm.graph.nodes if n.meta.get("atalla_op"))
+    assert ops["layernorm"] == 4 and ops["softmax"] == 2 and ops["gelu"] == 2
+    mm = [n.meta["tile_config"].params for n in gm.graph.nodes if n.meta.get("atalla_op") == "matmul"]
+    assert {(p["M"], p["N"], p["K"]) for p in mm} == {(64, 64, 64), (64, 256, 64), (64, 64, 256)}
+
+    gm = _plan(ViTMicro(dim=64, n_tokens=128), (1, 128, 64))
+    ln = [n.meta["tile_config"].params for n in gm.graph.nodes if n.meta.get("atalla_op") == "layernorm"]
+    assert [(p["M"], p["D"], p["use_numpy"]) for p in ln] == [(128, 64, False)] * 2
