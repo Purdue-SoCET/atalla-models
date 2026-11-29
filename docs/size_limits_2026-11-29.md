@@ -203,6 +203,8 @@ Before the fixes, same command on the same branch point (6b9a8fe), for compariso
 | Model | Size | Flags | Verdict | cos | rel-L2 | FLOPs | Static / dyn packets | E / N / P | Compile / sim CPU s |
 |---|---|---|---|---|---|---|---|---|---|
 | gpt2_block | N=32 D=32 H=128 x2 | --blocks 2 | PASS | 0.999992 | 0.0041 | 1,980,314 | 7,560 / 99,192 | 42 / 2 / 14 | 30 / 3 |
+| gpt2_block | N=128 D=256 H=1024 | --tokens 128 --dim 256 ATALLA_GELU_KERNEL=tanh | PASS | 0.999994 | 0.0034 | 228,150,668 | 4,176 / 6,589,437 | 22 / 0 / 7 | 19 / 169 |
+| gpt2_block | N=64 D=64 H=256 x2 | --tokens 64 --dim 64 --blocks 2 | PASS | 0.999991 | 0.0041 | 15,454,344 | 7,742 / 560,500 | 42 / 2 / 14 | 31 / 15 |
 <!-- SWEEPS-END -->
 
 <!-- LEGAL-BEGIN -->
