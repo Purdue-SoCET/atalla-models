@@ -79,6 +79,7 @@ from codegen.kernel_schedule import schedule_issues
 from codegen.schedule_ops import op_for
 from codegen.c_emitter import (
     emit_node, render_in_file, compile_and_assemble, LayerEmission, _to_bf16_array,
+    gemm_crop_result,
     has_emitter,
 )
 from codegen.dram_builder import extract_input_data
@@ -1308,17 +1309,24 @@ def run_validate(
             continue
 
         # Compile + emulate
+        _t_compile = time.time()
         compile_and_assemble(emission, out_dir, node.name)
         in_file = f"{out_dir}/{node.name}.in"
         Path(in_file).write_text(render_in_file(emission))
+        _compile_s = time.time() - _t_compile
 
         if verbose:
             print(f"  [{node.name}] {atalla_op} -> emulator "
                   f"(0x{emission.output_addr:X}, {emission.output_elements} elems)...",
                   end=" ", flush=True)
 
+        _t_sim = time.time()
         mem, eu = _run_emulator(in_file, out_dir, node.name)
+        _sim_s = time.time() - _t_sim
         result = _read_bf16(mem, emission.output_addr, emission.output_elements)
+        if getattr(emission, "gemm_crop", None) is not None:
+            # GEMM C is stored on a padded (Mp, Np) tile grid; keep the logical (M, N).
+            result = gemm_crop_result(result, emission.gemm_crop)
 
         if emission.output_shape is not None:
             try:
@@ -1388,6 +1396,10 @@ def run_validate(
             "arithmetic_intensity_loads": float(pm.get("arithmetic_intensity_loads", 0.0)),
             "kernel_variant": dec.variant,
             "reason": dec.reason,
+            # Host wall time (seconds): AtallaC -> asm -> packets -> .in text, and the
+            # functional-simulator run (image load + execute + state dumps).
+            "host_compile_s": round(_compile_s, 3),
+            "host_sim_s": round(_sim_s, 3),
         }
         km.update(emission.layer_metrics)
         if ref is not None:

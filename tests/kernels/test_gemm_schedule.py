@@ -185,21 +185,13 @@ def _sim_child(M: int, N: int, K: int, sched: str, a_path: str, w_path: str, out
 
     A = np.load(a_path)
     W = np.load(w_path)
-    ks = ce._gemm_k_stride(K)
-    A_GMEM = 0x1000
-    W_GMEM = A_GMEM + ce._align_data(M * ks * 2)
-    C_GMEM = W_GMEM + ce._align_data(N * ks * 2)
-    Z_GMEM = C_GMEM + M * N * 2
-
-    img = ce.DRAMWriter()
-    ce._write_gemm_params(img, A_GMEM, W_GMEM, C_GMEM, M, N, K, Z_GMEM)
-    ce._write_matrix(img, A_GMEM, ce._padded_gemm_a(A, K), M, ks)
-    ce._write_gemm_rhs_weight(img, W_GMEM, W)
-    ce._write_zeros(img, C_GMEM, M * N)
-    ce._write_zeros(img, Z_GMEM, ce.TILE)
+    # Same image builder emit_conv / emit_linear / emit_matmul use: operands on a
+    # padded (Mp, Np) tile grid, kernel generated for the padded extents.
+    img, C_GMEM, crop = ce._gemm_image(A, W, M, N, K)
+    Mp, Np = crop[0], crop[1]
 
     em = ce.LayerEmission()
-    em.c_source = gemm_c(M, N, K, schedule=sched)
+    em.c_source = gemm_c(Mp, Np, K, schedule=sched)
     em.dram = img
     tag = f"gemm_{sched}_{M}x{N}x{K}"
     work = Path(out_dir)
@@ -208,8 +200,10 @@ def _sim_child(M: int, N: int, K: int, sched: str, a_path: str, w_path: str, out
     in_path = work / f"{tag}.in"
     in_path.write_text(ce.render_in_file(em))
     mem, EU = run_graph._run_emulator(str(in_path), str(work), tag)
-    C = run_graph._read_bf16(mem, C_GMEM, M * N).reshape(M, N)
+    raw = run_graph._read_bf16(mem, C_GMEM, Mp * Np)
+    C = ce.gemm_crop_result(raw, crop)
     np.save(work / "C.npy", C)
+    np.save(work / "C_raw.npy", raw.reshape(Mp, Np))
     perf = dict(EU.perf_metrics.metrics) if hasattr(EU, "perf_metrics") else {}
     (work / "perf.json").write_text(json.dumps({k: v for k, v in perf.items()
                                                 if isinstance(v, (int, float))}))
