@@ -188,3 +188,51 @@ a7f2209, compiler 4830deaa, functional sim d3bff9d), same seed-42 inputs, same t
 ATALLA_SIM_ROOT=<atalla-sim a7f2209 checkout> cycle_sim/run_matrix.sh cycle_runs/sim_a7f2209_merged/programs
 python cycle_sim/analyze_matrix.py cycle_runs/sim_a7f2209_merged/programs
 ```
+
+## 9. Packet legality check and the stall-row experiment (2026-11-29, branch close/legal-packets)
+
+**Were these cycle programs legal packets?** Yes, in every section of this document. atalla-sim compiles
+`gemm.c` with its own compiler and `-p` (the compiler packetizer); the legacy `schedule_program` packetizer
+that the functional-sim baselines used until today was never in this path. Switching the atalla-models default
+to the compiler packetizer (`docs/packet_legality.md`) therefore does not change these programs. Checked by
+regenerating and rerunning all six on this branch, atalla-sim a7f2209 (compiler 4830deaa, functional sim
+d3bff9d), same seed-42 inputs: `gemm.c`, the inputs and the packetized `prog.s` are byte-identical to
+`cycle_runs/sim_a7f2209_merged/`, and all 18 `-O0` cycle counts of section 8 reproduce exactly. `-O2` was
+rerun too: 20,426 / 20,343 / 16,457 (128x32x32) and 20,426 / 18,112 / 19,868 (32x32x128) cycles for
+baseline / double_buffer / weight_stationary, with only double_buffer computing the right values, as before (`-O2` builds are not reproducible to
+the cycle: `cycle_runs/sim_a7f2209_merged` has 16,500 where this build has 16,457).
+
+**Stall rows.** The compiler packetizer writes an all-NOP packet for every cycle it waits on a producer's
+latency (165 to 173 of the 430 to 438 static packets in these programs). The RTL does not need them: decode 2
+holds a packet until its sources are ready. With those packets removed from the packetized assembly before
+atalla-sim assembles it (`ATALLA_CYCLE_STRIP_STALL_ROWS=1`, `cycle_sim/run_atalla_sim.py`), every remaining
+packet unchanged:
+
+| shape (MxNxK) | schedule | stall rows kept: default | rtl_like | warm | stall rows removed: default | Δ vs kept | Δ vs baseline | rtl_like | warm | packets fetched kept -> removed |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| 128x32x32 | baseline | 38,411 | 38,675 | 37,557 | 33,890 | -11.8% |  | 33,890 | 33,589 | 22,618 -> 7,388 |
+| 128x32x32 | double_buffer | 37,840 | 38,167 | 36,897 | 33,201 | -12.3% | -2.0% | 33,201 | 32,929 | 22,377 -> 7,183 |
+| 128x32x32 | weight_stationary | 29,646 | 29,646 | 28,646 | 25,777 | -13.1% | -23.9% | 25,777 | 25,446 | 18,055 -> 5,421 |
+| 32x32x128 | baseline | 38,411 | 38,705 | 37,557 | 33,890 | -11.8% |  | 33,890 | 33,589 | 22,510 -> 7,292 |
+| 32x32x128 | double_buffer | 35,231 | 35,642 | 34,274 | 30,595 | -13.2% | -9.7% | 30,595 | 30,306 | 22,083 -> 6,963 |
+| 32x32x128 | weight_stationary | 37,050 | 37,556 | 36,050 | 32,404 | -12.5% | -4.4% | 32,404 | 32,073 | 22,195 -> 7,047 |
+
+- Cycles drop by 11.8% to 13.2% (default machine), 12.4% to 14.2% (rtl_like), 10.6% to 11.6% (warm icache).
+- Outputs are bit-identical to the unstripped runs (cosine against NumPy 0.9999986 / 0.9999949), `--golden`
+  reports every register write matching the functional simulator in order (the same 96 to 160 DRAM halfwords
+  at 0x1e8340 and up differ as in section 7), and `--check` finds no dependency problem, in all six.
+- The schedule ranking does not change, and the relative savings are within about 1.5 points of section 8:
+  weight_stationary -23.9% on 128x32x32 (was -22.8%), double_buffer -9.7% on 32x32x128 (was -8.3%).
+- With stall rows gone, `default` and `rtl_like` give the same cycle count for every program.
+- In the profile the empty packets are `frontend:refill` (15,267 of 38,411 cycles, baseline schedule). After
+  removal the waits appear on the real dependencies (`stall:hazard:gemm` 5,246, `stall:hazard:vreg_load`
+  3,848 cycles).
+
+Not run: the stripped images on RTL. Artifacts: `cycle_runs/legal_packets_2026-11-29/` (`stall_rows_kept/`
+summary of the rerun, `stall_rows_stripped/programs/` full run folders).
+
+```bash
+~/.venvs/atalla/bin/python cycle_sim/gen_gemm.py --out DIR/programs
+ATALLA_SIM_ROOT=/path/to/atalla-sim cycle_sim/run_matrix.sh DIR/programs                                   # stall rows kept
+ATALLA_CYCLE_STRIP_STALL_ROWS=1 ATALLA_SIM_ROOT=/path/to/atalla-sim cycle_sim/run_matrix.sh DIR2/programs  # removed
+```
