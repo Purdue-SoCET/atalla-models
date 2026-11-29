@@ -585,8 +585,9 @@ def emit_relu(node: Node, input_data: np.ndarray, tc: TileConfig) -> LayerEmissi
     rows = math.ceil(total / width)
 
     flat = input_data.flatten()[:total]
-    IN_GMEM = 0x1000
-    OUT_GMEM = IN_GMEM + _align_data(rows * width * 2)
+    nb = rows * width * 2
+    IN_GMEM = _place(0x1000, nb)
+    OUT_GMEM = _place(IN_GMEM + _align_data(nb), nb)
 
     img = DRAMWriter()
     img.u32(ADDR_TABLE + 0, IN_GMEM)
@@ -1081,11 +1082,11 @@ def emit_maxpool(node: Node, input_data: np.ndarray, tc: TileConfig) -> LayerEmi
 
     # Kernel writes per-output-row vectors of width W (vertical max per column);
     # horizontal max over the pool window is applied in run_graph (maxpool_post).
-    IN_GMEM = 0x1000
     channel_in_bytes = H * W * 2
     total_in_bytes = C * channel_in_bytes
     total_raw_out = C * H_out * W
-    OUT_GMEM = IN_GMEM + _align_data(total_in_bytes)
+    IN_GMEM = _place(0x1000, total_in_bytes)
+    OUT_GMEM = _place(IN_GMEM + _align_data(total_in_bytes), total_raw_out * 2)
 
     img = DRAMWriter()
     img.u32(ADDR_TABLE + 0, IN_GMEM)
@@ -1157,9 +1158,10 @@ def emit_mul(
     b_flat = b_flat[:total]
 
     rows = math.ceil(total / width)
-    A_GMEM = 0x1000
-    B_GMEM = A_GMEM + _align_data(rows * width * 2)
-    C_GMEM = B_GMEM + _align_data(rows * width * 2)
+    nb = rows * width * 2
+    A_GMEM = _place(0x1000, nb)
+    B_GMEM = _place(A_GMEM + _align_data(nb), nb)
+    C_GMEM = _place(B_GMEM + _align_data(nb), nb)
 
     img = DRAMWriter()
     img.u32(ADDR_TABLE + 0, A_GMEM)
@@ -1398,9 +1400,10 @@ def emit_add(node: Node, activation_cache: Dict[str, np.ndarray],
     width = min(total, 32)
     rows = math.ceil(total / width)
 
-    A_GMEM = 0x1000
-    B_GMEM = A_GMEM + _align_data(rows * width * 2)
-    C_GMEM = B_GMEM + _align_data(rows * width * 2)
+    nb = rows * width * 2
+    A_GMEM = _place(0x1000, nb)
+    B_GMEM = _place(A_GMEM + _align_data(nb), nb)
+    C_GMEM = _place(B_GMEM + _align_data(nb), nb)
 
     img = DRAMWriter()
     img.u32(ADDR_TABLE + 0, A_GMEM)
@@ -1475,10 +1478,11 @@ def emit_layernorm(
 
     use_hw = (D % 32 == 0) and D >= 32
     if use_hw:
-        IN0 = 0x1000
-        OUT0 = IN0 + _align_data(M * D * 2)
-        GM = OUT0 + _align_data(M * D * 2)
-        BM = GM + _align_data(D * 2)
+        nb = M * D * 2
+        IN0 = _place(0x1000, nb)
+        OUT0 = _place(IN0 + _align_data(nb), nb)
+        GM = _place(OUT0 + _align_data(nb), D * 2)
+        BM = _place(GM + _align_data(D * 2), D * 2)
 
         img = DRAMWriter()
         img.u32(ADDR_TABLE + 0, IN0)
@@ -1598,8 +1602,8 @@ def emit_gelu(node: Node, input_data: np.ndarray, tc: TileConfig) -> LayerEmissi
     tile_bytes = sp_rows * width * 2
     sdma_sp0 = sdma_ctl_val(0, sp_rows, width, width)
 
-    IN_GMEM = 0x1000
-    OUT_GMEM = IN_GMEM + _align_data(tile_count * tile_bytes)
+    IN_GMEM = _place(0x1000, tile_count * tile_bytes)
+    OUT_GMEM = _place(IN_GMEM + _align_data(tile_count * tile_bytes), tile_count * tile_bytes)
 
     img = DRAMWriter()
     img.u32(ADDR_TABLE + 0, IN_GMEM)

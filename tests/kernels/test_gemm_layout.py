@@ -117,6 +117,16 @@ out["guard"] = [refused(bad, asm), refused(ok, asm), refused(bad, "main:\n      
 moved = asm.replace("15625", "31250")
 far = ce.DRAMWriter(); far.bf16(4_000_000 - 64, 1.0)
 out["guard_moved"] = [refused(far, moved), refused(ok, moved)]
+# Elementwise emitters use the same placement (relu: 4096 elements keeps the old
+# addresses; 1.1 M elements would cover the band from 0x1000).
+from graph.tile_planner import TileConfig
+ce.get_node_shape = lambda n: None
+elt = {}
+for total in (4096, 400_000, 1_100_000):
+    em = ce.emit_relu(None, np.zeros(total, np.float32), TileConfig("relu", dict(total_elements=total, width=32)))
+    elt[str(total)] = [em.output_addr,
+                       not any(a in em.dram._bytes for a in range(ce.VEC_SPILL_LO, ce.VEC_SPILL_HI))]
+out["relu"] = elt
 print(json.dumps(out))
 """
 
@@ -135,6 +145,8 @@ def test_layout_and_spill_guard():
     assert out["region"] == [2_000_000 - 320, 2_000_000]
     assert out["guard"] == [True, False, False]
     assert out["guard_moved"] == [True, False]
+    assert out["relu"]["4096"] == [0x4000, True] and out["relu"]["400000"] == [0xC6000, True]
+    assert out["relu"]["1100000"][1] and out["relu"]["1100000"][0] > hi
 
 
 def test_weights_across_spill_band_on_sim():
