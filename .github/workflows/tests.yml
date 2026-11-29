@@ -1,0 +1,36 @@
+# Pure-Python tests only.
+#
+# The compiler and functional simulator are git submodules hosted on Purdue's
+# GitHub Enterprise (github.itap.purdue.edu), which a github.com runner cannot
+# fetch. So this workflow does NOT initialise submodules and runs only the
+# tests that need torch and nothing else:
+#   - atalla-graph/tests/test_frontend_nosim.py  (trace -> lower -> normalize -> plan tiles)
+#   - bench/test_run_benchmark.py                (summary.json schema and roll-ups)
+# The emulator-backed suites (atalla-graph/tests/test_backward_graph.py,
+# test_overrides_inspect.py, tests/kernels/, bench/ui/test_server.py) are run
+# locally at the pinned submodules; see docs/ENVIRONMENT.md section 4.
+name: tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  pure-python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4      # submodules intentionally not fetched
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install test dependencies (CPU-only torch)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install torch numpy --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install pytest
+      - name: Run tests that need no submodules
+        run: python -m pytest atalla-graph/tests/test_frontend_nosim.py bench/test_run_benchmark.py -q
