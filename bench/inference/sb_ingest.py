@@ -34,6 +34,7 @@ import re
 from pathlib import Path
 
 SCHEMA_VERSION = 1
+HARNESS_SCHEMA_VERSION = "1.1"  # bench/run_benchmark.py SUMMARY_SCHEMA_VERSION
 
 # Same list as bench/run_benchmark.py RETIRED_CLASSES (functional-sim buckets).
 RETIRED_CLASSES = [
@@ -46,6 +47,7 @@ RETIRED_CLASSES = [
 HARNESS_SUMMARY_KEYS = [
     "run_id", "model", "model_class", "tag", "scale", "seed", "seed_requested",
     "validate_inputs", "flags", "timestamp_utc", "strict_pass",
+    "strict_enforced", "verdict", "schema_version",
     "strict_fail_reasons", "run_returncode", "final_cosine", "rel_l2", "rel_max",
     "max_abs_error", "sched_packets", "sched_slots_filled", "dyn_packets",
     "retired_instructions", "static_fill", "dynamic_fill", "sched_slot_histogram",
@@ -401,6 +403,10 @@ def summarize(raw_dir, config: dict | None = None) -> dict:
         "flags": config.get("flags", ""),
         "timestamp_utc": config.get("timestamp_utc"),
         "strict_pass": strict_pass,
+        # schema 1.1: the ELF path records the strict verdict but never gates on it
+        "strict_enforced": False,
+        "schema_version": HARNESS_SCHEMA_VERSION,
+        "verdict": None if strict_pass is None else ("pass" if strict_pass else "fail"),
         "strict_fail_reasons": fail_reasons,
         "run_returncode": config.get("returncode"),
         # accuracy of the last scheduled node
