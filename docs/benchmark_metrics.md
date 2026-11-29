@@ -15,7 +15,7 @@ each metric so a row can be traced back to the raw file.
 
 ```
 cd atalla-models-rz
-python bench/run_benchmark.py --model basic --tag strict-chained --seed 42 --extra-args="--strict-end"
+python bench/run_benchmark.py --model basic --tag strict-chained --seed 42    # strict gate is the default
 python bench/build_workbook.py
 ```
 
@@ -62,7 +62,7 @@ layer), `e2e` = `end_to_end`.
 | rel-L2 | `e2e.rel_l2_error -> rel_l2` | `‖emu − ref‖₂ / ‖ref‖₂` on the final output | Scale-aware error; catches magnitude errors cosine hides |
 | rel-max | `e2e.rel_max_abs_error -> rel_max` | `max|emu − ref| / max|ref|` on the final output | Worst single element; catches one bad tile that averages away |
 | Max abs error | `e2e.max_abs_error -> max_abs_error` | absolute worst element | Debug aid for the two above |
-| Strict pass | `strict_pass`, `strict_fail_reasons` (needs `--strict-end`) | `run_graph.py` asserts cos ≥ 0.999, rel-L2 ≤ 0.02, rel-max ≤ 0.05 (and gradient/loss checks in `--training`) | Pass/fail gate for CI-style regression |
+| Strict pass | `strict_pass`, `strict_fail_reasons`, `verdict` (evaluated on every chained run; enforced by default, `--relaxed-end` opts out) | `run_graph.py` asserts cos ≥ 0.999, rel-L2 ≤ 0.02, rel-max ≤ 0.05 (and gradient/loss checks in `--training`) | Pass/fail gate for CI-style regression |
 
 ### Per-node accuracy
 

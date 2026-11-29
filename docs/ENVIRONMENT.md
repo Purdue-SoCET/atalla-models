@@ -73,7 +73,7 @@ $PY run_graph.py --model basic --mode validate --training --out-dir out/train
 #      loss emu 0.80859 vs ref 0.81361 (rel_l2 0.0062); 6 gradients compared, worst cos = 1.000000
 ```
 
-Useful flags: `--quiet`, `--validate-inputs {chained,oracle}`, `--strict-end`, `--layer-metrics-csv PATH`,
+Useful flags: `--quiet`, `--validate-inputs {chained,oracle}`, `--relaxed-end` (strict end-to-end gate is the default; `--strict-end` is accepted as a no-op), `--layer-metrics-csv PATH`,
 `--export-kernel-bundle DIR`, `--all-gradient-losses`, `--scale` (AlexNetSmall channel scale), and `--seed`
 (being added by the models work; check `run_graph.py --help`).
 

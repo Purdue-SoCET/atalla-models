@@ -84,6 +84,10 @@ from codegen.dram_builder import extract_input_data
 from graph.layer_metrics_csv import write_layer_metrics_csv, write_template_summary_csv
 
 
+# Output cosine a run must exceed to count as RELAXED PASS when the strict
+# end-to-end gate is switched off (--relaxed-end) or not applicable (oracle).
+RELAXED_MIN_COS = 0.95
+
 DEFAULT_KERNEL_BUNDLE_OPS: FrozenSet[str] = frozenset(
     {"conv", "relu", "maxpool", "matmul", "add", "layernorm", "gelu"}
 )
@@ -549,6 +553,56 @@ def run_schedule(gm, example_input: torch.Tensor, out_dir: str,
 
 # ── Validate mode ────────────────────────────────────────────────────────────
 
+def end_to_end_verdict(
+    comparisons: Dict[str, Dict],
+    end_to_end: Optional[Dict],
+    validate_inputs: str,
+    strict_enforced: bool,
+    strict_min_cos: float = 0.999,
+    strict_max_rel_l2: float = 0.02,
+    strict_max_relmax: float = 0.05,
+):
+    """Return ``(verdict, strict_pass, strict_fail_reasons)`` for a validate run.
+
+    Strict thresholds are always *evaluated* for chained runs, so ``strict_pass``
+    is a measurement (``None`` only in oracle mode, where it does not apply).
+    *strict_enforced* decides what a strict miss means:
+
+    * ``"pass"``          strict thresholds met.
+    * ``"fail"``          strict enforced and missed; or not enforced and output
+                          cos <= ``RELAXED_MIN_COS``. ``run_graph.py`` exits 1.
+    * ``"relaxed_pass"``  strict not enforced (``--relaxed-end`` / oracle), strict
+                          missed or not applicable, output cos > ``RELAXED_MIN_COS``.
+    * ``None``            not enforced and there is no output to compare.
+    """
+    reasons = []
+    if validate_inputs == "chained":
+        if end_to_end is None:
+            reasons.append("missing reference or emulator output for strict check")
+        for label, metrics in comparisons.items():
+            # Scalar-loss cosine says little; check its magnitude errors instead.
+            # ``not (x >= thr)`` so NaN metrics fail instead of slipping through.
+            if label != "Loss" and not (metrics["cos_sim"] >= strict_min_cos):
+                reasons.append(f"{label}: cos {metrics['cos_sim']:.6f} < {strict_min_cos}")
+            if not (metrics["rel_l2_error"] <= strict_max_rel_l2):
+                reasons.append(f"{label}: rel_l2 {metrics['rel_l2_error']:.6f} > {strict_max_rel_l2}")
+            if not (metrics["rel_max_abs_error"] <= strict_max_relmax):
+                reasons.append(f"{label}: relmax {metrics['rel_max_abs_error']:.6f} > {strict_max_relmax}")
+    strict_pass = (not reasons) if validate_inputs == "chained" else None
+    relaxed_ok = end_to_end is not None and bool(end_to_end["cos_sim"] > RELAXED_MIN_COS)
+    if strict_pass:
+        verdict = "pass"
+    elif strict_enforced:
+        verdict = "fail"
+    elif relaxed_ok:
+        verdict = "relaxed_pass"
+    elif end_to_end is None:
+        verdict = None
+    else:
+        verdict = "fail"
+    return verdict, strict_pass, reasons
+
+
 def run_validate(
     gm,
     model: nn.Module,
@@ -599,10 +653,13 @@ def run_validate(
     ``.c`` / ``.s`` / ``.in``, and ``verify.json`` (metrics)
     into a subdirectory.
 
-    If *strict_end_to_end* is true and *validate_inputs* is *chained*, the
-    result includes *strict_fail_reasons* when the prediction, loss, or a gradient violates
-    *strict_min_cos* / *strict_max_rel_l2* / *strict_max_relmax* (defaults for
-    a meaningful E2E error bar, not direction-only cos).
+    For *validate_inputs* = *chained* the result always carries *strict_pass* and
+    *strict_fail_reasons* (prediction, loss, or a gradient violating
+    *strict_min_cos* / *strict_max_rel_l2* / *strict_max_relmax*; a meaningful E2E
+    error bar, not direction-only cos). *strict_end_to_end* only decides whether a
+    strict miss makes ``result["verdict"]`` ``"fail"`` or ``"relaxed_pass"`` (see
+    ``end_to_end_verdict``). The CLI enforces strict by default (``--relaxed-end``
+    opts out); this function's default stays ``False`` for library callers.
     """
     if validate_inputs not in ("chained", "oracle"):
         raise ValueError("validate_inputs must be 'chained' or 'oracle'")
@@ -1044,43 +1101,41 @@ def run_validate(
                     f"relmax={metrics['rel_max_abs_error']:.6g}"
                 )
 
-    strict_fail_reasons = []
-    if strict_end_to_end and validate_inputs == "chained":
-        if end_to_end is None:
-            strict_fail_reasons.append("missing reference or emulator output for strict check")
-        for label, metrics in comparisons.items():
-            # Scalar-loss cosine says little; check its magnitude errors instead.
-            if label != "Loss" and metrics["cos_sim"] < strict_min_cos:
-                strict_fail_reasons.append(f"{label}: cos {metrics['cos_sim']:.6f} < {strict_min_cos}")
-            if metrics["rel_l2_error"] > strict_max_rel_l2:
-                strict_fail_reasons.append(f"{label}: rel_l2 {metrics['rel_l2_error']:.6f} > {strict_max_rel_l2}")
-            if metrics["rel_max_abs_error"] > strict_max_relmax:
-                strict_fail_reasons.append(f"{label}: relmax {metrics['rel_max_abs_error']:.6f} > {strict_max_relmax}")
+    strict_enforced = bool(strict_end_to_end) and validate_inputs == "chained"
+    verdict, strict_pass, strict_fail_reasons = end_to_end_verdict(
+        comparisons, end_to_end, validate_inputs, strict_enforced,
+        strict_min_cos=strict_min_cos, strict_max_rel_l2=strict_max_rel_l2,
+        strict_max_relmax=strict_max_relmax,
+    )
 
     if verbose:
-        if end_to_end is not None:
-            if strict_end_to_end and validate_inputs == "chained":
-                if strict_fail_reasons:
-                    print(
-                        "  FAIL (strict chained end-to-end: cos + rel_l2 + relmax):\n  - "
-                        + "\n  - ".join(strict_fail_reasons)
-                    )
-                else:
-                    print(
-                        f"  PASS (strict: cos≥{strict_min_cos}, "
-                        f"rel_l2≤{strict_max_rel_l2}, relmax≤{strict_max_relmax})"
-                    )
-            else:
-                if validate_inputs == "oracle" and cos > 0.95:
-                    print(
-                        "  RELAXED PASS (cos>0.95) — in oracle mode, prefer rel_l2/relmax; "
-                        "per-layer can still be poor."
-                    )
-                elif cos > 0.95:
-                    print(
-                        "  RELAXED PASS (cos>0.95 only) — for chained E2E, use "
-                        "--strict-end or inspect rel_l2/relmax above."
-                    )
+        if end_to_end is not None or strict_enforced:
+            thr = (f"cos≥{strict_min_cos}, rel_l2≤{strict_max_rel_l2}, "
+                   f"relmax≤{strict_max_relmax}")
+            if verdict == "pass":
+                print(f"  PASS (strict: {thr})")
+            elif verdict == "fail" and strict_enforced:
+                print(
+                    "  FAIL (strict chained end-to-end: cos + rel_l2 + relmax):\n  - "
+                    + "\n  - ".join(strict_fail_reasons)
+                )
+                print("  (strict is the default; --relaxed-end downgrades this to a "
+                      f"cos>{RELAXED_MIN_COS} check)")
+            elif verdict == "relaxed_pass" and validate_inputs == "oracle":
+                print(
+                    f"  RELAXED PASS (cos>{RELAXED_MIN_COS}) — in oracle mode, prefer rel_l2/relmax; "
+                    "per-layer can still be poor."
+                )
+            elif verdict == "relaxed_pass":
+                print(
+                    f"  RELAXED PASS (cos>{RELAXED_MIN_COS} only; --relaxed-end) — STRICT THRESHOLDS "
+                    f"NOT MET ({thr}):\n  - " + "\n  - ".join(strict_fail_reasons)
+                )
+            elif verdict == "fail":
+                print(
+                    f"  FAIL (relaxed: output cos {end_to_end['cos_sim']:.6f} <= {RELAXED_MIN_COS})"
+                    + ("".join("\n  - " + r for r in strict_fail_reasons))
+                )
             if validate_inputs == "oracle":
                 print(
                     "\n  Oracle caveat: inputs are reset from PyTorch before each "
@@ -1108,12 +1163,10 @@ def run_validate(
         "reference_output": ref_out,
         "end_to_end": end_to_end,
         "training_metrics": training_metrics,
-        "strict_end_to_end": bool(strict_end_to_end),
-        "strict_pass": (
-            (not strict_fail_reasons) if (strict_end_to_end and validate_inputs == "chained")
-            else None
-        ),
+        "strict_end_to_end": strict_enforced,
+        "strict_pass": strict_pass,
         "strict_fail_reasons": strict_fail_reasons,
+        "verdict": verdict,
     }
     if metrics_json_path:
         Path(metrics_json_path).parent.mkdir(parents=True, exist_ok=True)
@@ -1129,6 +1182,8 @@ def run_validate(
             "training_metrics": training_metrics,
             "strict_pass": out["strict_pass"],
             "strict_fail_reasons": strict_fail_reasons,
+            "strict_end_to_end": strict_enforced,
+            "verdict": verdict,
         }
         Path(metrics_json_path).write_text(json.dumps(blob, indent=2) + "\n")
         if verbose:
@@ -1263,9 +1318,20 @@ def main():
         "--strict-end",
         action="store_true",
         help=(
-            "Chained-validate: require prediction/gradient cos >= 0.999 and "
-            "prediction/loss/gradient rel_l2 <= 0.02, relmax <= 0.05. "
+            "Default since 2026-11-29 (flag kept for compatibility). Chained-validate: "
+            "require prediction/gradient cos >= 0.999 and "
+            "prediction/loss/gradient rel_l2 <= 0.02, relmax <= 0.05; exit 1 otherwise. "
             "Missing or invalid training outputs also fail."
+        ),
+    )
+    parser.add_argument(
+        "--relaxed-end",
+        action="store_true",
+        help=(
+            "Opt out of the strict end-to-end gate: a run that misses the strict "
+            "thresholds prints RELAXED PASS and exits 0 as long as output cos > 0.95 "
+            "(still exits 1 at or below 0.95). strict_pass in the metrics JSON is "
+            "reported either way. Ignored when --strict-end is also given."
         ),
     )
     parser.add_argument(
@@ -1337,14 +1403,14 @@ def main():
                 metrics_json_path=args.metrics_json,
                 layer_metrics_csv_path=args.layer_metrics_csv,
                 validate_inputs=args.validate_inputs,
-                strict_end_to_end=bool(args.strict_end),
+                strict_end_to_end=bool(args.strict_end or not args.relaxed_end),
                 training=args.training,
                 expected_output=expected_output if args.training else None,
                 all_gradient_losses=args.all_gradient_losses,
                 progress=progress,
                 model_name=args.model,
             )
-        if vout and vout.get("strict_pass") is False:
+        if vout and vout.get("verdict") == "fail":
             sys.exit(1)
 
         if args.mode in ("schedule", "both"):

@@ -189,8 +189,9 @@ class RunManager:
                 fn = GLOBAL_ENV.get(k)
                 if fn and v is not None:
                     env_extra.update(fn(v))
-            if strict:
-                extra.append("--strict-end")
+            # run_graph.py enforces the strict gate by default; an unchecked box is an
+            # explicit opt-out (exit 0 on RELAXED PASS, strict_pass still reported).
+            extra.append("--strict-end" if strict else "--relaxed-end")
 
             cmd = [self.python, str(HARNESS), "--model", model, "--tag", tag, "--run-dir", str(run_dir),
                    "--python", self.python]
@@ -341,6 +342,9 @@ class RunManager:
                     msg = tail[-1][:500]
             if lr and lr.returncode is not None:
                 msg = f"exit code {lr.returncode}: {msg}"
+            if summary.get("strict_pass") is False and summary.get("final_cosine") is not None:
+                why = "; ".join((summary.get("strict_fail_reasons") or [])[:3])
+                msg = f"strict accuracy gate failed (final cosine {summary.get('final_cosine'):.6f}): {why}"
         return [{"event": "error", "message": msg, "node": None, "ts": now, "synthesized": True}]
 
     def events(self, run_id: str, poll_s: float = 0.2, max_wait_s: float = 3600.0) -> Iterator[dict]:
