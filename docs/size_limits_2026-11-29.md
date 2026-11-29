@@ -20,7 +20,7 @@ marked **fixed**). The rest are properties of the toolchain, the simulator model
 | # | Limiter | Where (file:line at this commit) | Effect before | State now |
 |---|---|---|---|---|
 | 1 | **Partial GEMM tiles read and write outside their operands.** The kernel moves full 32x32 tiles (`tile_m = min(32, M)`, `tile_n = min(32, N)`), so for `N > 32`, `N % 32 != 0` the last N tile loaded weight rows `N .. Np-1` from whatever followed `W'` and its C tile (stride `N`, width 32) wrapped into the next output row; for `M > 32`, `M % 32 != 0` the last M tile read rows past `A` and stored past `C` (over the zero row `Z`) | `atalla-graph/kernels/gemm.py` `_gemm_c_baseline` (fixed SDMA shapes); old layout in `codegen/c_emitter.py` `emit_conv` / `emit_linear` / `emit_matmul` | Harmless while the stray weight rows were zero padding (`(Np - N) * k_stride * 2 <= 4096` bytes of alignment slack). Beyond that the rows came from the C region: non-finite output at M=2, N=40, K=1024; AlexNetSmall scale 0.75 `conv2d_1` (256x144x432) cos 0.013 | **fixed**: `_gemm_image` (`codegen/c_emitter.py:342`) lays operands out on a padded `(Mp, Np)` tile grid with explicit zeros, the kernel is generated for the padded extents and the result is cropped on read-back (`crop_padded_result`). Same instruction, packet and byte counts |
-| 2 | **Compiler vector-spill area at a fixed DRAM address.** `main`'s prologue sets x32/x33 to 2,000,000 (`lui_s x32, 15625`) and spilled vectors are stored at `x33 - 64k` | `aihw-ppci-compiler/ppci/arch/atalla/arch.py:217` (`self.scpad_fp_start = 2000000`), `:346` (prologue); the harness value written in `run_graph.py:137` (`sregs.write(33, ...)`) is overwritten | Any per-node image covering bytes 1,999,680 .. 1,999,999 had operand data overwritten. AlexNetSmall scale 1.0 `conv2d_3`: 160 BF16 cells of weight row 286 (0x1E8340 .. 0x1E847F), node rel-L2 0.166 | **fixed in the layout** (`_place`, `VEC_SPILL_LO/HI`, `c_emitter.py:267-276`): GEMM operands never straddle [0x1E0000, 0x1E9000). `check_vector_spill_band` (`c_emitter.py:303`, called from `compile_and_assemble`) refuses any image, per-node or single-program, with data in the band. The compiler constant itself is unchanged (not ours) |
+| 2 | **Compiler vector-spill area at a fixed DRAM address.** `main`'s prologue sets x32/x33 to 2,000,000 (`lui_s x32, 15625`) and spilled vectors are stored at `x33 - 64k` | `aihw-ppci-compiler/ppci/arch/atalla/arch.py:217` (`self.scpad_fp_start = 2000000`), `:346` (prologue); the harness value written in `run_graph.py:137` (`sregs.write(33, ...)`) is overwritten | Any per-node image covering bytes 1,999,680 .. 1,999,999 had operand data overwritten. AlexNetSmall scale 1.0 `conv2d_3`: 160 BF16 cells of weight row 286 (0x1E8340 .. 0x1E847F), node rel-L2 0.166 | **fixed in the layout** (`_place`, `VEC_SPILL_LO/HI`, `c_emitter.py:267-276`): GEMM, relu, add, mul, layer-norm, GELU and max-pool buffers never straddle [0x1E0000, 0x1E9000). `check_vector_spill_band` (`c_emitter.py:303`, called from `compile_and_assemble`) refuses any image, per-node or single-program, with data in the band. The compiler constant itself is unchanged (not ours) |
 | 3 | **Softmax row longer than one vector.** `use_numpy = row_len > 32` | `graph/tile_planner.py` `_plan_softmax`; `codegen/c_emitter.py` `emit_softmax` | Attention with more than 32 tokens ran its softmax on host PyTorch | **fixed**: `softmax_c_rows_wide` (`kernels/softmax.py`) handles rows of 33 to 1024 on the simulator; beyond 1024 (a row no longer fits one 32-row scratchpad tile) it still falls back, with the reason recorded |
 | 4 | Model sizes hard-coded in the registry | `run_graph.py` `load_model` (was `ViTMicro(dim=32, n_tokens=32)`, `GPT2Block(n_tokens=32, dim=32, hidden=128)`) | No way to ask for another size from the CLI or the harness | **fixed**: `--tokens`, `--dim`, `--hidden`, `--blocks`; defaults unchanged |
 | 5 | BF16 accumulation of the GEMM partial sum, once per 32-wide K tile | `functional_sim/src/components/gemm.py:92-106` (`compute_tile` rounds each tile product), C tile held in a BF16 scratchpad between K steps (`kernels/gemm.py`) | Error grows with `ceil(K / 32)`; section 3 | **inherent in the modelled datapath**; quantified, thresholds not changed |
@@ -130,4 +130,69 @@ Reading it:
 
 
 <!-- SWEEPS-BEGIN -->
+## 4. Sweeps (after the fixes)
+
+Per point: one `bench/run_benchmark.py` run, seed 42, chained inputs, strict gate enforced, default (legacy)
+packetizer, default GEMM schedule. "Worst node" is the node with the largest rel-L2 against the PyTorch BF16
+reference with chained inputs; the gate is on the final output only. CPU seconds are user + system time of the
+run (compile = AtallaC to `.in` text including the DRAM image; sim = functional-simulator run). The run folders
+are under `out/size/` (not committed); the rows are in `docs/baselines-size-2026-11-29/`.
+
+Before the fixes, same command on the same branch point (6b9a8fe), for comparison:
+
+| AlexNetSmall scale | Verdict | cos | rel-L2 | First failing node |
+|---|---|---|---|---|
+| 0.25 | PASS | 0.999990 | 0.0054 | none |
+| 0.5 | PASS | 0.999993 | 0.0038 | none (`matmul` at 0.0235 as an intermediate) |
+| 0.75 | **FAIL** | -0.426930 | 7.4e6 | `conv2d_1` (cos 0.013; section 2.2) |
+| 1.0 | **FAIL** | 0.999356 | 0.0405 | `conv2d_3` (rel-L2 0.1656; section 2.3) |
+
+**gpt2_block** (single run per point, seed 42; E / N / P = nodes on the simulator / on host NumPy / layout passthrough)
+
+| Tokens N | Width D | MLP hidden | Verdict | cos | rel-L2 | rel-max | Worst node (rel-L2) | FLOPs | Dyn packets | Bytes loaded / written | E / N / P | Compile / sim CPU s | Wall s |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 32 | 32 | 128 | PASS | 0.999996 | 0.0029 | 0.0045 | mul (0.0074) | 990,157 | 49,596 | 162,688 / 61,440 | 21 / 1 / 7 | 14 / 1 | 35 |
+| 32 | 64 | 256 | PASS | 0.999995 | 0.0030 | 0.0095 | matmul (0.0076) | 3,582,762 | 128,187 | 464,128 / 165,888 | 21 / 1 / 7 | 14 / 3 | 40 |
+| 32 | 128 | 512 | PASS | 0.999996 | 0.0029 | 0.0036 | mul (0.0083) | 13,606,948 | 395,529 | 1,513,984 / 522,240 | 21 / 1 / 7 | 15 / 10 | 72 |
+| 32 | 256 | 1024 | PASS | 0.999994 | 0.0035 | 0.0079 | matmul_7 (0.0102) | 53,011,224 | 1,370,853 | 5,401,600 / 1,824,768 | 21 / 1 / 7 | 16 / 36 | 169 |
+| 64 | 32 | 128 | PASS | 0.999996 | 0.0027 | 0.0039 | mul (0.0077) | 2,273,130 | 116,948 | 370,816 / 143,360 | 21 / 1 / 7 | 14 / 3 | 38 |
+| 64 | 64 | 256 | PASS | 0.999996 | 0.0028 | 0.0083 | matmul (0.0075) | 7,727,172 | 280,250 | 998,528 / 360,448 | 21 / 1 / 7 | 15 / 7 | 58 |
+| 64 | 128 | 512 | PASS | 0.999996 | 0.0030 | 0.0071 | mul (0.0084) | 28,313,208 | 827,174 | 3,147,904 / 1,089,536 | 21 / 1 / 7 | 15 / 22 | 62 |
+| 64 | 256 | 1024 | PASS | 0.999995 | 0.0033 | 0.0079 | add_8 (0.0102) | 108,197,088 | 2,802,302 | 11,022,464 / 3,727,360 | 21 / 1 / 7 | 17 / 74 | 311 |
+| 128 | 32 | 128 | PASS | 0.999997 | 0.0026 | 0.0038 | mul (0.0078) | 5,715,411 | 298,094 | 922,880 / 368,640 | 21 / 1 / 7 | 15 / 8 | 58 |
+| 128 | 64 | 256 | PASS | 0.999996 | 0.0027 | 0.0082 | matmul (0.0077) | 17,698,823 | 649,178 | 2,277,632 / 835,584 | 21 / 1 / 7 | 16 / 18 | 104 |
+| 128 | 128 | 512 | PASS | 0.999996 | 0.0029 | 0.0068 | mul (0.0085) | 61,021,551 | 1,791,986 | 6,775,040 / 2,359,296 | 21 / 1 / 7 | 16 / 48 | 203 |
+| 128 | 256 | 1024 | PASS | 0.999995 | 0.0032 | 0.0074 | add_8 (0.0102) | 225,090,494 | 5,840,162 | 22,921,472 / 7,766,016 | 21 / 1 / 7 | 19 / 165 | 461 |
+
+**vit_micro** (single run per point, seed 42; E / N / P = nodes on the simulator / on host NumPy / layout passthrough)
+
+| Tokens N | Width D | MLP hidden | Verdict | cos | rel-L2 | rel-max | Worst node (rel-L2) | FLOPs | Dyn packets | Bytes loaded / written | E / N / P | Compile / sim CPU s | Wall s |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 32 | 32 | 64 | PASS | 0.999995 | 0.0031 | 0.0033 | matmul_6 (0.0065) | 644,889 | 37,699 | 121,408 / 45,056 | 19 / 2 / 7 | 13 / 1 | 34 |
+| 32 | 64 | 128 | PASS | 0.999988 | 0.0049 | 0.0065 | add_9 (0.0083) | 2,498,204 | 99,436 | 354,560 / 126,976 | 19 / 2 / 7 | 13 / 2 | 40 |
+| 32 | 128 | 256 | PASS | 0.999986 | 0.0053 | 0.0093 | matmul_6 (0.0083) | 9,834,066 | 305,530 | 1,156,096 / 401,408 | 19 / 2 / 7 | 14 / 8 | 68 |
+| 32 | 256 | 512 | PASS | 0.999982 | 0.0060 | 0.0088 | add_9 (0.0099) | 39,022,718 | 1,048,198 | 4,100,096 / 1,392,640 | 19 / 2 / 7 | 14 / 28 | 136 |
+| 64 | 32 | 64 | PASS | 0.999995 | 0.0031 | 0.0066 | matmul_6 (0.0064) | 1,289,235 | 74,412 | 242,816 / 90,112 | 19 / 2 / 7 | 13 / 2 | 40 |
+| 64 | 64 | 128 | PASS | 0.999988 | 0.0049 | 0.0099 | add_9 (0.0080) | 4,995,865 | 197,886 | 709,120 / 253,952 | 19 / 2 / 7 | 14 / 5 | 51 |
+| 64 | 128 | 256 | PASS | 0.999986 | 0.0052 | 0.0061 | matmul_6 (0.0083) | 19,667,589 | 610,074 | 2,312,192 / 802,816 | 19 / 2 / 7 | 14 / 16 | 88 |
+| 64 | 256 | 512 | PASS | 0.999981 | 0.0061 | 0.0089 | add_9 (0.0100) | 78,044,893 | 2,095,410 | 8,200,192 / 2,785,280 | 19 / 2 / 7 | 15 / 56 | 242 |
+| 128 | 32 | 64 | PASS | 0.999995 | 0.0032 | 0.0063 | add_9 (0.0066) | 2,577,927 | 147,838 | 485,632 / 180,224 | 19 / 2 / 7 | 15 / 4 | 32 |
+| 128 | 64 | 128 | PASS | 0.999989 | 0.0046 | 0.0065 | add_9 (0.0078) | 9,991,187 | 394,786 | 1,418,240 / 507,904 | 19 / 2 / 7 | 14 / 11 | 82 |
+| 128 | 128 | 256 | PASS | 0.999986 | 0.0053 | 0.0087 | matmul_6 (0.0085) | 39,334,635 | 1,219,162 | 4,624,384 / 1,605,632 | 19 / 2 / 7 | 14 / 32 | 151 |
+| 128 | 256 | 512 | PASS | 0.999982 | 0.0060 | 0.0085 | add_9 (0.0098) | 156,089,243 | 4,189,834 | 16,400,384 / 5,570,560 | 19 / 2 / 7 | 17 / 120 | 386 |
+
+**alexnet_small** (1 x 3 x 32 x 32 input)
+
+| Scale | Verdict | cos | rel-L2 | rel-max | Worst node (rel-L2) | First node over 0.02 | FLOPs | Static / dyn packets | Bytes loaded / written | E / N / P | Compile / sim CPU s | Wall s |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0.125 | PASS | 0.999980 | 0.0063 | 0.0116 | matmul (0.0093) | none | 10,048,727 | 3,631 / 581,054 | 1,912,808 / 301,396 | 21 / 0 / 4 | - / - | 65 |
+| 0.25 | PASS | 0.999991 | 0.0052 | 0.0049 | matmul_1 (0.0125) | none | 30,237,278 | 3,631 / 1,934,724 | 7,029,928 / 995,988 | 21 / 0 / 4 | - / - | 166 |
+| 0.5 | PASS | 0.999993 | 0.0038 | 0.0043 | matmul_1 (0.0169) | none | 106,158,785 | 3,631 / 7,138,638 | 26,728,488 / 3,425,556 | 21 / 0 / 4 | 29 / 166 | 674 |
+| 0.75 | PASS | 0.999981 | 0.0068 | 0.0052 | matmul_1 (0.0204) | matmul_1 | 243,497,342 | 3,631 / 15,990,996 | 60,326,184 / 7,669,652 | 21 / 0 / 4 | 45 / 381 | 928 |
+
+**other configurations**
+
+| Model | Size | Flags | Verdict | cos | rel-L2 | FLOPs | Static / dyn packets | E / N / P | Compile / sim CPU s |
+|---|---|---|---|---|---|---|---|---|---|
+| gpt2_block | N=32 D=32 H=128 x2 | --blocks 2 | PASS | 0.999992 | 0.0041 | 1,980,314 | 7,560 / 99,192 | 42 / 2 / 14 | 30 / 3 |
 <!-- SWEEPS-END -->
