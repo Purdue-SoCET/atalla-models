@@ -122,7 +122,7 @@ verify: seed 0 passes; seed 42 fails overall because one intermediate node, relu
 against the 0.02 threshold. the final output still passes. per-node validate on main gives
 the same picture at seed 0 (worst node relu_4: rel_l2 0.0087). so it looks like accumulated BF16 error
 sitting right at the threshold, not a kernel bug. separate real bug that shows up if you raise the scale:
-maxpool is wrong once a pool output is larger than 512 elements, so alexnet_small fails from scale 0.05
+maxpool is wrong for the larger pool outputs (ok at 1x16x16, wrong at 3x16x16), so alexnet_small fails from scale 0.05
 (first pool cos 0.497); 0.01 and 0.02 are fine. which branch, pins, scale and seed were you on? if your
 errors are bigger than 2% I'd like to reproduce them.
 [CHECK: relu_3 number and maxpool status after close/pr6 and close/maxpool]

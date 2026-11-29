@@ -88,7 +88,7 @@ Things that look like failures but are documented behaviour:
 * `--training` works with `--mode validate` only. With the default `--mode both` it raises
   `NotImplementedError` when schedule emission reaches the backward graph.
 * `alexnet_small` is validated at `--scale 0.01` (baselines) and passes strict at 0.02; at 0.05 it fails
-  strict on `main` (first max-pool node, 1,536 output elements, cos 0.497; measured 2026-11-29, see
+  strict on `main` (first max-pool node, output 3x16x16 = 768 elements, cos 0.497; measured 2026-11-29, see
   `docs/STATUS_2026-11-29.md`).
 
 The benchmark harness wraps (a) with provenance and writes `docs/baselines/<model>__<config>__<stamp>/`
