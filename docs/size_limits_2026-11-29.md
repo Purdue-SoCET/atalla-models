@@ -10,6 +10,29 @@ jobs, so the CPU-second columns are the comparable ones; wall seconds are an upp
 The limitation this replaces: "Models are small: AlexNetSmall at scale 0.01; 32-token, width-32 blocks".
 
 <!-- SUMMARY-BEGIN -->
+## Summary
+
+| Model | Size in the baselines | Largest size that passes strict here | FLOPs | Dynamic packets | Functional-sim CPU time (compile + sim) | What stops the next step |
+|---|---|---|---|---|---|---|
+| alexnet_small | scale 0.01 (3.1 M FLOPs) | **scale 1.0** (full channel counts, 4096-wide classifier): cos 0.999965, rel-L2 0.0085 | 419 M | 27,961,434 | 68 s + 650 s | 32x32 input fixed in the model; BF16 accumulation already 0.021 to 0.024 at the 4096-wide layers; a 4096x4096 layer is a 319 MB image |
+| gpt2_block | N=32, D=32, hidden 128 (0.99 M FLOPs) | **N=64, D=768, hidden 3072** (GPT-2 Small width): cos 0.999991, rel-L2 0.0042; also N=256, D=256: cos 0.999995, rel-L2 0.0031 | 944 M; 485 M | 22,453,216; 12,625,874 | 27 s + 554 s; 20 s + 343 s | one attention head, one block type; host time (35,000 to 43,000 packets per CPU second) |
+| vit_micro | N=32, D=32 (0.64 M FLOPs) | **N=128, D=256**: cos 0.999982, rel-L2 0.0060 | 156 M | 4,189,834 | 17 s + 120 s | attention is host NumPy at every size (fused kernel only for 32x32); larger sizes not run |
+
+All 5 AlexNetSmall scales (0.125 to 1.0), all 12 + 2 `gpt2_block` points (32 to 256 tokens, width 32 to 768) and
+all 12 `vit_micro` points (32 to 128 tokens, width 32 to 256) pass the unchanged strict gate, seed 42. Two
+`gpt2_block` stacks of two blocks pass (N=32 D=32 and N=64 D=64), and `gpt2_block` N=128 D=256 passes with GELU
+on the simulator (22 nodes on the simulator, 0 on the host).
+
+Nothing failed after the fixes, so no ceiling was reached by a failure; the sizes above are where the sweep
+stopped. What got it there:
+
+1. A GEMM layout defect for partial tiles (non-finite output at M=2, N=40, K=1024; scale 0.75 garbage). Fixed.
+2. The compiler's vector-spill area at DRAM address 2,000,000 overwrote operand data in any layer image larger
+   than about 1.9 MB (the scale-1.0 `conv2d_3` failure). Fixed in the layout, with a compile-time guard.
+3. Softmax rows longer than 32 ran on the host. Now on the simulator up to 1024.
+4. Model sizes were constants in the registry. Now `--tokens`, `--dim`, `--hidden`, `--blocks`.
+
+The error that remains at large K is BF16 accumulation in the modelled datapath, quantified in section 3.
 <!-- SUMMARY-END -->
 
 ## 1. What limited size, with evidence
