@@ -1,0 +1,2 @@
+run_dir: /Users/robertzhang/Documents/GitHub/aihw/poster-exp/upstream-rebaseline/runs-upstream/gpt2_block__gelu-emulator-chained__20261117-0223
+returncode=0 elapsed=33.2s strict_pass=None final_cosine=0.9999949599475288 coverage E/N/P=22/0/7 sched_pkts=4272 dyn_pkts=76943 retired=100471 bytes L/W=170880/69632 flops=1168629.0

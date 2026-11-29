@@ -1,0 +1,2 @@
+run_dir: /Users/robertzhang/Documents/GitHub/aihw/poster-exp/upstream-rebaseline/runs-upstream/vit_micro__flash-trial-chained__20261117-0222
+returncode=0 elapsed=31.1s strict_pass=None final_cosine=0.9999944422784361 coverage E/N/P=20/1/7 sched_pkts=3836 dyn_pkts=81837 retired=102571 bytes L/W=254592/47104 flops=834271.0

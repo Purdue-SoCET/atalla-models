@@ -1,0 +1,2 @@
+run_dir: /Users/robertzhang/Documents/GitHub/aihw/poster-exp/upstream-rebaseline/runs-upstream/basic__sched-baseline__20261117-0224
+returncode=0 elapsed=16.2s strict_pass=None final_cosine=1.0 coverage E/N/P=10/0/1 sched_pkts=1608 dyn_pkts=3421 retired=3903 bytes L/W=7488/640 flops=8076.0

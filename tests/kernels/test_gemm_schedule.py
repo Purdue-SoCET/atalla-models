@@ -120,9 +120,9 @@ def test_both_variants_compile_and_double_buffer_structure():
             # C tile load/store once per (mi, ni), outside the K loop.
             outer = db.replace(body, "")
             assert outer.count("scpad_load(sp_c") == 1 and outer.count("scpad_store(sp_c") == 1
-            # Weight loop unrolled by 2.
+            # Weight loop unrolled by 2, last-to-first (lw.vi shifts in at column 0).
             push_fn = db[db.index("void push_weights"):db.index("int main()")]
-            assert push_fn.count("load_weights(") == 2 and "wi = wi + 2;" in push_fn
+            assert push_fn.count("load_weights(") == 2 and "wi = wi - 2;" in push_fn
 
             base = gemm_c(M, N, K, schedule="baseline")
             bbody = _k_loop_body(base)

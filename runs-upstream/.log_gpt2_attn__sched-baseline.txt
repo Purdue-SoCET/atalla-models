@@ -1,0 +1,2 @@
+run_dir: /Users/robertzhang/Documents/GitHub/aihw/poster-exp/upstream-rebaseline/runs-upstream/gpt2_attn__sched-baseline__20261117-0225
+returncode=0 elapsed=21.3s strict_pass=None final_cosine=0.999998627282549 coverage E/N/P=15/0/5 sched_pkts=2815 dyn_pkts=26590 retired=33833 bytes L/W=78208/30720 flops=448592.0

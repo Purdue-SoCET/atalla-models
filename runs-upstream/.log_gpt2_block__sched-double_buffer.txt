@@ -1,0 +1,2 @@
+run_dir: /Users/robertzhang/Documents/GitHub/aihw/poster-exp/upstream-rebaseline/runs-upstream/gpt2_block__sched-double_buffer__20261117-0227
+returncode=0 elapsed=35.2s strict_pass=None final_cosine=0.9999956954992844 coverage E/N/P=21/1/7 sched_pkts=3942 dyn_pkts=50495 retired=64475 bytes L/W=155648/55296 flops=1019081.0

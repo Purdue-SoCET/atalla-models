@@ -25,10 +25,13 @@ DMA/compute overlap and only two exist.  The functional simulator also resets
 its ``lw.vi`` weight-column counter only on an SP1 DMA load, so weight tiles
 must stream through SP1.  C therefore owns SP0 and W/A share SP1.
 
-Weight-load order: ``push_weights`` walks rows ``0 .. tile_sz-1`` first-to-
-last.  When the upstream ``investigate-weight-load-order`` change flips
-``lw.vi`` to last-to-first, reverse the loop in ``_push_weights_c`` (and the
-one in ``_gemm_c_baseline``); nothing else depends on the order.
+Weight-load order: since functional_sim PR #3 (30d9f2c, "column weights
+loaded last to first") every ``lw.vi`` inserts its vector at systolic column 0
+and shifts older columns right, with no reset on DMA.  So both schedules push
+the 32 SP1 rows last-to-first (``tile_sz-1 .. 0``): after the 32nd load column
+``j`` holds W' row ``j``, the same buffer the old fill-from-column-0 sim built
+from a first-to-last loop.  All 32 rows are always pushed (partial-N rows are
+zero-padded), so no stale columns from the previous tile survive.
 """
 
 import math
@@ -99,11 +102,13 @@ def _gemm_c_baseline(M: int, N: int, K: int) -> str:
         f"        vector_store(zrow, sp_w, wn, {tk1}, 1);\n"
         "        wn = wn + 1;\n"
         "    }\n"
-        "    int wi = 0;\n"
-        "    while (wi < tile_sz) {\n"
+        # Last-to-first: lw.vi shifts in at column 0 (see module docstring).
+        "    int wc = 0;\n"
+        "    while (wc < tile_sz) {\n"
+        "        int wi = tile_sz - 1 - wc;\n"
         f"        vec wvec = vector_load(sp_w, wi, {tk1}, 1);\n"
         "        load_weights(wvec);\n"
-        "        wi = wi + 1;\n"
+        "        wc = wc + 1;\n"
         "    }\n"
         "}\n"
         "\n"
@@ -212,20 +217,21 @@ def _fetch_weight_tile_c(tile_n: int, tk1: int, sdma_z_s: str) -> str:
 def _push_weights_c(tk1: int) -> str:
     """``push_weights``: 32 × ``load_weights`` from SP1, unrolled by 2.
 
-    ``tile_sz`` is always ``TILE`` (32, even).  Order is first-to-last; to
-    reverse it for the pending ``lw.vi`` change start at ``tile_sz - 2`` and
-    step by ``-2`` (loading ``wi + 1`` before ``wi``).
+    ``tile_sz`` is always ``TILE`` (32, even).  Order is last-to-first
+    (``wi + 1`` then ``wi``, ``wi`` stepping down from ``tile_sz - 2``) because
+    ``lw.vi`` shifts in at column 0 (see module docstring).
     """
     return (
         "void push_weights(int sp_s, int tile_sz) {\n"
-        "    int wi = 0;\n"
-        "    while (wi < tile_sz) {\n"
-        f"        vec w0 = vector_load(sp_s, wi, {tk1}, 1);\n"
-        "        load_weights(w0);\n"
+        "    int wc = 0;\n"
+        "    while (wc < tile_sz) {\n"
+        "        int wi = tile_sz - 2 - wc;\n"
         "        int wi1 = wi + 1;\n"
         f"        vec w1 = vector_load(sp_s, wi1, {tk1}, 1);\n"
         "        load_weights(w1);\n"
-        "        wi = wi + 2;\n"
+        f"        vec w0 = vector_load(sp_s, wi, {tk1}, 1);\n"
+        "        load_weights(w0);\n"
+        "        wc = wc + 2;\n"
         "    }\n"
         "}\n"
     )
