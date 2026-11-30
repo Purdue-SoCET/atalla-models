@@ -188,3 +188,232 @@ a7f2209, compiler 4830deaa, functional sim d3bff9d), same seed-42 inputs, same t
 ATALLA_SIM_ROOT=<atalla-sim a7f2209 checkout> cycle_sim/run_matrix.sh cycle_runs/sim_a7f2209_merged/programs
 python cycle_sim/analyze_matrix.py cycle_runs/sim_a7f2209_merged/programs
 ```
+
+## 9. Per-shape schedule matrix and the `auto` rule (2026-11-29/30, branch close/gemm-shapes)
+
+Sections 1, 7 and 8 measured two shapes. This section measures every GEMM shape the graph compiler emits
+for the benchmark models, plus a sweep, and uses the result to recalibrate `gemm.auto_schedule()`.
+
+### 9.1 Method
+
+- **Simulator**: atalla-sim a7f2209 (its compiler submodule 4830deaa builds the images), functional sim d3bff9d
+  for `--golden`. Kernel source: this branch's `atalla-graph/kernels/gemm.py`, `ATALLA_GEMM_LWVI_ORDER=last`.
+- **Shapes**: 46, listed in `cycle_sim/shapes_2026-11-29.txt`: 21 from the census of the 7 graph-compiler
+  models (`cycle_sim/gemm_census.py`; `alexnet_small` at scale 0.01 and 0.125), 7 from the atalla-inference
+  ELF models, 18 sweep shapes (grids over M/K tiles, partial tiles, squares up to 128).
+- **Programs**: one standalone program per shape and schedule (`baseline`, `double_buffer`,
+  `weight_stationary`), seed-42 random inputs, plus a fourth program compiled with `schedule="auto"`.
+  184 programs in total.
+- **Machine configs** (same `prog.in` per program for all of them): `default` (atalla-0x01: 16 KB icache,
+  4 KB 4-way dcache, fixed 6-cycle DRAM), `rtl_like` (`cycle_sim/rtl_like.toml`, 8 KB icache), `warm`
+  (`--warm-icache`), and `golden` (`--golden`, the three fixed schedules only). `-O0` is the measured build;
+  an `-O2` build was run on `default` only.
+- **Correctness**: every `-O0` output is compared with NumPy `A @ W` (no column flip). All 690 `-O0` runs
+  (184 x default/rtl_like/warm + 138 golden) produce correct output.
+- **Not measured**: no whole-model cycle run. Section 9.5 is an estimate built from the standalone programs.
+
+```bash
+P=~/.venvs/atalla/bin/python; W=<scratch dir>
+$P cycle_sim/gemm_census.py --out $W/census/out                       # shape -> model/layer table
+$P cycle_sim/gen_gemm.py --out $W/progs --shapes-file cycle_sim/shapes_2026-11-29.txt
+$P cycle_sim/gen_gemm.py --out $W/progs --shapes-file cycle_sim/shapes_2026-11-29.txt --schedules auto
+ls $W/progs | grep _ | ATALLA_SIM_ROOT=<atalla-sim a7f2209> xargs -P 4 -n 1 cycle_sim/run_matrix.sh $W/progs
+$P cycle_sim/fsim_packetizers.py -j 2 $W/progs                        # options before the directory
+$P cycle_sim/analyze_matrix.py $W/progs
+$P cycle_sim/analyze_shapes.py $W/progs --census $W/census/out/census.json
+```
+
+The matrix took about 6 CPU-hours of simulation (largest program 839,111 cycles). The summary tables are
+committed in `cycle_runs/sim_a7f2209_shapes/` (`shapes.md/json`, `summary.md/json`, `models.md/json`,
+`auto_fit.json`, `census.md/json`, `packetizer_audit.txt`); the per-run directories are not.
+
+### 9.2 Cycles per shape (`-O0`, `default` config)
+
+`best` is the fastest of the three schedules; schedules within 1% of it are listed as ties. `auto before` is
+the DMA-byte rule, `auto now` the rule of section 9.4; `regret` is the cycles of the picked schedule over the
+fastest. `auto run` is the separately simulated `auto` program.
+
+| shape MxNxK | tiles | class | baseline | double_buffer | weight_stationary | best (saving vs baseline) | auto before (regret) | auto now (regret) | auto run | best rtl_like | best warm |
+|---|---|---|---:|---:|---:|---|---|---|---:|---|---|
+| 1x4x128 | 1x1x4 | elf | 18,167 | 17,454 (-3.9%) | 17,833 (-1.8%) | double_buffer (-3.9%) | db (+0.0%) | db (+0.0%) | 17,454 | baseline | double_buffer |
+| 1x10x40 | 1x1x2 | census | 9,364 | 9,190 (-1.9%) | 9,337 (-0.3%) | double_buffer (-1.9%) | db (+0.0%) | db (+0.0%) | 9,190 | baseline | double_buffer |
+| 1x10x512 | 1x1x16 | census | 63,502 | 59,464 (-6.4%) | 61,347 (-3.4%) | double_buffer (-6.4%) | db (+0.0%) | db (+0.0%) | 59,464 | baseline | double_buffer |
+| 1x32x32 | 1x1x1 | census | 4,712 | 4,548 (-3.5%) | 4,598 (-2.4%) | double_buffer (-3.5%) | db (+0.0%) | db (+0.0%) | 4,548 | double_buffer | double_buffer |
+| 1x40x32 | 1x2x1 | census | 7,938 | 7,540 (-5.0%) | 7,625 (-3.9%) | double_buffer (-5.0%) | db (+0.0%) | db (+0.0%) | 7,540 | double_buffer | double_buffer |
+| 1x40x40 | 1x2x2 | census | 14,292 | 12,998 (-9.1%) | 13,363 (-6.5%) | double_buffer (-9.1%) | db (+0.0%) | db (+0.0%) | 12,998 | double_buffer | double_buffer |
+| 1x128x128 | 1x4x4 | elf | 52,506 | 46,252 (-11.9%) | 48,107 (-8.4%) | double_buffer (-11.9%) | db (+0.0%) | db (+0.0%) | 46,252 | double_buffer | double_buffer |
+| 1x512x512 | 1x16x16 | census | 815,526 | 703,912 (-13.7%) | 738,563 (-9.4%) | double_buffer (-13.7%) | db (+0.0%) | db (+0.0%) | 703,912 | double_buffer | double_buffer |
+| 2x32x32 | 1x1x1 | sweep | 4,897 | 4,730 (-3.4%) | 4,780 (-2.4%) | double_buffer (-3.4%) | db (+0.0%) | db (+0.0%) | 4,730 | double_buffer | double_buffer |
+| 2x32x128 | 1x1x4 | sweep | 14,963 | 13,426 (-10.3%) | 13,930 (-6.9%) | double_buffer (-10.3%) | db (+0.0%) | db (+0.0%) | 13,426 | double_buffer | double_buffer |
+| 2x64x64 | 1x2x2 | sweep | 15,008 | 13,703 (-8.7%) | 14,088 (-6.1%) | double_buffer (-8.7%) | db (+0.0%) | db (+0.0%) | 13,703 | double_buffer | double_buffer |
+| 32x32x32 | 1x1x1 | census | 10,684 | 10,600 (-0.8%) | 10,584 (-0.9%) | weight_stationary (-0.9%); tie: baseline, double_buffer | db (+0.1%) | db (+0.1%) | 10,600 | weight_stationary | weight_stationary |
+| 32x32x64 | 1x1x2 | census | 19,929 | 18,819 (-5.6%) | 19,406 (-2.6%) | double_buffer (-5.6%) | db (+0.0%) | db (+0.0%) | 18,819 | double_buffer | double_buffer |
+| 32x32x128 | 1x1x4 | census | 38,411 | 35,231 (-8.3%) | 37,050 (-3.5%) | double_buffer (-8.3%) | db (+0.0%) | db (+0.0%) | 35,231 | double_buffer | double_buffer |
+| 32x32x256 | 1x1x8 | sweep | 75,375 | 68,055 (-9.7%) | 72,338 (-4.0%) | double_buffer (-9.7%) | db (+0.0%) | db (+0.0%) | 68,055 | double_buffer | double_buffer |
+| 32x64x32 | 1x2x1 | census | 19,929 | 19,680 (-1.2%) | 19,581 (-1.8%) | weight_stationary (-1.8%); tie: double_buffer | db (+0.5%) | db (+0.5%) | 19,680 | weight_stationary | weight_stationary |
+| 32x128x32 | 1x4x1 | census | 38,411 | 37,840 (-1.5%) | 37,575 (-2.2%) | weight_stationary (-2.2%); tie: double_buffer | db (+0.7%) | db (+0.7%) | 37,840 | weight_stationary | weight_stationary |
+| 33x33x33 | 2x2x2 | sweep | 75,375 | 70,677 (-6.2%) | 62,641 (-16.9%) | weight_stationary (-16.9%) | db (+12.8%) | ws (+0.0%) | 62,641 | weight_stationary | weight_stationary |
+| 40x20x100 | 2x1x4 | sweep | 75,762 | 71,951 (-5.0%) | 62,641 (-17.3%) | weight_stationary (-17.3%) | db (+14.9%) | ws (+0.0%) | 62,641 | weight_stationary | weight_stationary |
+| 48x40x72 | 2x2x3 | sweep | 112,339 | 103,501 (-7.9%) | 92,993 (-17.2%) | weight_stationary (-17.2%) | db (+11.3%) | ws (+0.0%) | 92,993 | weight_stationary | weight_stationary |
+| 64x2x18 | 2x1x1 | census | 21,095 | 21,256 (+0.8%) | 17,297 (-18.0%) | weight_stationary (-18.0%) | ws (+0.0%) | ws (+0.0%) | 17,297 | weight_stationary | weight_stationary |
+| 64x2x27 | 2x1x1 | census | 21,219 | 21,392 (+0.8%) | 17,433 (-17.8%) | weight_stationary (-17.8%) | ws (+0.0%) | ws (+0.0%) | 17,433 | weight_stationary | weight_stationary |
+| 64x3x9 | 2x1x1 | census | 20,877 | 21,028 (+0.7%) | 17,124 (-18.0%) | weight_stationary (-18.0%) | ws (+0.0%) | ws (+0.0%) | 17,124 | weight_stationary | weight_stationary |
+| 64x8x72 | 2x1x3 | elf | 59,362 | 57,650 (-2.9%) | 48,227 (-18.8%) | weight_stationary (-18.8%) | db (+19.5%) | ws (+0.0%) | 48,227 | weight_stationary | weight_stationary |
+| 64x8x108 | 2x1x4 | elf | 78,640 | 75,974 (-3.4%) | 63,668 (-19.0%) | weight_stationary (-19.0%) | db (+19.3%) | ws (+0.0%) | 63,668 | weight_stationary | weight_stationary |
+| 64x12x54 | 2x1x2 | elf | 39,596 | 38,725 (-2.2%) | 32,620 (-17.6%) | weight_stationary (-17.6%) | db (+18.7%) | ws (+0.0%) | 32,620 | weight_stationary | weight_stationary |
+| 64x32x32 | 2x1x1 | sweep | 19,929 | 19,680 (-1.2%) | 16,938 (-15.0%) | weight_stationary (-15.0%) | ws (+0.0%) | ws (+0.0%) | 16,938 | weight_stationary | weight_stationary |
+| 64x32x64 | 2x1x2 | sweep | 38,411 | 36,105 (-6.0%) | 32,114 (-16.4%) | weight_stationary (-16.4%) | db (+12.4%) | ws (+0.0%) | 32,114 | weight_stationary | weight_stationary |
+| 64x32x128 | 2x1x4 | sweep | 75,375 | 68,929 (-8.6%) | 62,466 (-17.1%) | weight_stationary (-17.1%) | db (+10.3%) | ws (+0.0%) | 62,466 | weight_stationary | weight_stationary |
+| 64x32x288 | 2x1x9 | census | 167,785 | 150,989 (-10.0%) | 138,346 (-17.6%) | weight_stationary (-17.6%) | db (+9.1%) | ws (+0.0%) | 138,346 | weight_stationary | weight_stationary |
+| 64x32x432 | 2x1x14 | census | 260,195 | 233,049 (-10.4%) | 214,226 (-17.7%) | weight_stationary (-17.7%) | db (+8.8%) | ws (+0.0%) | 214,226 | weight_stationary | weight_stationary |
+| 64x48x216 | 2x2x7 | census | 260,195 | 234,797 (-9.8%) | 214,401 (-17.6%) | weight_stationary (-17.6%) | db (+9.5%) | ws (+0.0%) | 214,401 | weight_stationary | weight_stationary |
+| 64x64x64 | 2x2x2 | sweep | 75,375 | 70,677 (-6.2%) | 62,641 (-16.9%) | weight_stationary (-16.9%) | db (+12.8%) | ws (+0.0%) | 62,641 | weight_stationary | weight_stationary |
+| 64x128x64 | 2x4x2 | sweep | 149,303 | 139,821 (-6.3%) | 123,695 (-17.1%) | weight_stationary (-17.1%) | db (+13.0%) | ws (+0.0%) | 123,695 | weight_stationary | weight_stationary |
+| 96x96x96 | 3x3x3 | sweep | 250,954 | 230,961 (-8.0%) | 195,882 (-21.9%) | weight_stationary (-21.9%) | db (+17.9%) | ws (+0.0%) | 195,882 | weight_stationary | weight_stationary |
+| 128x32x32 | 4x1x1 | sweep | 38,411 | 37,840 (-1.5%) | 29,646 (-22.8%) | weight_stationary (-22.8%) | ws (+0.0%) | ws (+0.0%) | 29,646 | weight_stationary | weight_stationary |
+| 128x32x64 | 4x1x2 | sweep | 75,375 | 70,677 (-6.2%) | 57,530 (-23.7%) | weight_stationary (-23.7%) | db (+22.9%) | ws (+0.0%) | 57,530 | weight_stationary | weight_stationary |
+| 128x32x128 | 4x1x4 | sweep | 149,303 | 136,325 (-8.7%) | 113,298 (-24.1%) | weight_stationary (-24.1%) | db (+20.3%) | ws (+0.0%) | 113,298 | weight_stationary | weight_stationary |
+| 128x128x128 | 4x4x4 | sweep | 592,871 | 540,701 (-8.8%) | 448,431 (-24.4%) | weight_stationary (-24.4%) | db (+20.6%) | ws (+0.0%) | 448,431 | weight_stationary | weight_stationary |
+| 256x1x9 | 8x1x1 | census | 79,936 | 79,953 (+0.0%) | 51,872 (-35.1%) | weight_stationary (-35.1%) | ws (+0.0%) | ws (+0.0%) | 51,872 | weight_stationary | weight_stationary |
+| 256x6x18 | 8x1x1 | elf | 78,860 | 78,879 (+0.0%) | 52,462 (-33.5%) | weight_stationary (-33.5%) | ws (+0.0%) | ws (+0.0%) | 52,462 | weight_stationary | weight_stationary |
+| 256x24x72 | 8x1x3 | census | 221,343 | 209,927 (-5.2%) | 159,298 (-28.0%) | weight_stationary (-28.0%) | db (+31.8%) | ws (+0.0%) | 159,298 | weight_stationary | weight_stationary |
+| 256x32x32 | 8x1x1 | sweep | 75,375 | 74,160 (-1.6%) | 55,062 (-26.9%) | weight_stationary (-26.9%) | ws (+0.0%) | ws (+0.0%) | 55,062 | weight_stationary | weight_stationary |
+| 1024x1x27 | 32x1x1 | census | 319,566 | 318,945 (-0.2%) | 194,628 (-39.1%) | weight_stationary (-39.1%) | ws (+0.0%) | ws (+0.0%) | 194,628 | weight_stationary | weight_stationary |
+| 1024x2x27 | 32x1x1 | elf | 318,099 | 317,462 (-0.2%) | 194,583 (-38.8%) | weight_stationary (-38.8%) | ws (+0.0%) | ws (+0.0%) | 194,583 | weight_stationary | weight_stationary |
+| 1024x8x27 | 32x1x1 | census | 310,296 | 309,678 (-0.2%) | 195,411 (-37.0%) | weight_stationary (-37.0%) | ws (+0.0%) | ws (+0.0%) | 195,411 | weight_stationary | weight_stationary |
+
+- With one M tile (`Mt = 1`), `double_buffer` is fastest or within 1% of the fastest on all 17 shapes; the
+  saving over baseline grows with K tiles (3.5% at 1x32x32, 11.9% at 1x128x128).
+- With more than one M tile, `weight_stationary` is fastest on all 29 shapes, by 15% to 39% over baseline. The
+  saving grows with M tiles: 15 to 19% at `Mt = 2`, 22% at `Mt = 3`, 23 to 24% at `Mt = 4`, 27 to 35% at `Mt = 8`, 37 to 39% at `Mt = 32`.
+- `rtl_like` and `warm` give the same winner on every multi-M shape. On `rtl_like`, three single-row shapes
+  with a partial N tile (1x4x128, 1x10x40, 1x10x512) run 2.0 to 2.6% faster on baseline than on
+  `double_buffer`; the baseline program is smaller and `rtl_like` has half the icache.
+- The 138 `auto` runs (46 shapes x 3 configs) have the same cycle count as the schedule `auto` resolves to,
+  and the generated C is byte-identical to that schedule's.
+
+### 9.3 Where each shape comes from
+
+Per-node detail (role, FLOPs, share of the model's dynamic packets) is in
+`cycle_runs/sim_a7f2209_shapes/census.md`.
+
+| shape MxNxK | tiles | class | model / layer |
+|---|---|---|---|
+| 1x4x128 | 1x1x4 | elf | shapes checkpoint fc3 |
+| 1x10x40 | 1x1x2 | census | alexnet_small@0.01 fc3 |
+| 1x10x512 | 1x1x16 | census | alexnet_small@0.125 fc3 |
+| 1x32x32 | 1x1x1 | census | basic, layernorm_smoke linear; ELF basic matmul |
+| 1x40x32 | 1x2x1 | census | alexnet_small@0.01 fc1 |
+| 1x40x40 | 1x2x2 | census | alexnet_small@0.01 fc2 |
+| 1x128x128 | 1x4x4 | elf | shapes checkpoint fc1, fc2 |
+| 1x512x512 | 1x16x16 | census | alexnet_small@0.125 fc1, fc2 |
+| 2x32x32 | 1x1x1 | sweep | tiny M |
+| 2x32x128 | 1x1x4 | sweep | tiny M, wide |
+| 2x64x64 | 1x2x2 | sweep | tiny M, 2x2 N/K tiles |
+| 32x32x32 | 1x1x1 | census | vit_micro / gpt2_attn / gpt2_block projections, QK^T, PV |
+| 32x32x64 | 1x1x2 | census | vit_micro ff2 |
+| 32x32x128 | 1x1x4 | census | gpt2_mlp / gpt2_block c_proj |
+| 32x32x256 | 1x1x8 | sweep | wide Kt=8 |
+| 32x64x32 | 1x2x1 | census | vit_micro ff1 |
+| 32x128x32 | 1x4x1 | census | gpt2_mlp / gpt2_block c_fc |
+| 33x33x33 | 2x2x2 | sweep | one element past a tile in every dimension |
+| 40x20x100 | 2x1x4 | sweep | partial M, N, K (tests/kernels shape) |
+| 48x40x72 | 2x2x3 | sweep | partial M, N, K |
+| 64x2x18 | 2x1x1 | census | alexnet_small@0.01 conv5 |
+| 64x2x27 | 2x1x1 | census | alexnet_small@0.01 conv4 |
+| 64x3x9 | 2x1x1 | census | alexnet_small@0.01 conv3 |
+| 64x8x72 | 2x1x3 | elf | shapes checkpoint conv5 |
+| 64x8x108 | 2x1x4 | elf | shapes checkpoint conv4 |
+| 64x12x54 | 2x1x2 | elf | shapes checkpoint conv3 |
+| 64x32x32 | 2x1x1 | sweep | grid Mt=2 Kt=1 |
+| 64x32x64 | 2x1x2 | sweep | grid Mt=2 Kt=2 |
+| 64x32x128 | 2x1x4 | sweep | grid Mt=2 Kt=4 |
+| 64x32x288 | 2x1x9 | census | alexnet_small@0.125 conv5 |
+| 64x32x432 | 2x1x14 | census | alexnet_small@0.125 conv4 |
+| 64x48x216 | 2x2x7 | census | alexnet_small@0.125 conv3 |
+| 64x64x64 | 2x2x2 | sweep | square 64 |
+| 64x128x64 | 2x4x2 | sweep | N=128 with Mt=2 Kt=2 |
+| 96x96x96 | 3x3x3 | sweep | square 96 |
+| 128x32x32 | 4x1x1 | sweep | grid Mt=4 Kt=1 (tall) |
+| 128x32x64 | 4x1x2 | sweep | grid Mt=4 Kt=2 |
+| 128x32x128 | 4x1x4 | sweep | grid Mt=4 Kt=4 |
+| 128x128x128 | 4x4x4 | sweep | square 128 |
+| 256x1x9 | 8x1x1 | census | alexnet_small@0.01 conv2 |
+| 256x6x18 | 8x1x1 | elf | shapes checkpoint conv2 |
+| 256x24x72 | 8x1x3 | census | alexnet_small@0.125 conv2 |
+| 256x32x32 | 8x1x1 | sweep | tall Mt=8 Kt=1 |
+| 1024x1x27 | 32x1x1 | census | alexnet_small@0.01 conv1 (also ELF alexnet_small@0.01) |
+| 1024x2x27 | 32x1x1 | elf | shapes checkpoint conv1 |
+| 1024x8x27 | 32x1x1 | census | alexnet_small@0.125 conv1 |
+
+### 9.4 The `auto` rule before and after
+
+Until this branch `auto_schedule()` picked `weight_stationary` only when it moved no more DMA bytes than
+`double_buffer`. That picks `double_buffer` for every multi-M shape with more than one K tile. Measured, the
+rule was wrong on 18 of the 46 shapes (`default`), costing 8.8% to 31.8% over the fastest schedule there.
+
+| rule | config | shapes more than 1% off the fastest | worst regret |
+|---|---|---:|---:|
+| DMA bytes (before) | default | 18 | 31.8% |
+| DMA bytes (before) | rtl_like | 21 | 40.7% |
+| DMA bytes (before) | warm | 18 | 32.0% |
+| cycle estimate (now) | default | 0 | 0.7% |
+| cycle estimate (now) | rtl_like | 3 | 2.6% |
+| cycle estimate (now) | warm | 0 | 0.9% |
+
+The three remaining `rtl_like` cases are the single-row shapes of section 9.2 where baseline wins; `auto`
+never picks baseline.
+
+The new rule estimates `cycles(double_buffer) - cycles(weight_stationary)` as
+
+    pushes_saved * (2575 + 46.4 * (32 - tile_n)) - c_trips_added * (128 + 16.25 * tile_m)
+    pushes_saved = (Mt-1)*Nt*Kt      c_trips_added = Mt*Nt*(Kt-1)
+
+and picks `weight_stationary` when that is positive. The four constants are a least-squares fit over the 46
+shapes on `default` (`auto_fit.json`; the `warm` fit is the same to within 1%, the `rtl_like` fit gives
+2,781 per push). Because a weight-tile push costs about four full C-tile round trips, the rule reduces to
+**`weight_stationary` iff `Mt > 1`** for every shape. The fit is a decision aid, not a cycle predictor: its
+largest residual is 1,446 cycles, up to 15% of the measured difference, and it gets the sign wrong on three
+`Mt = 1` shapes where the two schedules are within 1% of each other.
+
+`tests/kernels/test_gemm_schedule.py` checks the rule against the committed table
+(`test_auto_picks_measured_fastest`, `test_auto_cycle_model_sign_matches_measurement`). Refit with
+`analyze_shapes.py` if the kernel, the compiler flags or the simulator change.
+
+### 9.5 Per-model effect: an estimate, not a measurement
+
+No model was run on atalla-sim. Each GEMM node of the census is charged the cycles of the standalone program
+of its shape (`-O0`, `default`), and the nodes are summed per model. Non-GEMM nodes are excluded, so the
+percentages are changes in GEMM cycles only; the third column says how much of the model's functional-sim
+dynamic packets the GEMM nodes are. Each standalone program also carries its own start-up and halt drain,
+which a model run would not repeat per node in the same way.
+
+| model | GEMM nodes | GEMM share of dyn pkts | baseline | double_buffer | weight_stationary | auto before | auto now | best per shape |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| basic | 3 | 75.2% | 14,136 | 13,644 (-3.5%) | 13,794 (-2.4%) | 13,644 (-3.5%) | 13,644 (-3.5%) | 13,644 (-3.5%) |
+| layernorm_smoke | 1 | 66.7% | 4,712 | 4,548 (-3.5%) | 4,598 (-2.4%) | 4,548 (-3.5%) | 4,548 (-3.5%) | 4,548 (-3.5%) |
+| alexnet_small@0.01 | 8 | 95.5% | 494,287 | 492,302 (-0.4%) | 328,679 (-33.5%) | 328,082 (-33.6%) | 328,082 (-33.6%) | 328,082 (-33.6%) |
+| alexnet_small@0.125 | 8 | 91.8% | 2,914,368 | 2,605,728 (-10.6%) | 2,460,155 (-15.6%) | 2,491,461 (-14.5%) | 2,388,970 (-18.0%) | 2,388,970 (-18.0%) |
+| vit_micro | 7 | 38.4% | 93,278 | 91,499 (-1.9%) | 91,907 (-1.5%) | 91,499 (-1.9%) | 91,499 (-1.9%) | 91,320 (-2.1%) |
+| gpt2_mlp | 2 | 51.0% | 76,822 | 73,071 (-4.9%) | 74,625 (-2.9%) | 73,071 (-4.9%) | 73,071 (-4.9%) | 72,806 (-5.2%) |
+| gpt2_attn | 6 | 38.8% | 64,104 | 63,600 (-0.8%) | 63,504 (-0.9%) | 63,600 (-0.8%) | 63,600 (-0.8%) | 63,504 (-0.9%) |
+| gpt2_block | 8 | 44.8% | 140,926 | 136,671 (-3.0%) | 138,129 (-2.0%) | 136,671 (-3.0%) | 136,671 (-3.0%) | 136,310 (-3.3%) |
+
+The rule change moves one model: `alexnet_small@0.125`, from an estimated 14.5% to 18.0% fewer GEMM cycles
+than baseline. The other models have only `Mt = 1` shapes or multi-M shapes with one K tile, where the old and
+new rule agree.
+
+### 9.6 Other findings
+
+- **`-O2`** (atalla-sim's flags, `default`): `double_buffer` computes correctly on 30 of 46 shapes; baseline
+  and `weight_stationary` give wrong output on all 46. Same kind of result as sections 7 and 8, now across
+  shapes; the per-shape list is in `shapes.md`.
+- **`--golden`**: in 132 of 138 programs every register write matches the functional sim in order. In the
+  other 6 (all three schedules of 40x20x100 and of 64x64x64) the first divergence is a `gemm.vv` result that
+  differs in one lane's low bits (for example 1.3113e-06 against 1.3411e-06). The program output is the same
+  as in the `default` run and matches NumPy within tolerance. Cause not investigated. All 138 also show the
+  final-DRAM difference at 0x1e8340 and up that section 7 describes.
+- **Packetizers** (`fsim_packetizers.py`, 138 programs): the legacy and compiler packetizers give
+  bit-identical output on the functional sim for every program. The compiler packetizer's images have no
+  illegal packet rows; every legacy image has some (14 or 15 of about 270 rows for 1x32x32). The `-O0`
+  images atalla-sim ran all pass the legality audit.
