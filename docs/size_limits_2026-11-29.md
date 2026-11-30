@@ -302,7 +302,20 @@ $PY bench/collect_size_sweep.py docs/baselines-size-2026-11-29
 $PY -m pytest tests/kernels/test_gemm_layout.py tests/kernels/test_softmax_wide.py -q
 ```
 
-## 8. Not done
+## 8. Checks on this branch (measured 2026-11-30 00:05 to 00:14, code at 72e4dd1)
+
+| Suite | Command | Result |
+|---|---|---|
+| Kernel tests | `$PY -m pytest tests/kernels -q` | 33 passed (28 before, plus `test_gemm_layout.py` and `test_softmax_wide.py`) |
+| Graph tests | `$PY -m pytest atalla-graph/tests -q` | 110 passed, 7 subtests (108 before, plus two planner tests) |
+| CI set | `$PY -m pytest atalla-graph/tests/test_frontend_nosim.py bench/test_run_benchmark.py -q` | 19 passed |
+| Simulator unit tests | `cd functional_sim && PYTHONPATH=../aihw-ppci-compiler $PY -m pytest tests/unit -q` | 77 passed |
+| Baseline row unchanged | `bench/run_benchmark.py --model alexnet_small --scale 0.01 --seed 42` | 3,629 static / 98,980 dynamic packets, 117,593 retired, 97,652 / 9,276 bytes, cos 0.999999: equal to `docs/baselines-2026-11-29` |
+
+Not run: `bench/ui/test_server.py` (needs gitignored run artifacts and rewrites a tracked workbook), the
+compiler's own suite, and the full 33-run baseline set.
+
+## 9. Not done
 
 * No multi-head attention, no batch above 1, no input image above 32x32, no trained weights (random seeded
   weights and input, as in every other baseline).
