@@ -537,5 +537,148 @@
    ]
   ]
  },
- "whole_model_note": "Functional-simulator counts with RTL-legal packets, not cycles. Seed 42, AlexNetSmall at scale 0.01. Rerun on the merged tree with the refitted selector: identical."
+ "whole_model_note": "Functional-simulator counts with RTL-legal packets, not cycles. Seed 42, AlexNetSmall at scale 0.01. Rerun on the merged tree with the refitted selector: identical.",
+ "per_model": {
+  "models": [
+   {
+    "label": "basic (MLP)",
+    "shares": {
+     "mm": 48.79,
+     "conv": 0.0,
+     "pool": 0.0,
+     "ln": 0.0,
+     "sm": 0.0,
+     "gelu": 0.0,
+     "add": 34.14,
+     "other": 17.07
+    }
+   },
+   {
+    "label": "LayerNorm smoke",
+    "shares": {
+     "mm": 49.08,
+     "conv": 0.0,
+     "pool": 0.0,
+     "ln": 19.21,
+     "sm": 0.0,
+     "gelu": 0.0,
+     "add": 26.26,
+     "other": 5.45
+    }
+   },
+   {
+    "label": "GPT-2 MLP",
+    "shares": {
+     "mm": 42.74,
+     "conv": 0.0,
+     "pool": 0.0,
+     "ln": 8.46,
+     "sm": 0.0,
+     "gelu": 28.86,
+     "add": 18.89,
+     "other": 1.05
+    }
+   },
+   {
+    "label": "GPT-2 attention",
+    "shares": {
+     "mm": 53.67,
+     "conv": 0.0,
+     "pool": 0.0,
+     "ln": 10.52,
+     "sm": 8.33,
+     "gelu": 0.0,
+     "add": 25.05,
+     "other": 2.43
+    }
+   },
+   {
+    "label": "GPT-2 block",
+    "shares": {
+     "mm": 47.62,
+     "conv": 0.0,
+     "pool": 0.0,
+     "ln": 9.28,
+     "sm": 3.73,
+     "gelu": 15.95,
+     "add": 21.93,
+     "other": 1.49
+    }
+   },
+   {
+    "label": "ViT Micro",
+    "shares": {
+     "mm": 46.84,
+     "conv": 0.0,
+     "pool": 0.0,
+     "ln": 10.91,
+     "sm": 4.36,
+     "gelu": 9.74,
+     "add": 26.13,
+     "other": 2.02
+    }
+   },
+   {
+    "label": "AlexNetSmall",
+    "shares": {
+     "mm": 0.86,
+     "conv": 86.86,
+     "pool": 11.06,
+     "ln": 0.0,
+     "sm": 0.0,
+     "gelu": 0.0,
+     "add": 0.32,
+     "other": 0.9
+    }
+   }
+  ],
+  "kinds": [
+   [
+    "Matrix multiply",
+    "mm",
+    "2F6DB5"
+   ],
+   [
+    "Convolution",
+    "conv",
+    "D0661A"
+   ],
+   [
+    "Max-pool",
+    "pool",
+    "7A7A7A"
+   ],
+   [
+    "Layer norm",
+    "ln",
+    "8E63B0"
+   ],
+   [
+    "Softmax",
+    "sm",
+    "6AA84F"
+   ],
+   [
+    "GELU",
+    "gelu",
+    "C9A227"
+   ],
+   [
+    "Add / bias",
+    "add",
+    "76A5AF"
+   ],
+   [
+    "Other",
+    "other",
+    "BDBDBD"
+   ]
+  ],
+  "bullets": [
+   "Transformer models: matrix multiply is 43-54% of cycles",
+   "AlexNetSmall: 87% is convolution, and 68% is unrolling patches into rows",
+   "The array itself is busy only 1-9% of cycles"
+  ],
+  "note": "Share of cycles by kind of operation, one program per model on the cycle simulator. Baseline sizes, seed 42."
+ }
 }
