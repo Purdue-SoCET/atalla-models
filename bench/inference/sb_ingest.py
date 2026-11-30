@@ -61,6 +61,8 @@ HARNESS_SUMMARY_KEYS = [
     # schema 1.2: packetizer and packet legality
     "sched_packets_empty", "dyn_packets_non_nop", "packetizer", "packet_rtl_legal",
     "packet_rows_checked", "packet_violating_rows", "packet_rule_counts", "packet_legality",
+    # schema 1.3 (the size fields of close/size-push): not measured on the ELF path, always null
+    "model_size", "host_compile_s", "host_sim_s", "host_compile_cpu_s", "host_sim_cpu_s",
 ] + [f"dyn_retired_{c}" for c in RETIRED_CLASSES]
 
 HARNESS_LAYER_KEYS = [
@@ -441,6 +443,13 @@ def summarize(raw_dir, config: dict | None = None) -> dict:
         "packet_violating_rows": None,
         "packet_rule_counts": None,
         "packet_legality": None,
+        # schema 1.3: run_graph.py size parameters and per-phase host seconds; the
+        # ELF path is not built by run_graph.py and does not time those phases
+        "model_size": None,
+        "host_compile_s": None,
+        "host_sim_s": None,
+        "host_compile_cpu_s": None,
+        "host_sim_cpu_s": None,
         # external traffic: functional sim SDMA bytes
         "bytes_loaded": loaded,
         "bytes_written": stored,
