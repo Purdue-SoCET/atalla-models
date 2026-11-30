@@ -9,11 +9,14 @@ number below was measured on this branch unless a line says "recorded".
 
 | Order | Branch (tip merged) | Merge commit | Brings |
 |---|---|---|---|
-| 1 | `close/size-push` 095fd28 | e3aedec | GEMM partial-tile padding, buffer placement around the compiler's vector-spill band plus the compile-time guard, row softmax up to 1024 on the simulator, `--tokens/--dim/--hidden/--blocks`, `docs/size_limits_2026-11-29.md`, `docs/baselines-size-2026-11-29/` |
+| 1 | `close/size-push` 095fd28 (and 94281be, docs only, merged again as 094e2af) | e3aedec | GEMM partial-tile padding, buffer placement around the compiler's vector-spill band plus the compile-time guard, row softmax up to 1024 on the simulator, `--tokens/--dim/--hidden/--blocks`, `docs/size_limits_2026-11-29.md`, `docs/baselines-size-2026-11-29/` |
 | 2 | `close/legal-packets` 94f8821 | 312532d | compiler packetizer as the default, per-image packet-legality audit, violation fails the strict gate, `docs/packet_legality.md`, `docs/baselines-2026-11-29-legal/` |
 | 3 | `close/gemm-shapes` 412ec8f | b4a49e9 | 46-shape atalla-sim cycle study, `auto_schedule()` by calibrated cycle estimate, `cycle_runs/sim_a7f2209_shapes/` |
 
-The three tips were checked again after the last run in this document; none had moved.
+The three tips were checked again after the last run in this document. `close/size-push` had gained one
+docs-only commit (94281be: independent rerun notes and a corrected `.in` file size in
+`docs/size_limits_2026-11-29.md`); it was merged again as 094e2af. No code changed, so no suite was rerun
+for it. The other two tips had not moved.
 
 ## 2. Conflicts and how they were resolved
 
@@ -88,7 +91,20 @@ Larger sizes with legal packets on the merged tree: see section 4.1.
 
 ### 4.1 Largest sizes, legal packets
 
-In progress when this section was first committed; results are filled in by a later commit.
+Same command and conditions as above (tree: the code of b4a49e9; `summary.json` records d8d4f51, a later
+commit that changes only docs and `bench/inference/sb_ingest.py`). GELU is on the host by default in
+`gpt2_block` (21 nodes on the simulator, 1 NumPy), as in the size sweep.
+
+| Run | Strict | Violating packet rows | Static / dynamic packets | Packets that carry an instruction | Retired instructions | Final cosine | rel-L2 | CPU s compile + sim | Against `close/size-push` |
+|---|---|---|---|---:|---:|---|---|---|---|
+| alexnet_small scale 1.0 | pass | 0 of 6,169 | 6,169 / 82,919,890 | 31,663,830 | 32,542,694 | 0.9999650 | 0.008549 | 56 + 710 | identical to its compiler-packetizer row (`alexnet_small__legal-scale1.0`): packets, instructions, SDMA bytes 105,801,256 / 13,060,628, cosine |
+| gpt2_block N=64, D=768, hidden 3072 | pass | 0 of 6,768 | 6,768 / 81,192,170 | 26,140,842 | 27,381,013 | 0.9999914 | 0.004152 | 25 + 691 | new with legal packets. Legacy row: 3,873 / 22,453,216 packets, 27,380,672 instructions; same SDMA bytes (90,198,144 / 30,007,296), cosine and rel-L2 |
+| gpt2_block N=128, D=768, hidden 3072 | pass | 0 of 6,768 | 6,768 / 164,658,422 | 53,015,030 | 55,528,901 | 0.9999919 | 0.004025 | 21 + 1,150 | new with legal packets. Legacy row: 3,873 / 45,533,668 packets, 55,528,240 instructions; same SDMA bytes (182,862,080 / 60,850,176), cosine and rel-L2 |
+
+So the size fixes and the legal packetizer coexist at the largest sizes the sweep reached: AlexNetSmall scale
+1.0 and the GPT-2 block at width 768 both pass the unchanged strict gate with 0 packet-legality violations.
+Not rerun on the merged tree: the rest of the size sweep (gpt2_block N=256 D=256 and N=1024 D=32, vit_micro
+above 32x32, AlexNetSmall 0.25 to 0.75, GELU on the simulator at size, two-block stacks).
 
 ## 5. Does the new `auto` rule make the committed `sched-auto` rows stale? No.
 
@@ -133,7 +149,7 @@ GEMM cycles.
 | CI set | 34 (`close/legal-packets`) | 36 |
 | `bench/inference` tests | 1 failed, 15 passed on `close/size-push` | 16 passed (22 with `bench/test_run_benchmark.py`) |
 | alexnet_small 0.125 schedule table (study 10.7, legacy packetizer) | dynamic packets 581,054 / 518,062 / 478,842 / 464,922; retired 681,163 / 615,441 / 568,574 / 554,654 | with the default (legal) packetizer: 1,742,488 / 1,667,827 / 1,535,055 / 1,521,243; retired 681,184 / 615,462 / 568,595 / 554,675 (21 more in each); SDMA bytes equal |
-| Default packetizer for the size sweep | legacy (size-push ran before the default changed) | compiler; sizes rerun here with legal packets are listed in section 4 |
+| Default packetizer for the size sweep | legacy (size-push ran before the default changed) | compiler; AlexNetSmall 1.0 and gpt2_block N=64 / N=128 at D=768 rerun here with legal packets (section 4.1) |
 | Requirement count (`docs/STATUS_2026-11-29.md` section 4) | 13 delivered / 5 partial / 6 not delivered | 14 / 5 / 5 (row 17 delivered, row 18 partial) |
 
 No functional-simulator count, cosine or cycle count reported by a branch changed in the merge.
