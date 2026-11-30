@@ -1,6 +1,7 @@
 // Software Benchmarking design review deck (Fall 2026).
-// Run: node build_deck.js   -> SB_Design_Review_FA26.pptx
-// All content is native text boxes, tables, shapes and charts so it imports to Google Slides.
+// Run: ./rebuild.sh   -> SB_Design_Review_FA26.pptx
+// Plain default-style slides. Everything is a native text box, table or shape (no chart objects, no images),
+// so each piece stays separately editable after import into Google Slides.
 const path = require("path");
 const pptxgen = require("pptxgenjs");
 const SKILL = process.env.PPTX_SKILL_DIR;
@@ -8,52 +9,48 @@ const { applyTheme } = require(path.join(SKILL, "scripts/apply_theme.js"));
 const DATA = require("./deck_data.json");
 
 const THEME = {
-  name: "Atalla SB",
+  name: "Simple Light",
   headFontFace: "Arial",
   bodyFontFace: "Arial",
   colors: {
-    dk1: "262626", lt1: "FFFFFF", dk2: "0E2841", lt2: "F3F1EA",
-    accent1: "8E6F00", accent2: "0E2841", accent3: "5B7083",
-    accent4: "C9A227", accent5: "A6B4C0", accent6: "D9D9D9",
-    hlink: "0E2841", folHlink: "5B7083",
+    dk1: "222222", lt1: "FFFFFF", dk2: "1F2937", lt2: "F3F3F3",
+    accent1: "1F2937", accent2: "1F2937", accent3: "595959",
+    accent4: "CDEFC9", accent5: "999999", accent6: "D9D9D9",
+    hlink: "1155CC", folHlink: "1155CC",
   },
 };
-const HEX = { grid: "D9D9D9", border: "BFBFBF", muted: "595959" };
+// Diagram fills, in the style of the figures in our spring report.
+const HEX = { grid: "D9D9D9", border: "BFBFBF", muted: "595959", ink: "222222",
+  lav: "D9D2F9", green: "CDEFC9", blue: "CFE2F9", orange: "F9D9B5", yellow: "FBE8A6", pink: "F8C9C9", grey: "E8E8E8",
+  b1: "2F6DB5", b2: "D0661A", b3: "7A7A7A", b4: "6AA84F", b5: "8E63B0", b6: "BDBDBD", edge: "666666" };
 
 const pres = new pptxgen();
-pres.layout = "LAYOUT_16x9"; // 10 x 5.625 in, same as Google Slides default
+pres.layout = "LAYOUT_16x9";
 pres.theme = { headFontFace: THEME.headFontFace, bodyFontFace: THEME.bodyFontFace };
 pres.title = "Software Benchmarking Design Review FA26";
 pres.author = "Robert Zhang, Vihaan Chinthakindi";
 const C = pres.SchemeColor;
-
-const M = 0.5; // side margin
-const W = 9.0; // content width
-const TOP = 1.2; // content top
+const M = 0.5, W = 9.0, TOP = 1.25;
 
 pres.defineSlideMaster({
-  title: "TITLE",
-  background: { color: C.text2 },
+  title: "TITLE", background: { color: C.background1 },
   objects: [
-    { placeholder: { options: { name: "title", type: "title", x: M, y: 1.5, w: W, h: 1.5, fontSize: 32, bold: true, color: C.background1, align: "left", valign: "bottom" }, text: "" } },
-    { placeholder: { options: { name: "body", type: "body", x: M, y: 3.2, w: W, h: 1.4, fontSize: 16, color: C.accent6, align: "left", valign: "top" }, text: "" } },
+    { placeholder: { options: { name: "title", type: "title", x: M, y: 1.4, w: W, h: 1.6, fontSize: 36, bold: true, color: C.text2, align: "left", valign: "bottom" }, text: "" } },
+    { placeholder: { options: { name: "body", type: "body", x: M, y: 3.2, w: W, h: 1.4, fontSize: 18, color: C.accent3, align: "left", valign: "top" }, text: "" } },
   ],
 });
 pres.defineSlideMaster({
-  title: "CONTENT",
-  background: { color: C.background1 },
-  margin: [0.5, 0.5, 0.6, 0.5],
+  title: "CONTENT", background: { color: C.background1 }, margin: [0.5, 0.5, 0.6, 0.5],
   objects: [
-    { placeholder: { options: { name: "title", type: "title", x: M, y: 0.35, w: W, h: 0.7, fontSize: 26, bold: true, color: C.text2, align: "left", valign: "middle" }, text: "" } },
+    { placeholder: { options: { name: "title", type: "title", x: M, y: 0.3, w: W, h: 0.75, fontSize: 28, bold: true, color: C.text2, align: "left", valign: "middle" }, text: "" } },
   ],
   slideNumber: { x: 9.0, y: 5.15, w: 0.5, h: 0.3, fontSize: 10, color: HEX.muted, align: "right" },
 });
 pres.defineSlideMaster({
-  title: "CLOSING",
-  background: { color: C.text2 },
+  title: "CLOSING", background: { color: C.background1 },
   objects: [
-    { placeholder: { options: { name: "title", type: "title", x: M, y: 1.9, w: W, h: 1.0, fontSize: 36, bold: true, color: C.background1, align: "left", valign: "middle" }, text: "" } },
-    { placeholder: { options: { name: "body", type: "body", x: M, y: 3.0, w: W, h: 1.0, fontSize: 16, color: C.accent6, align: "left", valign: "top" }, text: "" } },
+    { placeholder: { options: { name: "title", type: "title", x: M, y: 1.9, w: W, h: 1.0, fontSize: 36, bold: true, color: C.text2, align: "left", valign: "middle" }, text: "" } },
+    { placeholder: { options: { name: "body", type: "body", x: M, y: 3.0, w: W, h: 1.0, fontSize: 18, color: C.accent3, align: "left", valign: "top" }, text: "" } },
   ],
 });
 
@@ -66,38 +63,50 @@ function content(title, notes) {
   return s;
 }
 function bullets(s, items, o = {}) {
-  const runs = items.map((t, i) => ({ text: t, options: { bullet: true, breakLine: i < items.length - 1, paraSpaceAfter: 10 } }));
-  s.addText(runs, { x: o.x ?? M, y: o.y ?? TOP, w: o.w ?? W, h: o.h ?? 3.4, fontSize: o.fontSize ?? 16, color: C.text1, valign: "top", margin: 0, isTextBox: true, objectName: o.name ?? "Bullets" });
+  const runs = items.map((t, i) => ({ text: t, options: { bullet: true, breakLine: i < items.length - 1, paraSpaceAfter: o.gap ?? 10 } }));
+  s.addText(runs, { x: o.x ?? M, y: o.y ?? TOP, w: o.w ?? W, h: o.h ?? 3.4, fontSize: o.fontSize ?? 18, color: C.text1, valign: "top", margin: 0, isTextBox: true, objectName: o.name ?? "Bullets" });
 }
+function text(s, t, x, y, w, h, o = {}) {
+  s.addText(t, { x, y, w, h, fontSize: o.fontSize ?? 14, bold: !!o.bold, italic: !!o.italic, color: o.color ?? C.text1, align: o.align ?? "left", valign: o.valign ?? "top", margin: 0, isTextBox: true, objectName: o.name ?? "Text" });
+}
+// Plain sub-heading with a short paragraph under it (no filled card).
 function card(s, x, y, w, h, head, body, o = {}) {
-  s.addShape(pres.ShapeType.roundRect, { x, y, w, h, rectRadius: 0.06, fill: { color: o.fill ?? C.background2 }, line: { color: o.fill ?? C.background2, width: 0 }, objectName: `Card ${head}` });
-  s.addText(head, { x: x + 0.2, y: y + 0.15, w: w - 0.4, h: 0.4, fontSize: o.headSize ?? 16, bold: true, color: o.headColor ?? C.accent1, margin: 0, valign: "top", isTextBox: true, objectName: `Card head ${head}` });
-  s.addText(body, { x: x + 0.2, y: y + 0.6, w: w - 0.4, h: h - 0.75, fontSize: o.bodySize ?? 14, color: C.text1, margin: 0, valign: "top", isTextBox: true, objectName: `Card body ${head}` });
+  s.addText(head, { x, y, w, h: 0.4, fontSize: 18, bold: true, color: C.text2, margin: 0, valign: "top", isTextBox: true, objectName: `Heading ${head}` });
+  s.addText(body, { x, y: y + 0.45, w, h: h - 0.45, fontSize: o.bodySize ?? 15, color: C.text1, margin: 0, valign: "top", isTextBox: true, objectName: `Body ${head}` });
 }
-function note(s, text, y = 4.75) {
-  s.addText(text, { x: M, y, w: 8.4, h: 0.45, fontSize: 10, color: HEX.muted, margin: 0, valign: "top", isTextBox: true, objectName: "Conditions" });
+function note(s, t, y = 4.8) {
+  s.addText(t, { x: M, y, w: 8.4, h: 0.4, fontSize: 10, color: HEX.muted, margin: 0, valign: "top", isTextBox: true, objectName: "Conditions" });
 }
 function table(s, header, rows, o = {}) {
   const fs = o.fontSize ?? 12;
-  const hdr = header.map((t) => ({ text: t, options: { bold: true, color: C.background1, fill: { color: C.text2 }, fontSize: fs, align: "left", valign: "middle" } }));
+  const hdr = header.map((t) => ({ text: t, options: { bold: true, color: C.text1, fill: { color: "EFEFEF" }, fontSize: fs, align: "left", valign: "middle" } }));
   const body = rows.map((r) => r.map((t) => (typeof t === "object" ? t : { text: String(t), options: {} })).map((c) => ({ text: c.text, options: { fontSize: fs, color: C.text1, valign: "middle", ...c.options } })));
   s.addTable([hdr, ...body], { x: o.x ?? M, y: o.y ?? TOP, w: o.w ?? W, colW: o.colW, rowH: o.rowH ?? 0.36, border: { type: "solid", pt: 0.75, color: HEX.border }, margin: [0.04, 0.08, 0.04, 0.08], objectName: o.name ?? "Table" });
 }
-function box(s, x, y, w, h, text, o = {}) {
-  s.addShape(pres.ShapeType.roundRect, { x, y, w, h, rectRadius: 0.05, fill: { color: o.fill ?? C.background2 }, line: { color: o.line ?? C.accent5, width: 1 }, objectName: `Box ${text}` });
-  s.addText(text, { x, y, w, h, fontSize: o.fontSize ?? 12, bold: !!o.bold, color: o.color ?? C.text1, align: "center", valign: "middle", margin: 0.05, isTextBox: true, objectName: `Box label ${text}` });
+function box(s, x, y, w, h, t, o = {}) {
+  s.addShape(pres.ShapeType.roundRect, { x, y, w, h, rectRadius: 0.04, fill: { color: o.fill ?? HEX.blue }, line: { color: HEX.edge, width: 0.75 }, objectName: `Box ${t}` });
+  s.addText(t, { x, y, w, h, fontSize: o.fontSize ?? 12, bold: !!o.bold, color: HEX.ink, align: "center", valign: "middle", margin: 0.04, isTextBox: true, objectName: `Box label ${t}` });
 }
 function arrow(s, x, y, w) {
-  s.addShape(pres.ShapeType.line, { x, y, w, h: 0, line: { color: C.accent3, width: 1.5, endArrowType: "triangle" }, objectName: "Arrow" });
+  s.addShape(pres.ShapeType.line, { x, y, w, h: 0, line: { color: HEX.edge, width: 1.25, endArrowType: "triangle" }, objectName: "Arrow" });
+}
+function varrow(s, x, y, h) {
+  s.addShape(pres.ShapeType.line, { x, y, w: 0, h, line: { color: HEX.edge, width: 1, endArrowType: "triangle" }, objectName: "Arrow down" });
 }
 function stat(s, x, y, w, value, label) {
-  s.addText(value, { x, y, w, h: 0.9, fontSize: 40, bold: true, color: C.text2, margin: 0, valign: "bottom", isTextBox: true, objectName: `Stat ${label}` });
-  s.addText(label, { x, y: y + 0.95, w, h: 0.7, fontSize: 14, color: C.text1, margin: 0, valign: "top", isTextBox: true, objectName: `Stat label ${label}` });
+  s.addText(value, { x, y, w, h: 0.5, fontSize: 24, bold: true, color: C.text2, margin: 0, valign: "bottom", isTextBox: true, objectName: `Figure ${label}` });
+  s.addText(label, { x, y: y + 0.55, w, h: 0.7, fontSize: 14, color: C.text1, margin: 0, valign: "top", isTextBox: true, objectName: `Figure label ${label}` });
 }
-const chartText = { catAxisLabelFontFace: "+mn-lt", valAxisLabelFontFace: "+mn-lt", legendFontFace: "+mn-lt", dataLabelFontFace: "+mn-lt", catAxisLabelFontSize: 11, valAxisLabelFontSize: 11, legendFontSize: 11, catAxisLabelColor: "262626", valAxisLabelColor: "262626", legendColor: "262626", valGridLine: { color: HEX.grid, size: 0.5 }, catGridLine: { style: "none" } };
-
-
-// Charts are drawn from rectangles and text boxes (not chart objects) so every bar stays an editable shape in Google Slides.
+function legend(s, x, y, items, o = {}) {
+  let xx = x;
+  items.forEach(([name, color]) => {
+    s.addShape(pres.ShapeType.rect, { x: xx, y: y + 0.05, w: 0.15, h: 0.15, fill: { color }, line: { color: HEX.edge, width: 0.5 }, objectName: `Legend swatch ${name}` });
+    const tw = o.itemW ?? (0.3 + name.length * 0.075);
+    s.addText(name, { x: xx + 0.2, y, w: tw, h: 0.25, fontSize: o.fontSize ?? 10, color: C.text1, margin: 0, valign: "middle", isTextBox: true, objectName: `Legend ${name}` });
+    xx += 0.2 + tw;
+  });
+}
+// Stacked horizontal bars built from rectangles.
 function hbarStack(s, o) {
   const { x, y, w, rowH, labels, series, colors, labelW } = o;
   const barW = w - labelW;
@@ -108,23 +117,18 @@ function hbarStack(s, o) {
     const total = series.reduce((a, se) => a + se.values[r], 0);
     series.forEach((se, k) => {
       const ww = (se.values[r] / total) * barW;
-      s.addShape(pres.ShapeType.rect, { x: xx, y: yy, w: ww, h: rowH * 0.7, fill: { color: colors[k] }, line: { color: C.background1, width: 0.5 }, objectName: `${lab} ${se.name}` });
+      s.addShape(pres.ShapeType.rect, { x: xx, y: yy, w: ww, h: rowH * 0.7, fill: { color: colors[k] }, line: { color: "FFFFFF", width: 0.5 }, objectName: `${lab} ${se.name}` });
       xx += ww;
     });
   });
-  const ly = y + labels.length * rowH + 0.05;
-  const lw = w / series.length;
-  series.forEach((se, k) => {
-    s.addShape(pres.ShapeType.rect, { x: x + k * lw, y: ly + 0.05, w: 0.14, h: 0.14, fill: { color: colors[k] }, line: { color: colors[k], width: 0 }, objectName: `Legend swatch ${se.name}` });
-    s.addText(se.name, { x: x + k * lw + 0.18, y: ly, w: lw - 0.2, h: 0.24, fontSize: 9, color: C.text1, margin: 0, valign: "middle", isTextBox: true, objectName: `Legend ${se.name}` });
-  });
 }
+// Grouped vertical bars built from rectangles.
 function vbarGroup(s, o) {
   const { x, y, w, h, cats, series, colors, max, step, unit } = o;
-  const axW = 0.45, plotX = x + axW, plotW = w - axW, plotH = h - 0.75;
+  const axW = 0.45, plotX = x + axW, plotW = w - axW, plotH = h - 0.5;
   for (let v = 0; v <= max; v += step) {
     const yy = y + plotH - (v / max) * plotH;
-    s.addShape(pres.ShapeType.line, { x: plotX, y: yy, w: plotW, h: 0, line: { color: v === 0 ? C.accent3 : HEX.grid, width: v === 0 ? 1 : 0.5 }, objectName: `Grid ${v}` });
+    s.addShape(pres.ShapeType.line, { x: plotX, y: yy, w: plotW, h: 0, line: { color: v === 0 ? HEX.edge : HEX.grid, width: v === 0 ? 1 : 0.5 }, objectName: `Grid ${v}` });
     s.addText(`${v}${unit}`, { x, y: yy - 0.1, w: axW - 0.06, h: 0.2, fontSize: 9, color: HEX.muted, align: "right", margin: 0, isTextBox: true, objectName: `Axis ${v}` });
   }
   const gw = plotW / cats.length, bw = (gw * 0.7) / series.length;
@@ -132,86 +136,106 @@ function vbarGroup(s, o) {
     series.forEach((se, k) => {
       const v = se.values[i], bh = Math.max((v / max) * plotH, 0.015);
       const bx = plotX + i * gw + gw * 0.15 + k * bw;
-      s.addShape(pres.ShapeType.rect, { x: bx, y: y + plotH - bh, w: bw - 0.02, h: bh, fill: { color: colors[k] }, line: { color: colors[k], width: 0 }, objectName: `Bar ${c[0]} ${se.name}` });
-      if (v >= o.labelMin) s.addText(`${Math.round(v)}${unit}`, { x: bx - 0.15, y: y + plotH - bh - 0.2, w: bw + 0.28, h: 0.2, fontSize: 9, bold: true, color: C.text1, align: "center", margin: 0, isTextBox: true, objectName: `Value ${c[0]} ${se.name}` });
+      s.addShape(pres.ShapeType.rect, { x: bx, y: y + plotH - bh, w: bw - 0.02, h: bh, fill: { color: colors[k] }, line: { color: colors[k], width: 0 }, objectName: `Bar ${c[0]} ${c[1]} ${se.name}` });
+      if (v >= o.labelMin) s.addText(`${Math.round(v)}${unit}`, { x: bx - 0.15, y: y + plotH - bh - 0.2, w: bw + 0.28, h: 0.2, fontSize: 9, color: C.text1, align: "center", margin: 0, isTextBox: true, objectName: `Value ${c[0]} ${c[1]} ${se.name}` });
     });
     s.addText([{ text: c[0], options: { bold: true, breakLine: true } }, { text: c[1] }], { x: plotX + i * gw, y: y + plotH + 0.05, w: gw, h: 0.4, fontSize: 9, color: C.text1, align: "center", valign: "top", margin: 0, isTextBox: true, objectName: `Cat ${c[0]} ${c[1]}` });
   });
-  series.forEach((se, k) => {
-    const lx = plotX + k * 2.1;
-    s.addShape(pres.ShapeType.rect, { x: lx, y: y + h - 0.2, w: 0.14, h: 0.14, fill: { color: colors[k] }, line: { color: colors[k], width: 0 }, objectName: `Legend swatch ${se.name}` });
-    s.addText(se.name, { x: lx + 0.2, y: y + h - 0.25, w: 1.8, h: 0.24, fontSize: 10, color: C.text1, margin: 0, valign: "middle", isTextBox: true, objectName: `Legend ${se.name}` });
+}
+// Simple horizontal bars with a value label.
+function hbars(s, o) {
+  const { x, y, w, rowH, rows, max, labelW } = o;
+  rows.forEach(([lab, v, color, vlabel], r) => {
+    const yy = y + r * rowH, bw = Math.max((v / max) * (w - labelW - 1.0), 0.03);
+    s.addText(lab, { x, y: yy, w: labelW - 0.1, h: rowH * 0.7, fontSize: 12, color: C.text1, align: "right", valign: "middle", margin: 0, isTextBox: true, objectName: `Row ${lab}` });
+    s.addShape(pres.ShapeType.rect, { x: x + labelW, y: yy, w: bw, h: rowH * 0.7, fill: { color }, line: { color, width: 0 }, objectName: `Bar ${lab}` });
+    s.addText(vlabel, { x: x + labelW + bw + 0.08, y: yy, w: 1.2, h: rowH * 0.7, fontSize: 12, bold: true, color: C.text1, valign: "middle", margin: 0, isTextBox: true, objectName: `Value ${lab}` });
   });
 }
-
-// PENDING holds results still being measured; filled in from deck_data.json when present.
 const P = DATA.pending || {};
 
 // ================================================================ MAIN DECK
-// ---------------------------------------------------------------- 1 Title
 sec("Introduction");
 {
   const s = pres.addSlide({ masterName: "TITLE", sectionTitle: section });
   s.addText("Benchmarking and Graph Compilation for PyTorch Models on Atalla", { placeholder: "title" });
   s.addText([
-    { text: "Design Review, 12/1/2026", options: { breakLine: true } },
-    { text: "Senior Design: Robert Zhang, Vihaan Chinthakindi", options: { breakLine: true } },
-    { text: "AI Hardware, Software Benchmarking" },
+    { text: "Robert Zhang, Vihaan Chinthakindi", options: { breakLine: true } },
+    { text: "AI Hardware, Software Benchmarking", options: { breakLine: true } },
+    { text: "Design Review, December 1, 2026" },
   ], { placeholder: "body" });
-  s.addNotes("Slot: Tuesday Dec 1, 5:14-5:34 PM, MRGN 129. Rubric: 15-17 minutes plus 3-5 of questions; 15 content slides at about one minute each. Robert: slides 1-10 and 14-15 (about 10 minutes). Vihaan: slides 11-13 (about 5 minutes).");
+  s.addNotes("Slot: Tuesday Dec 1, 5:14-5:34 PM, MRGN 129. 15-17 minutes plus questions. Robert: slides 1-11 and 15-16. Vihaan: slides 12-14.");
 }
-
-// ---------------------------------------------------------------- 2 Motivation
 {
-  const s = content("Motivation", "Robert, 1 min. Our proposal had three threads: a benchmarking harness, scheduling and memory-planning strategies, and a compiler redesigned around MLIR. Define the terms here, once. Systolic array: Atalla's 32x32 grid of multiply-accumulate cells. Scratchpads: small on-chip memories that feed it. Tile: one 32x32 block of a matrix. The array only computes on data already in the scratchpads, so software decides what moves and when.");
-  const y = 1.25, h = 0.75;
-  box(s, M, y, 2.2, h, "DRAM: whole model", { fontSize: 13 });
-  arrow(s, M + 2.25, y + h / 2, 0.9);
-  box(s, M + 3.2, y, 2.6, h, "Scratchpads: a few 32x32 tiles", { fontSize: 13 });
-  arrow(s, M + 5.85, y + h / 2, 0.9);
-  box(s, M + 6.8, y, 2.2, h, "32x32 systolic array", { fill: C.accent4, line: C.accent1, bold: true, fontSize: 13 });
-  s.addText("software schedules every move", { x: M + 1.9, y: y + h + 0.05, w: 5.2, h: 0.3, fontSize: 12, italic: true, color: HEX.muted, align: "center", margin: 0, isTextBox: true, objectName: "Move caption" });
-  card(s, M, 2.55, 4.35, 1.75, "Problem", "The array only computes on tiles already on chip. Nobody could measure what the moving costs on whole models.", { bodySize: 14 });
-  card(s, M + 4.65, 2.55, 4.35, 1.75, "Our approach", "A benchmarking harness that measures whole models, scheduling strategies to cut the moving, and a compiler rebuilt on MLIR to host them.", { bodySize: 14 });
+  const s = content("Introduction and Background", "Robert, 1 min. Terms, once: the systolic array is Atalla's 32x32 grid of multiply-accumulate cells; scratchpads are small on-chip memories that feed it; a tile is one 32x32 block of a matrix. Our proposal had three threads: a benchmarking harness, scheduling strategies, and a graph compiler redesigned around MLIR.");
+  bullets(s, [
+    "Atalla's 32x32 systolic array only computes on data already moved on chip",
+    "Software decides what moves from DRAM to the scratchpads, and when",
+    "Design question: what do those decisions cost on whole models, and how do we reduce it?",
+    "Our work: a benchmarking harness, scheduling strategies, and a graph compiler rebuilt on MLIR",
+  ], { h: 2.3, fontSize: 18 });
+  const y = 3.85, h = 0.6;
+  box(s, 1.2, y, 2.0, h, "DRAM: whole model", { fill: HEX.lav });
+  arrow(s, 3.25, y + h / 2, 0.7);
+  box(s, 4.0, y, 2.3, h, "Scratchpads: a few tiles", { fill: HEX.blue });
+  arrow(s, 6.35, y + h / 2, 0.7);
+  box(s, 7.1, y, 1.9, h, "Systolic array", { fill: HEX.green });
+  text(s, "software schedules every move", 3.0, y + h + 0.05, 4.4, 0.25, { fontSize: 11, italic: true, color: HEX.muted, align: "center", name: "Move caption" });
 }
-
-// ---------------------------------------------------------------- 3 Goals
-
-// ---------------------------------------------------------------- 4 System overview
 {
-  const s = content("System overview", "Gold boxes are ours. Two ways to build a model: our graph compiler emits one small program per layer (best for per-layer counts and schedule experiments); the shared ELF path (atalla-inference plus atalla-kernels, Seth Baird; seeded in November from the atalla-models repository: our graph-compiler files, the linalg-kernels branch by Rafael Pinheiro and Aman, and our GEMM schedules) links one program per model and is what runs on RTL. Three places to run: the functional simulator counts instructions and bytes; atalla-sim is cycle-accurate; RTL is the ground truth and is run by the integration team, not by us. Full repo map: docs/atalla_repo_map_2026-11-29.md.");
-  const y = 1.3, h = 0.8, w = 1.55, gap = 0.35;
-  box(s, M, y + 0.55, w, h, "PyTorch model", { fontSize: 13 });
-  arrow(s, M + w + 0.04, y + 0.55 + h / 2, gap - 0.08);
+  const s = content("System Overview", "Robert, 1 min. Green boxes are ours. Two ways to build a model: our graph compiler emits one small program per layer (best for per-layer counts and schedule experiments); the shared ELF path (atalla-inference plus atalla-kernels) links one program per model and is what runs on RTL. Three places to run: the functional simulator counts instructions and bytes; atalla-sim is cycle-accurate; RTL is the ground truth and is run by the integration team, not by us.");
+  const y = 1.35, h = 0.7, w = 1.5, gap = 0.35;
+  box(s, M, y + 0.5, w, h, "PyTorch model", { fill: HEX.lav });
+  arrow(s, M + w + 0.04, y + 0.5 + h / 2, gap - 0.08);
   const x2 = M + w + gap;
-  box(s, x2, y, 2.0, h, "Graph compiler: one program per layer", { fill: C.accent4, line: C.accent1, bold: true, fontSize: 12 });
-  box(s, x2, y + 1.1, 2.0, h, "ELF path: one program per model", { fontSize: 12 });
-  const x3 = x2 + 2.0 + gap;
-  arrow(s, x2 + 2.04, y + 0.55 + h / 2, gap - 0.08);
-  box(s, x3, y + 0.55, 1.3, h, "AtallaCC compiler", { fontSize: 12 });
-  const x4 = x3 + 1.3 + gap;
-  arrow(s, x3 + 1.34, y + 0.55 + h / 2, gap - 0.08);
-  const rows = [["Functional simulator", "instruction and byte counts"], ["atalla-sim", "cycles"], ["RTL", "ground truth (integration team)"]];
-  rows.forEach(([n, what], i) => {
-    const yy = y - 0.1 + i * 0.72;
-    box(s, x4, yy, 1.45, 0.6, n, { fontSize: 12, bold: true });
-    s.addText(what, { x: x4 + 1.5, y: yy, w: 9.5 - (x4 + 1.5), h: 0.6, fontSize: 11, color: HEX.muted, margin: 0, valign: "middle", isTextBox: true, objectName: `Target ${n}` });
+  box(s, x2, y, 2.1, h, "Graph compiler: one program per layer", { fill: HEX.green, fontSize: 11 });
+  box(s, x2, y + 1.0, 2.1, h, "ELF path: one program per model", { fill: HEX.blue, fontSize: 11 });
+  const x3 = x2 + 2.1 + gap;
+  arrow(s, x2 + 2.14, y + 0.5 + h / 2, gap - 0.08);
+  box(s, x3, y + 0.5, 1.25, h, "AtallaCC compiler", { fill: HEX.yellow, fontSize: 11 });
+  const x4 = x3 + 1.25 + gap;
+  arrow(s, x3 + 1.29, y + 0.5 + h / 2, gap - 0.08);
+  [["Functional simulator", "counts"], ["atalla-sim", "cycles"], ["RTL", "ground truth"]].forEach(([n, what], i) => {
+    const yy = y - 0.1 + i * 0.66;
+    box(s, x4, yy, 1.5, 0.54, n, { fill: HEX.pink, fontSize: 11 });
+    text(s, what, x4 + 1.56, yy, 9.5 - (x4 + 1.56), 0.54, { fontSize: 11, color: HEX.muted, valign: "middle", name: `Target ${n}` });
   });
-  box(s, M, 3.6, W, 0.5, "Benchmark harness (ours): one command, per-layer check against PyTorch, metrics from every target", { fill: C.accent4, line: C.accent1, bold: true, fontSize: 12 });
-  box(s, x2 - 0.3, 4.25, 2.6, 0.42, "MLIR rebuild (in progress)", { fill: C.accent4, line: C.accent1, bold: true, fontSize: 11 });
-  note(s, "Gold = built by Software Benchmarking.", 4.85);
+  box(s, M, 3.45, W, 0.45, "Benchmark harness: one command, per-layer check against PyTorch, metrics from every target", { fill: HEX.green, fontSize: 12 });
+  box(s, x2 - 0.2, 4.05, 2.5, 0.4, "MLIR graph compiler (in progress)", { fill: HEX.green, fontSize: 11 });
+  legend(s, M, 4.75, [["built by our team", HEX.green], ["shared with other teams", HEX.blue]]);
+}
+{
+  const s = content("What a Model Looks Like to Atalla", "Robert, 1 min. Each box is one operation in the PyTorch graph; the compiler maps each to a kernel. Convolutions and linear layers become matrix multiplies (GEMM) on the systolic array; layer norm, softmax and adds use the vector core. Green runs on the Atalla simulator, orange falls back to host NumPy (GELU by default), grey is layout only. AlexNetSmall: 21 operations on Atalla, 0 host. GPT-2 block: 21 on Atalla, 1 host.");
+  const col = (x, title, nodes) => {
+    text(s, title, x, 1.1, 2.6, 0.28, { fontSize: 13, bold: true, color: C.text2, align: "center", name: `Graph ${title}` });
+    const bh = 0.235, pitch = 0.275;
+    nodes.forEach(([n, f], i) => {
+      const y = 1.42 + i * pitch;
+      s.addShape(pres.ShapeType.roundRect, { x, y, w: 2.6, h: bh, rectRadius: 0.03, fill: { color: f }, line: { color: HEX.edge, width: 0.5 }, objectName: `${title} ${i} ${n}` });
+      text(s, n, x, y, 2.6, bh, { fontSize: 9, align: "center", valign: "middle", color: HEX.ink, name: `${title} ${i} ${n} label` });
+      if (i < nodes.length - 1) varrow(s, x + 1.3, y + bh, pitch - bh);
+    });
+  };
+  const G = HEX.green, O = HEX.orange, L = HEX.lav, Y = HEX.grey;
+  col(M, "AlexNetSmall", [["Input image", L], ["Conv + ReLU", G], ["MaxPool", G], ["Conv + ReLU", G], ["MaxPool", G], ["Conv + ReLU (x3)", G], ["MaxPool", G], ["Flatten", Y], ["Linear (GEMM) + ReLU", G], ["Linear (GEMM) + ReLU", G], ["Linear (GEMM)", G], ["Output", L]]);
+  col(M + 2.95, "GPT-2 block", [["Input tokens", L], ["LayerNorm", G], ["Q, K, V projections (GEMM)", G], ["Attention scores Q K^T (GEMM)", G], ["Softmax", G], ["Weighted sum P V (GEMM)", G], ["Projection (GEMM) + Add", G], ["LayerNorm", G], ["Linear (GEMM)", G], ["GELU", O], ["Linear (GEMM) + Add", G], ["Output", L]]);
+  bullets(s, [
+    "Each operation maps to a kernel",
+    "Convolutions and linear layers become matrix multiplies (GEMM)",
+    "Models: AlexNetSmall, ViT Micro, GPT-2 blocks",
+  ], { x: 6.55, w: 2.95, h: 2.6, fontSize: 15 });
+  legend(s, 6.55, 4.1, [["on Atalla", G], ["host fallback", O]], { fontSize: 10 });
 }
 
-// ---------------------------------------------------------------- 5 Harness
 sec("Benchmark harness");
 {
-  const s = content("Benchmark harness: design choices", "Right side is real output from one run of the GPT-2 block (trimmed). Strict thresholds: cosine >= 0.999, relative L2 <= 0.02, relative max <= 0.05 on the final output, and since this week zero packets that break the RTL packet rules. Every result is stored with its seed, settings and git SHAs. A workbench UI shows the same runs with the call graph.");
+  const s = content("Benchmark Harness", "Robert, 1 min. The right side is real output from one run of the GPT-2 block, trimmed. Strict thresholds: cosine at least 0.999, relative error at most 0.02 on the final output, and zero packets that break the RTL packet rules. Every result is stored with its seed, settings and git versions, so two runs can be compared fairly.");
   bullets(s, [
-    "One command per model",
-    "Every layer checked against PyTorch",
-    "A run fails if the output misses strict thresholds",
-    "Seed, settings and code versions saved with each result",
-  ], { w: 3.6, fontSize: 15 });
+    "One command runs a model end to end",
+    "Every layer is checked against PyTorch",
+    "A run fails if the output misses strict accuracy thresholds",
+    "Seed, settings and code versions are saved with each result",
+  ], { w: 3.9, fontSize: 16 });
   const lines = [
     "$ run_benchmark.py --model gpt2_block",
     " [matmul_7] -> emulator  cos=0.999977",
@@ -222,178 +246,168 @@ sec("Benchmark harness");
     " cos=0.999996  rel_l2=0.002945",
     " PASS (strict, legal packets)",
   ];
-  s.addShape(pres.ShapeType.roundRect, { x: 4.3, y: TOP, w: 5.2, h: 2.35, rectRadius: 0.05, fill: { color: C.text2 }, line: { color: C.text2, width: 0 }, objectName: "Terminal" });
-  s.addText(lines.map((t, i) => ({ text: t, options: { breakLine: i < lines.length - 1, bold: i === lines.length - 1, color: i === lines.length - 1 ? C.accent4 : C.background1 } })), { x: 4.42, y: TOP + 0.12, w: 5.0, h: 2.7, fontFace: "Courier New", fontSize: 10.5, lineSpacingMultiple: 1.25, margin: 0, valign: "top", isTextBox: true, objectName: "Terminal text" });
-  note(s, "Output of one run, trimmed. Functional simulator, seed 42.", 3.75);
+  s.addShape(pres.ShapeType.rect, { x: 4.6, y: TOP, w: 4.9, h: 2.3, fill: { color: "F3F3F3" }, line: { color: HEX.border, width: 0.75 }, objectName: "Terminal" });
+  s.addText(lines.map((t, i) => ({ text: t, options: { breakLine: i < lines.length - 1, bold: i === lines.length - 1 } })), { x: 4.7, y: TOP + 0.1, w: 4.7, h: 2.1, fontFace: "Courier New", fontSize: 10.5, color: HEX.ink, lineSpacingMultiple: 1.2, margin: 0, valign: "top", isTextBox: true, objectName: "Terminal text" });
+  text(s, "Output of one run (trimmed)", 4.6, TOP + 2.35, 4.9, 0.25, { fontSize: 10, color: HEX.muted, name: "Terminal caption" });
 }
-
-// ---------------------------------------------------------------- 6 Verification
 {
-  const s = content("Seven models match PyTorch", "Baselines of 2026-11-29 on the integration branch, default configuration, functional simulator d3bff9d, compiler a9f5d529, seed 42. Cosine: 1.0 means identical output direction; relative L2 is the size of the error relative to the output. NumPy fallback nodes: ViT attention and GELU; GPT-2 GELU; opt-in kernels move those onto Atalla. Larger sizes also pass strict: AlexNetSmall at full scale and a GPT-2 block at width 768 (appendix).");
+  const s = content("Seven Models Match PyTorch", "Robert, 45 s. Functional simulator, seed 42, baseline sizes (AlexNetSmall at scale 0.01; transformer blocks at 32 tokens, width 32). Cosine 1.0 means identical output direction. Host fallback: ViT attention and GELU, GPT-2 GELU; opt-in kernels move those onto Atalla. After two layout fixes this week, larger sizes also pass: AlexNetSmall at full scale and a GPT-2 block at GPT-2 Small width (768); detail in the appendix.");
   table(s, ["Model", "Layers on Atalla", "Host fallback", "Output cosine", "Relative error"],
     DATA.models.map((m) => [m.label, m.emulated, m.numpy, m.cos, m.rel_l2]),
-    { colW: [2.6, 1.7, 1.7, 1.5, 1.5], rowH: 0.36 });
-  note(s, "Functional simulator, seed 42, baseline sizes. Larger sizes also pass: AlexNetSmall at full scale, GPT-2 block at width 768 (appendix).", 4.45);
+    { colW: [2.6, 1.7, 1.7, 1.5, 1.5], rowH: 0.36, fontSize: 13 });
+  note(s, "Functional simulator, seed 42. Larger sizes also pass: AlexNetSmall at full scale, GPT-2 block at width 768 (appendix).", 4.4);
 }
-
-// ---------------------------------------------------------------- 7 Instruction mix
 {
-  const s = content("Most instructions prepare data, not compute", "Robert, 1 min. Each bar is 100% of the instructions the simulator executed for one model. The gold-brown sliver is the instruction that fires the systolic array. So the array does most of the arithmetic (73 to 97% of floating-point operations are matrix multiply) but only 1 to 3% of instructions; the rest move and prepare its data. That is why we look at scheduling next. Functional-simulator counts, seed 42, default schedule, RTL-legal packets.");
+  const s = content("Where the Instructions Go", "Robert, 1 min. Each bar is 100% of the instructions the simulator executed for one model. The green sliver is the instruction that fires the systolic array. The array does most of the arithmetic (73 to 97% of floating-point operations are matrix multiply) with only 1 to 3% of the instructions; the rest move and prepare its data. That is why we look at scheduling next.");
   const labels = DATA.models.map((m) => m.label);
-  const series = [
-    ["Scalar ALU", "scalar_alu"], ["Scalar memory", "memory_scalar"], ["Branch", "branch"],
-    ["Vector", "vector"], ["Systolic array", "gemm"], ["Other", "other"],
-  ].map(([name, k]) => ({ name, values: DATA.models.map((m) => m.mix[k]) }));
-  hbarStack(s, { x: M, y: TOP + 0.05, w: 5.9, rowH: 0.42, labelW: 1.45, labels, series, colors: [C.text2, C.accent3, C.accent5, C.accent4, C.accent1, C.accent6] });
-  stat(s, 6.7, 1.3, 2.8, "1-3%", "of instructions fire the systolic array");
-  stat(s, 6.7, 3.0, 2.8, "73-97%", "of the arithmetic is matrix multiply");
+  const defs = [["Scalar ALU", "scalar_alu", HEX.b1], ["Scalar memory", "memory_scalar", HEX.b2], ["Branch", "branch", HEX.b3], ["Vector", "vector", HEX.b5], ["Systolic array", "gemm", HEX.b4], ["Other", "other", HEX.b6]];
+  hbarStack(s, { x: M, y: TOP, w: 5.8, rowH: 0.4, labelW: 1.45, labels, series: defs.map(([name, k]) => ({ name, values: DATA.models.map((m) => m.mix[k]) })), colors: defs.map((d) => d[2]) });
+  legend(s, M + 0.3, TOP + 2.9, defs.slice(0, 3).map((d) => [d[0], d[2]]), { itemW: 1.3 });
+  legend(s, M + 0.3, TOP + 3.15, defs.slice(3).map((d) => [d[0], d[2]]), { itemW: 1.3 });
+  bullets(s, [
+    "The systolic array is 1-3% of instructions",
+    "It does 73-97% of the arithmetic",
+    "Most instructions move and prepare data",
+  ], { x: 6.6, w: 2.9, h: 2.8, fontSize: 16 });
   note(s, "Share of executed instructions per model, functional simulator.");
 }
 
-// ---------------------------------------------------------------- 8 Tiles worked example
-sec("GEMM scheduling");
+sec("Scheduling");
 {
-  const s = content("Every matrix multiply is cut into 32x32 tiles", "Worked example. We write a matrix multiply as M x N x K: M input rows, N outputs, K inputs per row. A linear layer on one input is one row and many columns: 1 x 512 x 512 is 16 tiles wide. A convolution is first unrolled (im2col: each output pixel becomes one row of its input patch), so AlexNetSmall conv1 becomes 1024 rows by 27 columns: 32 tiles tall, all multiplied by the same small weight tile. That difference is why different schedules win.");
-  // linear: wide and flat
-  s.addText("Linear layer", { x: M, y: 1.2, w: 4.2, h: 0.35, fontSize: 15, bold: true, color: C.text2, margin: 0, isTextBox: true, objectName: "Linear head" });
-  for (let i = 0; i < 16; i++) s.addShape(pres.ShapeType.rect, { x: M + i * 0.25, y: 1.75, w: 0.25, h: 0.25, fill: { color: i === 0 ? C.accent4 : C.background2 }, line: { color: C.accent3, width: 0.75 }, objectName: `Linear tile ${i}` });
-  s.addText("1 row x 512 inputs = 16 tiles wide", { x: M, y: 2.1, w: 4.2, h: 0.3, fontSize: 12, color: C.text1, margin: 0, isTextBox: true, objectName: "Linear caption" });
-  s.addText("Each tile needs a different weight tile, so the cost is loading weights.", { x: M, y: 2.5, w: 4.0, h: 0.7, fontSize: 13, color: C.text1, margin: 0, valign: "top", isTextBox: true, objectName: "Linear point" });
-  // conv: tall
+  const s = content("Matrix Multiplies Are Cut into 32x32 Tiles", "Robert, 1 min. We write a matrix multiply as rows x outputs x inputs. A linear layer on one input is one row and many columns: 1 x 512 x 512 is 16 tiles wide, and each tile needs a different weight tile. A convolution is first unrolled so each output pixel is one row of its input patch; AlexNetSmall's first convolution becomes 1024 rows by 27 inputs, 32 tiles tall, and every tile uses the same small weight tile. That difference is why different schedules win.");
+  text(s, "Linear layer: wide", M, 1.2, 4.2, 0.35, { fontSize: 16, bold: true, color: C.text2, name: "Linear head" });
+  for (let i = 0; i < 16; i++) s.addShape(pres.ShapeType.rect, { x: M + i * 0.25, y: 1.7, w: 0.25, h: 0.25, fill: { color: i === 0 ? HEX.green : HEX.blue }, line: { color: HEX.edge, width: 0.5 }, objectName: `Linear tile ${i}` });
+  bullets(s, ["1 row x 512 inputs = 16 tiles", "Each tile needs a different weight tile"], { x: M, y: 2.15, w: 4.2, h: 1.2, fontSize: 14, gap: 6 });
   const cx = 5.3;
-  s.addText("Convolution", { x: cx, y: 1.2, w: 4.2, h: 0.35, fontSize: 15, bold: true, color: C.text2, margin: 0, isTextBox: true, objectName: "Conv head" });
-  for (let i = 0; i < 12; i++) s.addShape(pres.ShapeType.rect, { x: cx, y: 1.7 + i * 0.2, w: 0.25, h: 0.2, fill: { color: i === 0 ? C.accent4 : C.background2 }, line: { color: C.accent3, width: 0.75 }, objectName: `Conv tile ${i}` });
-  s.addText("...", { x: cx, y: 4.08, w: 0.25, h: 0.2, fontSize: 12, color: HEX.muted, align: "center", margin: 0, isTextBox: true, objectName: "Conv dots" });
-  s.addText("Unrolled into rows of patches: 1024 rows x 27 inputs = 32 tiles tall", { x: cx + 0.45, y: 1.7, w: 3.7, h: 0.6, fontSize: 12, color: C.text1, margin: 0, valign: "top", isTextBox: true, objectName: "Conv caption" });
-  s.addText("Every tile uses the same weight tile, so the cost is reloading it.", { x: cx + 0.45, y: 2.5, w: 3.6, h: 0.7, fontSize: 13, color: C.text1, margin: 0, valign: "top", isTextBox: true, objectName: "Conv point" });
-  s.addText("Shape notation used next: rows x outputs x inputs per row.", { x: M, y: 3.7, w: 4.3, h: 0.5, fontSize: 12, italic: true, color: HEX.muted, margin: 0, isTextBox: true, objectName: "Notation" });
-  note(s, "Gold = one 32x32 tile, what the array computes in one go. Convolution drawn shortened.", 4.75);
+  text(s, "Convolution: tall", cx, 1.2, 4.2, 0.35, { fontSize: 16, bold: true, color: C.text2, name: "Conv head" });
+  for (let i = 0; i < 12; i++) s.addShape(pres.ShapeType.rect, { x: cx, y: 1.7 + i * 0.2, w: 0.25, h: 0.2, fill: { color: i === 0 ? HEX.green : HEX.blue }, line: { color: HEX.edge, width: 0.5 }, objectName: `Conv tile ${i}` });
+  text(s, "...", cx, 4.08, 0.25, 0.2, { fontSize: 12, color: HEX.muted, align: "center", name: "Conv dots" });
+  bullets(s, ["Unrolled into rows of patches", "1024 rows x 27 inputs = 32 tiles", "Every tile uses the same weight tile"], { x: cx + 0.5, y: 1.7, w: 3.7, h: 1.6, fontSize: 14, gap: 6 });
+  note(s, "Green = one 32x32 tile, what the array computes at once. Convolution drawn shortened.", 4.75);
 }
-
-// ---------------------------------------------------------------- 9 Schedules diagram
 {
-  const s = content("Three ways to schedule the tiles", P.auto_note || "");
-  const kinds = { W: ["Weights", C.accent4, C.text1], A: ["Input", C.accent5, C.text1], C: ["Compute", C.text2, C.background1], S: ["Store", C.accent6, C.text1] };
-  const bw = 0.56, bh = 0.4, x0 = 2.5;
+  const s = content("Three Ways to Schedule the Tiles", P.auto_note || "");
+  const kinds = { W: ["wt", HEX.orange], A: ["in", HEX.blue], C: ["run", HEX.green], S: ["out", HEX.grey] };
+  const bw = 0.56, bh = 0.38, x0 = 2.6;
   const blk = (x, y, k, name) => {
-    s.addShape(pres.ShapeType.rect, { x, y, w: bw - 0.04, h: bh, fill: { color: kinds[k][1] }, line: { color: C.background1, width: 0.5 }, objectName: `${name} ${k}` });
-    s.addText(k === "C" ? "run" : k === "S" ? "out" : k === "W" ? "wt" : "in", { x, y, w: bw - 0.04, h: bh, fontSize: 11, bold: true, color: kinds[k][2], align: "center", valign: "middle", margin: 0, isTextBox: true, objectName: `${name} ${k} label` });
+    s.addShape(pres.ShapeType.rect, { x, y, w: bw - 0.04, h: bh, fill: { color: kinds[k][1] }, line: { color: HEX.edge, width: 0.5 }, objectName: `${name} ${k}` });
+    text(s, kinds[k][0], x, y, bw - 0.04, bh, { fontSize: 11, align: "center", valign: "middle", color: HEX.ink, name: `${name} ${k} label` });
   };
-  const rowsDef = [
-    ["baseline", "Reload weights and input for every tile.", [["W", "A", "C", "S", "W", "A", "C", "S"]], "Always pays both loads."],
-    ["double_buffer", "Load the next tile while this one runs.", [["W", "A", "W", "A"], [null, null, "C", "S", "C", "S"]], "Best for wide shapes (linear layers)."],
-    ["weight_stationary", "Load weights once, sweep the inputs.", [["W", "A", "C", "S", "A", "C", "S"]], "Best for tall shapes (convolutions)."],
-  ];
-  rowsDef.forEach(([name, what, lanes, when], r) => {
-    const y = 1.2 + r * 1.08;
-    s.addText(name, { x: M, y, w: 2.0, h: 0.32, fontSize: 14, bold: true, color: C.text2, margin: 0, isTextBox: true, objectName: `Sched ${name}` });
-    s.addText(what, { x: M, y: y + 0.32, w: 1.95, h: 0.55, fontSize: 12, color: C.text1, margin: 0, valign: "top", isTextBox: true, objectName: `Sched what ${name}` });
+  [
+    ["baseline", "Reload weights and input for every tile", [["W", "A", "C", "S", "W", "A", "C", "S"]], "Pays both loads every time"],
+    ["double_buffer", "Load the next tile while this one runs", [["W", "A", "W", "A"], [null, null, "C", "S", "C", "S"]], "Best for wide shapes (linear layers)"],
+    ["weight_stationary", "Load weights once, sweep the inputs", [["W", "A", "C", "S", "A", "C", "S"]], "Best for tall shapes (convolutions)"],
+  ].forEach(([name, what, lanes, when], r) => {
+    const y = 1.2 + r * 1.05;
+    text(s, name, M, y, 2.0, 0.3, { fontSize: 14, bold: true, color: C.text2, name: `Sched ${name}` });
+    text(s, what, M, y + 0.32, 2.0, 0.55, { fontSize: 12, name: `Sched what ${name}` });
     lanes.forEach((lane, li) => lane.forEach((k, i) => { if (k) blk(x0 + i * bw, y + (lanes.length === 1 ? 0.2 : li * (bh + 0.04)), k, `${name} ${li}-${i}`); }));
-    s.addText(when, { x: 7.15, y: y + 0.1, w: 2.35, h: 0.7, fontSize: 13, bold: true, color: C.text1, margin: 0, valign: "middle", isTextBox: true, objectName: `Sched when ${name}` });
+    text(s, when, 7.3, y + 0.1, 2.2, 0.7, { fontSize: 13, valign: "middle", name: `Sched when ${name}` });
   });
-  s.addShape(pres.ShapeType.line, { x: x0, y: 4.42, w: 4.5, h: 0, line: { color: C.accent3, width: 1.25, endArrowType: "triangle" }, objectName: "Time axis" });
-  s.addText("time, two tiles shown (not to scale). wt = load weights, in = load input, run = array computes, out = store", { x: x0, y: 4.45, w: 6.9, h: 0.25, fontSize: 10, color: HEX.muted, margin: 0, isTextBox: true, objectName: "Time label" });
-  s.addText(P.auto_line || "auto picks one from the shape.", { x: M, y: 4.8, w: 8.4, h: 0.3, fontSize: 12, bold: true, color: C.text2, margin: 0, isTextBox: true, objectName: "Auto line" });
+  s.addShape(pres.ShapeType.line, { x: x0, y: 4.35, w: 4.5, h: 0, line: { color: HEX.edge, width: 1, endArrowType: "triangle" }, objectName: "Time axis" });
+  text(s, "time (two tiles shown, not to scale)", x0, 4.38, 4.5, 0.25, { fontSize: 10, color: HEX.muted, name: "Time label" });
+  legend(s, M, 4.75, [["load weights", HEX.orange], ["load input", HEX.blue], ["array computes", HEX.green], ["store output", HEX.grey]]);
 }
-
-// ---------------------------------------------------------------- Cycles
 {
-  const s = content("Result: the right schedule depends on the shape", "Robert, 1.5 min. Each pair of bars is one matrix-multiply program on the cycle simulator, output checked against NumPy; 7 of 46 measured shapes shown, labelled rows x outputs x inputs. Left three are wide or square (linear layers, attention); right four are tall (convolutions). Double buffering helps wide shapes up to 14%; keeping the weights in place helps tall shapes up to 39%. The automatic selector we fitted to these measurements is within 1% of the best schedule on all 46 shapes; the rule it replaced was up to 32% slower on 18 of them. Estimated effect on a whole model: about 34% fewer matrix-multiply cycles for AlexNetSmall, about 3% for the GPT-2 block. atalla-sim a7f2209, unoptimised build.");
+  const s = content("Result: Best Schedule Depends on Shape", "Robert, 1.5 min. Each pair of bars is one matrix-multiply program on the cycle simulator, output checked against NumPy; 7 of 46 measured shapes shown, labelled rows x outputs x inputs. Left three are wide or square (linear layers, attention); right four are tall (convolutions). The automatic selector we fitted to these measurements is within 1% of the best schedule on all 46 shapes; the rule it replaced was up to 32% slower on 18 of them. Estimated effect on a whole model: about 34% fewer matrix-multiply cycles for AlexNetSmall, about 3% for the GPT-2 block. atalla-sim a7f2209, unoptimised build.");
   const g = DATA.gemm_cycles;
-  vbarGroup(s, { x: M, y: TOP, w: 6.0, h: 3.45, cats: g.cats, series: g.schedules.map((name, i) => ({ name, values: g.values.map((r) => r[i]) })), colors: [C.accent4, C.text2], max: 40, step: 10, unit: "%", labelMin: 8 });
-  stat(s, 6.8, 1.15, 2.7, "-39%", "cycles on tall shapes (convolutions) with weight_stationary");
-  stat(s, 6.8, 2.95, 2.7, "-14%", "cycles on wide shapes (linear layers) with double_buffer");
+  vbarGroup(s, { x: M, y: TOP, w: 5.9, h: 3.2, cats: g.cats, series: g.schedules.map((name, i) => ({ name, values: g.values.map((r) => r[i]) })), colors: [HEX.b1, HEX.b2], max: 40, step: 10, unit: "%", labelMin: 8 });
+  legend(s, M + 0.5, TOP + 3.25, [["double_buffer", HEX.b1], ["weight_stationary", HEX.b2]], { itemW: 1.6 });
+  bullets(s, [
+    "Tall shapes (convolutions): up to 39% fewer cycles with weight_stationary",
+    "Wide shapes (linear layers): up to 14% with double_buffer",
+    "Our selector picks within 1% of the best on all 46 shapes",
+  ], { x: 6.6, w: 2.9, h: 3.2, fontSize: 14 });
   note(s, "Cycles saved vs baseline on the cycle simulator; 7 of 46 measured shapes. Not yet validated on RTL.");
 }
 
-// ---------------------------------------------------------------- 11 Whole-model cycles
 sec("Whole models");
 {
-  const s = content("Whole model: the array is not the bottleneck", "Robert, 1.5 min. New this week: all seven models now run as one program each on the cycle simulator (table in appendix); we ported layer norm, softmax, GELU and run-time matmul kernels to the shared path to do it. These three numbers are one model, AlexNetSmall at scale 0.01, from the simulator's per-function profile (atalla-sim 42245aa, 4,772,253 cycles). Unrolling patches into rows is the im2col step that runs before each convolution's matrix multiply. Calibration: on the same program file the integration team's RTL run takes about 30% more cycles than the simulator (6,058,305 vs 4,651,265 with the simulator configured like the RTL); the cause is not yet known and we have not reproduced the RTL run ourselves. Detail in appendix.");
-  stat(s, M, 1.2, 2.8, "87%", "of AlexNetSmall cycles are in convolution layers");
-  stat(s, M + 3.1, 1.2, 2.8, "68%", "go to unrolling patches into rows before each multiply");
-  stat(s, M + 6.2, 1.2, 2.8, "1.2%", "of cycles have the systolic array busy");
-  s.addText("Preparing the array's inputs costs far more than the array itself. That is the next thing to schedule.", { x: M, y: 3.25, w: W, h: 0.6, fontSize: 16, bold: true, color: C.text2, margin: 0, isTextBox: true, objectName: "Takeaway" });
-  s.addShape(pres.ShapeType.roundRect, { x: M, y: 4.05, w: W, h: 0.55, rectRadius: 0.05, fill: { color: C.background2 }, line: { color: C.background2, width: 0 }, objectName: "RTL strip" });
-  s.addText("Check against RTL: the same program takes about 30% more cycles on RTL than on the simulator. Cause not yet known.", { x: M + 0.15, y: 4.05, w: W - 0.3, h: 0.55, fontSize: 12, color: C.text1, margin: 0, valign: "middle", isTextBox: true, objectName: "RTL strip text" });
-  note(s, "AlexNetSmall at scale 0.01 on the cycle simulator. RTL count from the integration team.", 4.75);
+  const s = content("Whole Model: The Array Is Not the Bottleneck", "Robert, 1.5 min. New this week: all seven models now run as one program each on the cycle simulator (table in appendix); we ported layer norm, softmax, GELU and run-time matmul kernels to the shared path to do it. This figure is one model, AlexNetSmall at scale 0.01, from the simulator's per-function profile (atalla-sim 42245aa, 4,772,253 cycles). Unrolling patches is the im2col step before each convolution's matrix multiply; it is 68% of all cycles and sits inside the 87% for convolution layers. Calibration: on the same program file the integration team's RTL run takes about 30% more cycles than the simulator (6,058,305 vs 4,651,265 with the simulator configured like the RTL); cause not yet known, and we have not reproduced the RTL run ourselves.");
+  text(s, "Share of AlexNetSmall cycles", M, TOP - 0.05, 5.6, 0.3, { fontSize: 13, bold: true, color: C.text2, name: "Figure title" });
+  hbars(s, { x: M, y: TOP + 0.4, w: 5.8, rowH: 0.55, labelW: 2.1, max: 100, rows: [
+    ["Convolution layers", 86.9, HEX.b1, "87%"],
+    ["of which: unrolling patches", 67.6, HEX.b2, "68%"],
+    ["Max-pool layers", 11.1, HEX.b3, "11%"],
+    ["Systolic array busy", 1.2, HEX.b4, "1.2%"],
+  ] });
+  bullets(s, [
+    "All 7 models now run on the cycle simulator",
+    "Preparing the array's inputs costs far more than the array",
+    "RTL takes about 30% more cycles than the simulator on the same program",
+  ], { x: 6.6, w: 2.9, h: 3.2, fontSize: 14 });
+  note(s, "AlexNetSmall at scale 0.01 on the cycle simulator. RTL count from the integration team.");
 }
 
-// ---------------------------------------------------------------- 12 RTL cross-check
-
-// ---------------------------------------------------------------- MLIR (Vihaan)
 sec("MLIR graph compiler");
 {
-  const s = content("Why rebuild the graph compiler", "VIHAAN, 1.5 min. Drafted for you from the repo; change anything that is not how you would say it. The current graph compiler works (it produced every result so far) but it is one PyTorch-specific pass: adding a new schedule, like the ones Robert just showed, means editing kernel emitters by hand. MLIR gives us a standard intermediate form (Linalg) that PyTorch, JAX and TensorFlow can all export, and a pass framework where a schedule is one more pass.");
-  card(s, M, TOP, 4.35, 2.3, "Today: one-pass FX compiler", "PyTorch only. Lowering, memory layout and scheduling are tangled together, so each new schedule is hand-edited into the kernel emitters.", { headColor: C.text2, bodySize: 14 });
-  card(s, M + 4.65, TOP, 4.35, 2.3, "Goal: MLIR compiler", "Any front end that exports Linalg. Small separate passes, so a new schedule or memory plan is one more pass, not a rewrite.", { bodySize: 14 });
-  arrow(s, M + 4.38, TOP + 1.15, 0.24);
+  const s = content("Why Rebuild the Graph Compiler", "VIHAAN, 1.5 min. Drafted for you from the repo; change anything that is not how you would say it. The current graph compiler works (it produced every result so far) but it is one PyTorch-specific pass: adding a schedule like the ones Robert just showed means editing kernel emitters by hand. MLIR gives a standard intermediate form (Linalg) that PyTorch, JAX and TensorFlow can all export, and a pass framework where a schedule is one more pass.");
+  card(s, M, TOP, 4.2, 2.6, "Today: one-pass FX compiler", "", {});
+  bullets(s, ["PyTorch only", "Lowering, memory layout and scheduling are tangled together", "Each new schedule is hand-edited into the kernel emitters"], { x: M, y: TOP + 0.5, w: 4.2, h: 2.4, fontSize: 15 });
+  card(s, M + 4.7, TOP, 4.3, 2.6, "Goal: MLIR compiler", "", {});
+  bullets(s, ["Any front end that exports Linalg", "Small, separate passes", "A new schedule or memory plan is one more pass"], { x: M + 4.7, y: TOP + 0.5, w: 4.3, h: 2.4, fontSize: 15 });
 }
 {
-  const s = content("MLIR compiler: design", "VIHAAN, 2 min. Walk the pipeline left to right. Linalg in (exported from PyTorch, JAX or TensorFlow; we have test exports from all three). Normalize rewrites operations into the patterns the back end supports; bufferize turns values into memory buffers. Kernel selection maps each operation to a runtime kernel call. The memory planner gives every buffer a fixed address and reuses space once a result is dead. Output is a C schedule of kernel calls, compiled by AtallaCC like everything else. Design decision to stress: the compiler emits calls, not inline loops, so the same schedule can link against scalar kernels or the accelerator kernels.");
-  const names = ["PyTorch / JAX / TF", "Linalg IR", "Normalize + bufferize", "Select kernels", "Plan memory", "C schedule"];
-  const w = 1.28, gap = 0.264, y = 1.3, h = 0.9;
-  names.forEach((n, i) => {
+  const s = content("MLIR Compiler: Design", "VIHAAN, 2 min. Walk the pipeline left to right. Linalg in (we have test exports from PyTorch, JAX and TensorFlow). Normalize rewrites operations into the patterns the back end supports; bufferize turns values into memory buffers. Kernel selection maps each operation to a runtime kernel call. The memory planner gives every buffer a fixed address and reuses space once a result is dead. Output is a C schedule of kernel calls, compiled by AtallaCC like everything else. Design decision to stress: the compiler emits calls, not inline loops, so the same schedule can link against scalar kernels or the accelerator kernels.");
+  const names = [["PyTorch / JAX / TF", HEX.lav], ["Linalg IR", HEX.blue], ["Normalize + bufferize", HEX.green], ["Select kernels", HEX.green], ["Plan memory", HEX.green], ["C schedule", HEX.yellow]];
+  const w = 1.28, gap = 0.264, y = 1.3, h = 0.8;
+  names.forEach(([n, f], i) => {
     const x = M + i * (w + gap);
-    box(s, x, y, w, h, n, { fill: i === 0 ? C.background2 : C.accent4, line: i === 0 ? C.accent5 : C.accent1, fontSize: 12, bold: i > 0 });
+    box(s, x, y, w, h, n, { fill: f, fontSize: 12 });
     if (i < names.length - 1) arrow(s, x + w + 0.03, y + h / 2, gap - 0.06);
   });
-  const cw = 2.8, ch = 1.75, g = 0.3, cy = 2.65;
-  card(s, M, cy, cw, ch, "One input form", "Linalg, so three front ends share one compiler.", { headColor: C.text2, bodySize: 13 });
-  card(s, M + cw + g, cy, cw, ch, "Static memory plan", "Every buffer gets a fixed address; space is reused once a result is dead.", { headColor: C.text2, bodySize: 13 });
-  card(s, M + 2 * (cw + g), cy, cw, ch, "Kernel calls, not loops", "The same schedule links against scalar or accelerator kernels.", { headColor: C.text2, bodySize: 13 });
+  bullets(s, [
+    "One input form (Linalg), so three front ends share one compiler",
+    "Static memory plan: every buffer gets a fixed address, reused once a result is dead",
+    "Emits kernel calls, not loops: the same schedule links against scalar or accelerator kernels",
+  ], { y: 2.5, h: 2.2, fontSize: 16 });
 }
 {
-  const s = content("MLIR compiler: status", "VIHAAN, 1.5 min. Numbers measured 2026-11-30 on real compiler output (atalla-graph --emit=c), atalla-sim 42245aa, AtallaCC 4830deaa, atalla-kernels 760e389. The compiler builds natively and in Docker and its 7 test suites pass. An MLP exported from PyTorch runs bit-exact on both simulators: 250,997 cycles with scalar kernels, 30,499 when matmul calls the shared accelerator kernels (branch robert/accel-kernels on top of cleanup/atallac-backend). AlexNet: the schedule (46 kernel calls) validates on the host with 0 mismatches over 61 million elements, but has not run on a simulator. Known defect to fix first: the default runtime (scalar kernels plus the vector add) gives wrong results on atalla-sim (31 of 32 outputs on ReLU plus add) while passing on the functional simulator. 10 of 105 Linalg operations have a lowering route. Backend is not merged to main.");
-  stat(s, M, 1.15, 2.8, "8.2x", "fewer cycles on an MLP when matmul calls the accelerator kernels");
-  stat(s, M + 3.1, 1.15, 2.8, "bit-exact", "MLP output on both simulators, from real compiler output");
-  stat(s, M + 6.2, 1.15, 2.8, "10 of 105", "Linalg operations have a lowering route so far");
+  const s = content("MLIR Compiler: Status", "VIHAAN, 1.5 min. Numbers measured 2026-11-30 on real compiler output (atalla-graph --emit=c), atalla-sim 42245aa, AtallaCC 4830deaa, atalla-kernels 760e389. The compiler builds natively and in Docker and its 7 test suites pass. An MLP exported from PyTorch runs bit-exact on both simulators: 250,997 cycles with scalar kernels, 30,499 when matmul calls the shared accelerator kernels (branch robert/accel-kernels on top of cleanup/atallac-backend). AlexNet: the schedule (46 kernel calls) validates on the host with 0 mismatches over 61 million elements, but has not run on a simulator. Known defect to fix first: the default runtime (scalar kernels plus the vector add) gives wrong results on atalla-sim (31 of 32 outputs on ReLU plus add) while passing on the functional simulator. 10 of 105 Linalg operations have a lowering route. Backend is not merged to main.");
+  text(s, "MLP from PyTorch, cycles on the cycle simulator", M, TOP - 0.05, 5.6, 0.3, { fontSize: 13, bold: true, color: C.text2, name: "Figure title" });
+  hbars(s, { x: M, y: TOP + 0.45, w: 5.6, rowH: 0.6, labelW: 1.6, max: 250997, rows: [
+    ["Scalar kernels", 250997, HEX.b3, "250,997"],
+    ["Accelerator kernels", 30499, HEX.b4, "30,499"],
+  ] });
   bullets(s, [
-    "AlexNet schedule validates on the host; not yet run on a simulator",
-    "One runtime defect on the cycle simulator to fix before whole models",
-  ], { y: 3.3, h: 1.1, fontSize: 14 });
-  note(s, "MLP exported from PyTorch: 250,997 cycles with scalar kernels, 30,499 with accelerator kernels, on the cycle simulator.", 4.6);
+    "MLP runs end to end, bit-exact on both simulators",
+    "8.2x fewer cycles when matmul calls the accelerator kernels",
+    "AlexNet schedule checks out on the host; not yet on a simulator",
+    "10 of 105 Linalg operations lowered so far",
+  ], { x: M, y: 3.0, w: W, h: 1.7, fontSize: 15, gap: 6 });
 }
 
-// ---------------------------------------------------------------- 15 Progress
 sec("Wrap-up");
 {
-  const s = content("Current progress and limits", "Robert, 1 min. Rows are the three threads of our proposal plus its model set and its stated future work. The proposal named cycle-accurate simulation as future integration; we reached it this semester. Status doc: 14 of 24 detailed requirements delivered, 5 partial, 5 not, with the final integration branch merged (11 / 5 / 8 on main today). Limits in more detail: cycle counts come from the simulator and RTL takes about 30% more cycles; large models (full-scale AlexNetSmall, a GPT-2 block at width 768) pass on the functional simulator only; schedule gains are measured per matrix multiply, not yet on whole-model cycles; one attention head, 32x32 images, random weights; no energy or CPU/GPU comparison.");
-  const st = (t, good) => ({ text: t, options: { bold: true, color: good ? C.text2 : C.accent1 } });
+  const s = content("Current Progress", "Robert, 1 min. Rows are the three threads of our proposal plus its model set and its stated future work; the proposal named cycle-accurate simulation as future integration and we reached it this semester. Status doc: 14 of 24 detailed requirements delivered, 5 partial, 5 not, with the final integration branch merged. Limits: cycle counts come from the simulator and RTL takes about 30% more cycles; large models pass on the functional simulator only; schedule gains are measured per matrix multiply, not yet on whole-model cycles; one attention head, 32x32 images, random weights; no energy or CPU/GPU comparison.");
   table(s, ["What we proposed", "Status", "Main limit"], [
-    ["Benchmarking harness with fixed baselines", st("Done", true), "Per-layer counts are simulator counts"],
-    ["Model set: AlexNet, ViT Micro, GPT-2 blocks", st("Done: 7 models match PyTorch", true), "Large sizes on one simulator only"],
-    ["Scheduling strategies vs the baseline", st("Partial: up to -39% per multiply", false), "Not yet measured on whole models"],
-    ["Graph compiler redesigned around MLIR", st("Partial: MLP end to end", false), "10 of 105 operations"],
-    ["Cycle-accurate simulation (planned as future)", st("Done early: 7 models", true), "RTL takes about 30% more cycles"],
-  ], { colW: [3.6, 2.7, 2.7], rowH: 0.5, fontSize: 13 });
-  note(s, "Close-out work is on an integration branch awaiting review.", 4.45);
+    ["Benchmarking harness with fixed baselines", "Done", "Per-layer numbers are simulator counts"],
+    ["Model set: AlexNet, ViT Micro, GPT-2 blocks", "Done: 7 models match PyTorch", "Large sizes on one simulator only"],
+    ["Scheduling strategies vs the baseline", "Partial: up to 39% fewer cycles per multiply", "Not yet measured on whole models"],
+    ["Graph compiler redesigned around MLIR", "Partial: MLP end to end", "10 of 105 operations"],
+    ["Cycle-accurate simulation (listed as future work)", "Done early: 7 models", "RTL takes about 30% more cycles"],
+  ], { colW: [3.6, 2.8, 2.6], rowH: 0.5, fontSize: 13 });
 }
-
-
-// ---------------------------------------------------------------- 17 Next steps + timeline
 {
-  const s = content("Next steps and timeline", "Spring plan is a proposal; confirm owners with Vihaan. Exit criteria: RTL gap explained to within 5%; AlexNetSmall whole-model cycles reduced by scheduling the patch unrolling; one whole model compiled by the MLIR path and run on atalla-sim. The first item depends on the RTL team for a Verilator setup or access to their CI logs. December: merge the wrap-up branch and upstream the transformer kernels.");
+  const s = content("Next Steps and Timeline", "Robert, 1 min. Spring plan is a proposal; confirm owners with Vihaan. Exit criteria: RTL gap explained to within 5%; AlexNetSmall whole-model cycles reduced by scheduling the patch unrolling; one whole model compiled by the MLIR path and run on atalla-sim. The first item depends on the RTL team for a Verilator setup or access to their CI logs. December: merge the wrap-up branch and upstream the transformer kernels.");
   const steps = [
-    ["Sep-Oct", "Harness, baselines, GEMM schedules (Robert). MLIR backend (Vihaan).", "done"],
-    ["Nov", "Cycle study, 7 models with cycles, legal packets, RTL cross-check.", "now"],
-    ["Jan-Feb", "Reproduce RTL cycles and explain the 30% gap (Robert).", "next"],
-    ["Feb-Mar", "Schedule whole models: cut the im2col cost (Robert).", "next"],
+    ["Sep-Oct", "Harness, baselines, schedules (Robert). MLIR backend (Vihaan).", "done"],
+    ["Nov", "Cycle study, 7 models with cycles, RTL cross-check.", "now"],
+    ["Jan-Feb", "Reproduce RTL cycles, explain the 30% gap (Robert).", "next"],
+    ["Feb-Mar", "Schedule whole models: cut the patch-unrolling cost (Robert).", "next"],
     ["Mar-Apr", "Whole models through the MLIR compiler (Vihaan).", "next"],
   ];
-  const w = 1.6, gap = 0.25, y = 1.55;
-  s.addShape(pres.ShapeType.line, { x: M, y: y + 0.2, w: W, h: 0, line: { color: C.accent5, width: 2 }, objectName: "Timeline" });
+  const w = 1.6, gap = 0.25, y = 1.6;
+  s.addShape(pres.ShapeType.line, { x: M, y: y + 0.2, w: W, h: 0, line: { color: HEX.edge, width: 1.5 }, objectName: "Timeline" });
   steps.forEach(([when, what, st], i) => {
     const x = M + i * (w + gap);
-    s.addShape(pres.ShapeType.ellipse, { x: x + 0.02, y: y + 0.06, w: 0.28, h: 0.28, fill: { color: st === "next" ? C.background1 : st === "now" ? C.accent4 : C.text2 }, line: { color: st === "next" ? C.text2 : C.background1, width: 1.5 }, objectName: `Marker ${when}` });
-    if (st === "now") s.addText("We are here", { x: x - 0.1, y: y - 0.4, w: 1.6, h: 0.3, fontSize: 12, bold: true, color: C.accent1, margin: 0, isTextBox: true, objectName: "Here" });
-    s.addText(when, { x, y: y + 0.5, w, h: 0.4, fontSize: 16, bold: true, color: C.text2, margin: 0, isTextBox: true, objectName: `When ${when}` });
-    s.addText(what, { x, y: y + 0.95, w, h: 1.5, fontSize: 12, color: C.text1, margin: 0, valign: "top", isTextBox: true, objectName: `What ${when}` });
+    s.addShape(pres.ShapeType.ellipse, { x: x + 0.02, y: y + 0.07, w: 0.26, h: 0.26, fill: { color: st === "next" ? "FFFFFF" : st === "now" ? HEX.b4 : HEX.b3 }, line: { color: HEX.edge, width: 1 }, objectName: `Marker ${when}` });
+    if (st === "now") text(s, "We are here", x - 0.1, y - 0.35, 1.6, 0.3, { fontSize: 12, bold: true, name: "Here" });
+    text(s, when, x, y + 0.5, w, 0.4, { fontSize: 16, bold: true, color: C.text2, name: `When ${when}` });
+    text(s, what, x, y + 0.95, w, 1.5, { fontSize: 12, name: `What ${when}` });
   });
-  note(s, "Filled = done. Open = proposed for spring.", 4.45);
+  note(s, "Filled = done. Open = proposed for spring.", 4.5);
 }
-
-// ---------------------------------------------------------------- 18 Questions
 {
   const s = pres.addSlide({ masterName: "CLOSING", sectionTitle: section });
   s.addText("Questions?", { placeholder: "title" });
