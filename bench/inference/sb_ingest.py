@@ -34,7 +34,7 @@ import re
 from pathlib import Path
 
 SCHEMA_VERSION = 1
-HARNESS_SCHEMA_VERSION = "1.1"  # bench/run_benchmark.py SUMMARY_SCHEMA_VERSION
+HARNESS_SCHEMA_VERSION = "1.3"  # bench/run_benchmark.py SUMMARY_SCHEMA_VERSION
 
 # Same list as bench/run_benchmark.py RETIRED_CLASSES (functional-sim buckets).
 RETIRED_CLASSES = [
@@ -58,6 +58,9 @@ HARNESS_SUMMARY_KEYS = [
     "coverage_passthrough", "coverage_total_nodes", "coverage_source",
     "backend_values_seen", "flops_matmul", "flops_vector", "flops_scalar",
     "flops_per_dyn_packet", "layers", "provenance", "notes",
+    # schema 1.2: packetizer and packet legality
+    "sched_packets_empty", "dyn_packets_non_nop", "packetizer", "packet_rtl_legal",
+    "packet_rows_checked", "packet_violating_rows", "packet_rule_counts", "packet_legality",
 ] + [f"dyn_retired_{c}" for c in RETIRED_CLASSES]
 
 HARNESS_LAYER_KEYS = [
@@ -66,7 +69,7 @@ HARNESS_LAYER_KEYS = [
     "static_fill", "bytes_loaded", "bytes_written", "bytes_loaded_sp0",
     "bytes_loaded_sp1", "bytes_stored_sp0", "bytes_stored_sp1", "flops",
     "flops_matmul", "flops_vector", "flops_scalar", "arithmetic_intensity",
-    "map_kind",
+    "map_kind", "dyn_packets_non_nop", "packet_violating_rows",
 ] + [f"dyn_retired_{c}" for c in RETIRED_CLASSES]
 
 # atalla-sim PerfMonitor instruction classes -> the unit that executes them.
@@ -298,6 +301,7 @@ def _layer_rows(raw: Path, manifest: dict, notes: list[str]) -> tuple[list[dict]
             "flops_scalar": f.get("flops_scalar"),
             "arithmetic_intensity": _div(flops, moved),
             "map_kind": None,
+            "packet_violating_rows": None,   # ELF image: not audited statically
         }
         for cls in RETIRED_CLASSES:
             row[f"dyn_retired_{cls}"] = f.get(f"dyn_retired_{cls}")
@@ -423,6 +427,20 @@ def summarize(raw_dir, config: dict | None = None) -> dict:
         "dynamic_fill": _div(fperf.get("packet_slots_executed_filled"),
                              fperf.get("packet_slots_executed")),
         "sched_slot_histogram": None,
+        "sched_packets_empty": (fperf["packets_static_total"] - fperf["packets_static_non_nop"])
+        if fperf.get("packets_static_total") is not None and fperf.get("packets_static_non_nop") is not None
+        else None,
+        # schema 1.2: atalla-inference packs with the compiler's packetizer
+        # (compile_kernels.py: ir_to_object(packetize=True)). The ELF is not audited
+        # statically here (ci/packet_legality.py reads .in images), so legality is
+        # "not checked", never "legal"; atalla-sim does stop on a packet that breaks
+        # its RTL contract, so a run with cycles executed only contract-clean packets.
+        "packetizer": "compiler",
+        "packet_rtl_legal": None,
+        "packet_rows_checked": None,
+        "packet_violating_rows": None,
+        "packet_rule_counts": None,
+        "packet_legality": None,
         # external traffic: functional sim SDMA bytes
         "bytes_loaded": loaded,
         "bytes_written": stored,

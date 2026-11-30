@@ -18,22 +18,29 @@ instead of raw assembly.
    latency + port rules, and it is **not** what the functional simulator runs as a
    separate “second scheduler.”
 
-3. **``build_compiler.compile_asm``** (lives under ``functional_sim/`` but runs at
-   **assemble time**, before emulation) — Parses ``.s``, then ``schedule_program``:
-   uses ``instruction_latency``\ -based readiness and **structural VLIW constraints**
-   (e.g. ≤1 vector mem op per packet, ≤1 scalar LSU mem op per packet, RAW/WAR/WAW
-   within a packet, control flow alone in its packet). It **packs** instructions into
-   the final packet rows and **encodes** the ``.in`` instruction section. This is the
-   authoritative static schedule for the image the emulator loads.
+3. **Packetization at assemble time** (before emulation), selected by
+   ``ATALLA_PACKETIZER`` (``codegen/packet_legality.py``):
+
+   * ``compiler`` (default) — ``build_compiler.compile_packetized_asm`` hands the
+     parsed ``.s`` to the compiler's own ``ppci.arch.atalla.packetizer``: one
+     instruction per scalar execute unit, register-file read-port limits, control
+     flow alone in its packet, latency-stall rows.  This is the packetizer
+     ``atalla_cc -p`` and the ELF path use, and its rows pass the compiler's
+     ``ci/packet_legality.py`` and atalla-sim's RTL packet contract.
+   * ``legacy`` — ``build_compiler.compile_asm`` -> ``schedule_program``.  Only
+     limits a row to one vector op and one memory op, so it packs several
+     scalar-ALU ops into one row, which the RTL drops.  Explicit opt-in; runs are
+     stamped ``rtl_legal: false``.
+
+   Either way the result is the final packet rows, encoded into the ``.in``
+   instruction section, and every image is audited.
 
 4. **``functional_sim.run``** — Loads the **already packetized** image, advances ``PC``
    one **packet row** at a time, ``decode_packet`` splits the row into slots, and
    executes them. It does **not** re-run a latency scheduler; it replays the static
-   schedule. (Some Python **kernel builders** optionally use ``greedy_pack`` + a DAG as
-   an alternate path to packet rows; that is still **before** ``run``, not inside it.)
+   schedule.
 
-So: **latency-aware VLIW packing = ``build_compiler``**; **execution = functional_sim**
-with **no** second scheduler in the decode loop.
+Rules and RTL citations: ``docs/packet_legality.md``.
 """
 from __future__ import annotations
 
@@ -116,6 +123,10 @@ from build import DRAMWriter, render_testfile
 from build_conv_tiled import im2col
 import build_compiler as _bc
 
+from codegen import packet_legality as _pl
+
+_pl.configure(compiler=_COMPILER, sim=_FUNC_SIM)
+
 from graph.tile_planner import TileConfig
 from graph.fx_capture import get_node_shape
 
@@ -182,7 +193,7 @@ class LayerEmission:
     __slots__ = ("c_source", "instr_text", "dram", "output_addr", "output_shape",
                  "output_elements", "skip_emulator", "numpy_result", "maxpool_post",
                  "conv_post", "pad_crop", "sched_packets", "sched_slots_filled", "sched_slot_efficiency",
-                 "sched_slot_histogram", "layer_metrics")
+                 "sched_slot_histogram", "layer_metrics", "packetizer", "packet_legality")
 
     def __init__(self):
         self.c_source: str = ""
@@ -204,6 +215,10 @@ class LayerEmission:
         self.sched_slots_filled: int = 0
         self.sched_slot_efficiency: float = 0.0
         self.sched_slot_histogram: Dict[str, int] = {}
+        # Packetizer that scheduled the image and its legality audit
+        # (codegen/packet_legality.py); None until compile_and_assemble() ran.
+        self.packetizer: Optional[str] = None
+        self.packet_legality: Optional[Dict[str, Any]] = None
         # Logical dims / byte estimates for CSV export (run_graph); not used by compiler.
         self.layer_metrics: Dict[str, Any] = {}
 
@@ -1834,70 +1849,90 @@ def check_scalar_immediates(asm_text: str, tag: str) -> None:
         )
 
 
-PACKETIZERS = ("legacy", "compiler")
-PACKETIZER_ENV = "ATALLA_PACKETIZER"
-
-
-def packetizer_choice() -> str:
-    """Packetizer selected by ``ATALLA_PACKETIZER`` (unset/empty = ``legacy``).
-
-    ``legacy``   ``build_compiler.compile_asm`` -> ``schedule_program``.  This is
-                 the scheduler every committed baseline used.  It only limits a
-                 packet to one vector op and one memory op, so its packets can
-                 put several scalar-ALU ops in one row, which the compiler's
-                 ``ci/packet_legality.py`` rejects (functional-unit limit
-                 ``ALU.S`` = 1).  Counts from it are not RTL-legal schedules.
-    ``compiler`` ``build_compiler.compile_packetized_asm`` -> the compiler's own
-                 ``ppci.arch.atalla.packetizer`` (functional-unit, register-file
-                 read-port and latency aware; the same packetizer ``atalla_cc -p``
-                 uses).  Packets pass ``ci/packet_legality.py``.
-    """
-    v = os.environ.get(PACKETIZER_ENV, "").strip().lower()
-    if not v:
-        return "legacy"
-    if v not in PACKETIZERS:
-        raise ValueError(f"{PACKETIZER_ENV}={v!r}: expected one of {', '.join(PACKETIZERS)}")
-    return v
+# Packetizer choice and the legality audit live in codegen/packet_legality.py
+# (rules and RTL citations: docs/packet_legality.md).  Re-exported here because
+# callers and tests reach them through c_emitter.
+PACKETIZERS = _pl.PACKETIZERS
+PACKETIZER_ENV = _pl.PACKETIZER_ENV
+packetizer_choice = _pl.packetizer_choice
 
 
 def _use_in_tree_ppci() -> None:
-    """Make the in-process ``ppci`` import resolve to ``_COMPILER``.
+    """Make the in-process ``ppci`` import resolve to ``_COMPILER`` (see
+    ``packet_legality.use_in_tree_ppci``)."""
+    _pl.use_in_tree_ppci(_COMPILER)
 
-    ``compile_packetized_asm`` imports ``ppci.arch.atalla.packetizer`` in this
-    process.  A venv with an editable ppci from another checkout would silently
-    packetize with that checkout's rules, so pin the import to the same compiler
-    tree ``compile_c`` uses and fail loudly on a mismatch.
+
+def _compile_compiler_compact(raw_s: str):
+    """Compiler packetizer, then drop the all-NOP latency-stall rows.
+
+    Runs ``build_compiler.compile_packetized_asm`` unchanged (so branch lowering
+    and bootstrap stay the upstream ones), takes the instructions, labels and
+    packets it was about to encode, removes the rows with no instruction and
+    re-encodes with the simulator's ``relocate_and_encode``.  Row
+    contents and order are untouched, so the result passes the same legality
+    audit; the dependency a stall row covered is left to the RTL scoreboard
+    (docs/packet_legality.md section 5).
     """
-    root = str(_COMPILER.resolve())
-    if root not in sys.path:
-        sys.path.insert(0, root)
-    import ppci  # noqa: PLC0415
-    got = Path(ppci.__file__).resolve().parent.parent
-    if got != _COMPILER.resolve():
-        raise RuntimeError(
-            f"{PACKETIZER_ENV}=compiler needs ppci from {root} but it was already "
-            f"imported from {got}; run with PYTHONPATH={root}"
-        )
+    seen = {}
+    orig = _bc.relocate_and_encode
+
+    def spy(instructions, packets, labels):
+        seen.update(instructions=instructions, packets=packets, labels=labels)
+        return orig(instructions, packets, labels)
+
+    _bc.relocate_and_encode = spy
+    try:
+        _text, ready, _packets = _bc.compile_packetized_asm(raw_s)
+    finally:
+        _bc.relocate_and_encode = orig
+    if not seen:
+        raise RuntimeError("compile_packetized_asm no longer encodes through "
+                           "relocate_and_encode; update _compile_compiler_compact")
+    instructions, labels = seen["instructions"], seen["labels"]
+    packets = [p for p in seen["packets"] if p]
+    _bc._validate_prepacked(packets, instructions, labels)
+    encoded = orig(instructions, packets, labels)
+    text = render_testfile(_bc.emit_packet_format(packets, instructions, encoded), "")
+    return text, ready, packets
+
+
+def assemble_asm(raw_s: str, packetizer: Optional[str] = None):
+    """Schedule and encode ppci assembly with the selected packetizer.
+
+    Returns ``(in_text, packets, packetizer)``; ``packets`` holds instruction
+    indices per row (an empty list is a latency-stall row).
+    """
+    packetizer = packetizer or packetizer_choice()
+    if packetizer == "legacy":
+        in_content, _ready, packets = _bc.compile_asm(raw_s)
+    else:
+        _use_in_tree_ppci()
+        if packetizer == "compiler-compact":
+            in_content, _ready, packets = _compile_compiler_compact(raw_s)
+        else:
+            in_content, _ready, packets = _bc.compile_packetized_asm(raw_s)
+    return in_content, packets, packetizer
 
 
 def compile_and_assemble(emission: LayerEmission, work_dir: str,
                          tag: str) -> str:
     """Compile C source (if present) or use pre-built instr_text.
 
-    Default (``ATALLA_PACKETIZER`` unset): ``build_compiler.compile_asm()``: asm
-    expansion, **``schedule_program``** and encoding into the ``.in`` instruction
-    image — not packetization inside ``functional_sim.run``.  With
-    ``ATALLA_PACKETIZER=compiler`` the compiler's packetizer schedules the same
-    assembly instead (see ``packetizer_choice``).
+    Default (``ATALLA_PACKETIZER`` unset or ``compiler``): the compiler's
+    packetizer (``build_compiler.compile_packetized_asm`` ->
+    ``ppci.arch.atalla.packetizer``) schedules the assembly, the same packetizer
+    ``atalla_cc -p`` and the ELF path use.  ``ATALLA_PACKETIZER=legacy`` is the
+    old ``build_compiler.compile_asm`` / ``schedule_program`` path, whose rows
+    break the RTL packet rules.  Every image is audited with the compiler's
+    ``ci/packet_legality.py``; the record lands in ``emission.packet_legality``
+    (``ATALLA_PACKET_AUDIT=0`` skips the audit, and a default run then fails the
+    strict verdict as unaudited).
     """
     if emission.c_source:
         raw_s = compile_c(emission.c_source, work_dir, tag)
         check_vector_spill_band(raw_s, emission.dram, tag)
-        if packetizer_choice() == "compiler":
-            _use_in_tree_ppci()
-            in_content, _ready, packets = _bc.compile_packetized_asm(raw_s)
-        else:
-            in_content, _ready, packets = _bc.compile_asm(raw_s)
+        in_content, packets, emission.packetizer = assemble_asm(raw_s)
         n_pkt = len(packets)
         n_slot = sum(len(p) for p in packets)
         emission.sched_packets = n_pkt
@@ -1909,6 +1944,9 @@ def compile_and_assemble(emission: LayerEmission, work_dir: str,
         # compile_asm returns a complete .in file; strip the .data section
         # since render_in_file will add the populated DRAMWriter data
         emission.instr_text = in_content.split("\n.data")[0].strip()
+        emission.packet_legality = None
+        if os.environ.get("ATALLA_PACKET_AUDIT", "1").strip().lower() not in ("0", "no", "false", "off"):
+            emission.packet_legality = _pl.audit_instr_text(emission.instr_text)
     return emission.instr_text
 
 

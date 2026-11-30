@@ -12,7 +12,8 @@ Three parts are built in parallel against this document. Do not change field nam
 {"event":"node_done","index":3,"name":"matmul","op":"matmul","backend":"emulator","shape":[32,32],
    "cos":0.99999,"rel_l2":0.0012,"rel_max":0.004,"sched_packets":319,"packets":2148,"instructions":2453,
    "bytes_loaded":6208,"bytes_written":2048,"flops":74326,"elapsed_s":0.41,"ts":...}
-{"event":"done","final_cosine":0.999995,"rel_l2":0.0029,"rel_max":0.0045,"strict_pass":true,"elapsed_s":11.8,"ts":...}
+{"event":"done","final_cosine":0.999995,"rel_l2":0.0029,"rel_max":0.0045,"strict_pass":true,"elapsed_s":11.8,
+ "packetizer":"compiler","packet_rtl_legal":true,"packet_violating_rows":0,"ts":...}
 {"event":"error","message":"...","node":"add_7","ts":...}
 ```
 `backend` ∈ `emulator | numpy | passthrough | skip`. `index` counts all FX nodes in execution order (0-based); passthrough nodes also emit node_start/node_done (with null metrics) so progress is monotonic. Numbers may be null when unavailable.

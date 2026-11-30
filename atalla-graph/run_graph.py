@@ -82,6 +82,7 @@ from codegen.c_emitter import (
     crop_padded_result,
     has_emitter,
 )
+from codegen import packet_legality as _pl
 from codegen.dram_builder import extract_input_data
 from graph.layer_metrics_csv import write_layer_metrics_csv, write_template_summary_csv
 
@@ -269,6 +270,10 @@ def _aggregate_kernel_metrics(kernel_metrics: list) -> Dict:
         )
         for k in emus
     )
+    emu_pkts_non_nop = sum(
+        int(k.get("packets_executed_non_nop", k.get("packets_executed", k.get("packets", 0))))
+        for k in emus
+    )
     mem_b = tot_bl + tot_bw
     hist: Counter = Counter()
     for k in emus:
@@ -288,6 +293,8 @@ def _aggregate_kernel_metrics(kernel_metrics: list) -> Dict:
         "total_sched_packets": tot_pkt,
         "total_sched_slots_filled": tot_slot,
         "total_emu_packets": emu_pkts,
+        # Executed packets that carry an instruction (total_emu_packets minus executed stall rows).
+        "total_emu_packets_non_nop": emu_pkts_non_nop,
         "total_emu_instructions_retired": emu_ins,
         "total_bytes_loaded": tot_bl,
         "total_bytes_written": tot_bw,
@@ -592,6 +599,11 @@ def run_schedule(gm, example_input: torch.Tensor, out_dir: str,
         report = verify_schedule(schedule, gm, example_input, out_dir, verbose=verbose,
                                  expected_output=expected_output, coverage=coverage,
                                  strict_intermediates=strict_intermediates)
+        if report["packet_legality_failures"]:
+            raise ScheduleAccuracyError(
+                "Schedule compiled and ran, but its packets are not RTL-legal: "
+                + "; ".join(report["packet_legality_failures"])
+                + f"; see {out_dir}/schedule_verify.json")
         if not report["gate_passed"]:
             failed = (report["output_failures"]
                       + (report["intermediate_failures"] if strict_intermediates else []))
@@ -841,7 +853,19 @@ def verify_schedule(schedule, gm, example_input: torch.Tensor, out_dir: str,
     gate, gate_passed = verdict["gate"], verdict["gate_passed"]
     output_failures = verdict["output_failures"]
     intermediate_failures = verdict["intermediate_failures"]
+    # The whole-model image is held to the same packet rules as the per-layer ones.
+    packet_legality = _pl.merge_legality(
+        [emission.packet_legality], emission.packetizer or _pl.packetizer_choice(),
+        checker=_pl.checker_info())
+    packet_failures = _pl.legality_fail_reasons(packet_legality)
+    for line in _format_packet_legality(packet_legality):
+        print("  " + line, flush=True)
+    verdict = {**verdict, "accuracy_gate_passed": gate_passed,
+               "gate_passed": gate_passed and not packet_failures,
+               "packet_legality_failures": packet_failures}
+    gate_passed = verdict["gate_passed"]
     report = {**verdict,
+              "packet_legality": packet_legality,
               "output_nodes": output_names,
               "over_threshold": {n: over(n) for n in output_failures + intermediate_failures},
               "thresholds": thresholds, "comparisons": comparisons,
@@ -861,7 +885,10 @@ def verify_schedule(schedule, gm, example_input: torch.Tensor, out_dir: str,
         if intermediate_failures and not strict_intermediates:
             print("    Intermediates over the threshold do not fail the run by default; "
                   "--strict-intermediates makes them fatal.")
-        print(f"  Overall: {'PASS' if gate_passed else 'FAIL'} (gate: {gate}; {limits})")
+        for reason in packet_failures:
+            print(f"    FAIL {reason}")
+        print(f"  Overall: {'PASS' if gate_passed else 'FAIL'} (gate: {gate}; {limits}; "
+              f"{_pl.gate_label(packet_legality)})")
         print(f"  Metrics: {out_dir}/schedule_verify.json; tensors: {out_dir}/schedule_outputs.npz")
     return report
 
@@ -876,8 +903,16 @@ def end_to_end_verdict(
     strict_min_cos: float = 0.999,
     strict_max_rel_l2: float = 0.02,
     strict_max_relmax: float = 0.05,
+    packet_legality: Optional[Dict] = None,
 ):
     """Return ``(verdict, strict_pass, strict_fail_reasons)`` for a validate run.
+
+    *packet_legality* is the run's legality block (``codegen/packet_legality.py``).
+    On a legal packetizer (the default) a violating or unaudited packet row is a
+    strict failure like an accuracy miss: the numbers may be right on the
+    functional simulator, but the RTL would drop part of such a packet.  With the
+    explicit ``ATALLA_PACKETIZER=legacy`` opt-in it adds no reason (the run is
+    stamped ``rtl_legal: false`` instead).
 
     Strict thresholds are always *evaluated* for chained runs, so ``strict_pass``
     is a measurement (``None`` only in oracle mode, where it does not apply).
@@ -903,6 +938,7 @@ def end_to_end_verdict(
                 reasons.append(f"{label}: rel_l2 {metrics['rel_l2_error']:.6f} > {strict_max_rel_l2}")
             if not (metrics["rel_max_abs_error"] <= strict_max_relmax):
                 reasons.append(f"{label}: relmax {metrics['rel_max_abs_error']:.6f} > {strict_max_relmax}")
+        reasons.extend(_pl.legality_fail_reasons(packet_legality))
     strict_pass = (not reasons) if validate_inputs == "chained" else None
     relaxed_ok = end_to_end is not None and bool(end_to_end["cos_sim"] > RELAXED_MIN_COS)
     if strict_pass:
@@ -916,6 +952,26 @@ def end_to_end_verdict(
     else:
         verdict = "fail"
     return verdict, strict_pass, reasons
+
+
+def _format_packet_legality(b: Dict) -> list:
+    """Lines printed on every run (also --quiet), next to the coverage lines."""
+    if not b.get("images"):
+        return [f"Packets: packetizer={b['packetizer']}; no emulated image to audit"]
+    head = (f"Packets: packetizer={b['packetizer']}; {b['rows_checked']} rows in "
+            f"{b['images_checked']}/{b['images']} images audited, "
+            f"{b['violating_rows']} violate the RTL packet rules")
+    if b["rtl_legal"]:
+        return [head + " -> RTL-legal"]
+    lines = [head + " -> NOT RTL-legal"]
+    if b["packetizer"] not in _pl.LEGAL_PACKETIZERS:
+        lines.append(f"  ({_pl.PACKETIZER_ENV}={b['packetizer']} is an explicit opt-in to a packetizer "
+                     "the RTL does not accept; packet counts from this run are not hardware numbers)")
+    for rule, n in (b.get("per_rule") or {}).items():
+        lines.append(f"  {rule}: {n} rows")
+    for e in (b.get("examples") or [])[:2]:
+        lines.append(f"  e.g. {e}")
+    return lines
 
 
 _NOT_ON_SIM = ("numpy", "skip", "passthrough_ref")
@@ -1086,6 +1142,7 @@ def run_validate(
             **({"detail": detail} if detail else {}),
         })
     kernel_metrics = []
+    legality_records = []  # one per emulated image (None = not audited)
     progress = progress or ProgressWriter(None)
     overrides: Optional[PlanOverrides] = gm.meta.get("plan_overrides")
     decisions = graph_decisions(gm, overrides)
@@ -1385,6 +1442,9 @@ def run_validate(
             "instructions": ins,
             "packets_executed": pk,
             "instructions_executed": ins,
+            # Packets with at least one instruction: what a pipeline issues. The
+            # difference to packets_executed is all-NOP latency-stall rows.
+            "packets_executed_non_nop": int(pm.get("packets_executed_non_nop", pk)),
             "sched_packets": int(emission.sched_packets),
             "sched_slots_filled": int(emission.sched_slots_filled),
             "sched_slot_efficiency": float(emission.sched_slot_efficiency),
@@ -1416,7 +1476,12 @@ def run_validate(
             "host_sim_s": round(_sim_s, 3),
             "host_compile_cpu_s": round(_compile_cpu, 3),
             "host_sim_cpu_s": round(_sim_cpu, 3),
+            "packetizer": emission.packetizer,
+            "packet_rows_checked": (emission.packet_legality or {}).get("rows_checked"),
+            "packet_violating_rows": (emission.packet_legality or {}).get("violating_rows"),
+            "packet_rule_counts": (emission.packet_legality or {}).get("per_rule"),
         }
+        legality_records.append(emission.packet_legality)
         km.update(emission.layer_metrics)
         if ref is not None:
             cmpm = _layer_compare_metrics(ref, result)
@@ -1493,6 +1558,13 @@ def run_validate(
         print("  " + line, flush=True)
 
     aggregate_metrics = _aggregate_kernel_metrics(kernel_metrics)
+    used = {k.get("packetizer") for k in kernel_metrics if k.get("backend") == "emulator"}
+    packet_legality = _pl.merge_legality(
+        legality_records,
+        used.pop() if len(used) == 1 else ("mixed" if used else _pl.packetizer_choice()),
+        checker=_pl.checker_info() if legality_records else None)
+    for line in _format_packet_legality(packet_legality):
+        print("  " + line, flush=True)
 
     end_to_end: Optional[Dict] = None
     training_metrics = None
@@ -1559,17 +1631,18 @@ def run_validate(
         comparisons, end_to_end, validate_inputs, strict_enforced,
         strict_min_cos=strict_min_cos, strict_max_rel_l2=strict_max_rel_l2,
         strict_max_relmax=strict_max_relmax,
+        packet_legality=packet_legality,
     )
 
     if verbose:
         if end_to_end is not None or strict_enforced:
             thr = (f"cos≥{strict_min_cos}, rel_l2≤{strict_max_rel_l2}, "
-                   f"relmax≤{strict_max_relmax}")
+                   f"relmax≤{strict_max_relmax}, {_pl.gate_label(packet_legality)}")
             if verdict == "pass":
                 print(f"  PASS (strict: {thr})")
             elif verdict == "fail" and strict_enforced:
                 print(
-                    "  FAIL (strict chained end-to-end: cos + rel_l2 + relmax):\n  - "
+                    "  FAIL (strict chained end-to-end: cos + rel_l2 + relmax + packet legality):\n  - "
                     + "\n  - ".join(strict_fail_reasons)
                 )
                 print("  (strict is the default; --relaxed-end downgrades this to a "
@@ -1622,6 +1695,7 @@ def run_validate(
         "strict_pass": strict_pass,
         "strict_fail_reasons": strict_fail_reasons,
         "verdict": verdict,
+        "packet_legality": packet_legality,
     }
     if metrics_json_path:
         Path(metrics_json_path).parent.mkdir(parents=True, exist_ok=True)
@@ -1646,6 +1720,7 @@ def run_validate(
             "strict_fail_reasons": strict_fail_reasons,
             "strict_end_to_end": strict_enforced,
             "verdict": verdict,
+            "packet_legality": packet_legality,
         }
         Path(metrics_json_path).write_text(json.dumps(blob, indent=2) + "\n")
         if verbose:
@@ -1664,6 +1739,9 @@ def run_validate(
         total_emu_packets=aggregate_metrics.get("total_emu_packets"),
         total_bytes_memory_traffic=aggregate_metrics.get("total_bytes_memory_traffic"),
         total_flops=aggregate_metrics.get("total_flops"),
+        packetizer=packet_legality["packetizer"],
+        packet_rtl_legal=packet_legality["rtl_legal"],
+        packet_violating_rows=packet_legality["violating_rows"],
     )
 
     if layer_metrics_csv_path:

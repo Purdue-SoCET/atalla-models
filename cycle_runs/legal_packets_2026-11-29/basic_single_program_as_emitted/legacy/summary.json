@@ -1,0 +1,28 @@
+{
+ "schedule_dir": "sched_basic_legacy",
+ "opt": "as-emitted",
+ "as_emitted": true,
+ "lwvi_last_first": false,
+ "weight_loops_patched": 0,
+ "imm12_fixed": 0,
+ "rc": 1,
+ "wall_s": 22.9,
+ "nodes": {},
+ "cycles": null,
+ "first_log_lines": [
+  "sched_basic_legacy/graph_schedule.in: hung: nothing moved for 53248 cycles",
+  "at cycle 57344, fetch pc 0x7ef4; nothing has moved for 53248 cycles",
+  "decode 2 holds the packet at 0x7ecc: sw.s x2, x1, 4 | addi.s x33, x32, 0",
+  "  waiting on x2, which an op in flight still has to write",
+  "1 packet broke the hardware's packet rules, first at 0x7eb8: EX1 takes one instruction a packet: lui.s, addi.s. The RTL drops part of such a packet, which can lose a register write and leave it busy forever.",
+  "busy registers: scalar x2; vector -; mask -"
+ ],
+ "last_log_lines": [
+  "  waiting on x2, which an op in flight still has to write",
+  "1 packet broke the hardware's packet rules, first at 0x7eb8: EX1 takes one instruction a packet: lui.s, addi.s. The RTL drops part of such a packet, which can lose a register write and leave it busy forever.",
+  "busy registers: scalar x2; vector -; mask -",
+  "no block holds work: nothing in flight can finish, so whatever decode 2 waits on will never come"
+ ],
+ "packet_contract_error": "1 packet broke the hardware's packet rules, first at 0x7eb8: EX1 takes one instruction a packet: lui.s, addi.s. The RTL drops part of such a packet, which can lose a register write and leave it busy forever.",
+ "all_nodes_pass": false
+}

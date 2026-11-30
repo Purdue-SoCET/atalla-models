@@ -1,0 +1,7 @@
+template_key,map_kind,map_M,map_N,map_K,n_layers,layer_names,sum_packets_executed,sum_instructions_executed,sum_sched_packets,sum_flops_total,sum_flops_matmul,mean_packet_share,sum_bytes_loaded,sum_bytes_written,sum_bytes_loaded_sp0,sum_bytes_loaded_sp1,sum_bytes_stored_sp0,sum_bytes_stored_sp1,reuse_R_A_gemm,reuse_R_W_gemm,sum_dyn_retired_branch_control,sum_dyn_retired_sdma,sum_dyn_retired_scalar_mem,sum_dyn_retired_scalar_alu,sum_dyn_retired_vector_mem,sum_dyn_retired_vector_alu,sum_dyn_retired_gemm_systolic,sum_dyn_retired_move_convert
+add|rows128|width32,add,128,32,,1,add_1,10918,4545,163,5946,0,0.075603,16384,8192,8192,8192,8192,0,,,275,12,996,1854,1152,128,0,128
+add|rows32|width32,add,32,32,,2,add_2;add,5522,2346,326,3006,0,0.019119,8192,4096,4096,4096,4096,0,,,142,6,528,966,576,64,0,64
+gelu|gelu|gelu|,gelu,gelu,gelu,,1,gelu,66940,31981,690,95718,0,0.463535,8192,8192,8192,0,8192,0,,,279,8,5504,13767,7045,2561,0,2817
+gemm|M32|N128|K32,gemm,32,128,32,1,matmul,22494,7605,440,268879,262144,0.155763,24832,8192,8448,16384,0,8192,31.827533,16.411072,567,20,2315,2647,1544,128,256,128
+gemm|M32|N32|K128,gemm,32,32,128,1,matmul_1,22458,7569,440,268876,262144,0.155513,24832,8192,8448,16384,0,8192,31.827178,16.410889,555,20,2294,2644,1544,128,256,128
+layernorm|M32|D32,layernorm,32,32,,1,layer_norm,16080,8089,550,11608,0,0.111348,10240,2048,10240,0,2048,0,,,451,192,2362,3452,1056,256,0,320

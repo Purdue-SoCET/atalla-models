@@ -108,9 +108,9 @@ table in `docs/benchmark_metrics.md`).
 
 | Suite | Command (from repo root) | Needs | Measured |
 |---|---|---|---|
-| front-end, torch only | `$PY -m pytest atalla-graph/tests/test_frontend_nosim.py bench/test_run_benchmark.py -q` | torch, numpy (no submodules) | **17 passed (13 front-end + 4 harness schema tests)**; this is what CI runs (`.github/workflows/tests.yml`) |
-| graph capture, backward graph, overrides | `$PY -m pytest atalla-graph/tests -q` | torch + `functional_sim` submodule (`run_graph.py` imports the sim at module load; without it collection fails with `ModuleNotFoundError: No module named 'src'`); `test_overrides_inspect.py` also runs the compiler and emulator | **108 passed (+7 subtests) in about 4 to 6 minutes** (capture, backward graphs, overrides, max-pool, verdict, schedule adapters, coverage and gate) |
-| standalone kernels | `$PY -m pytest tests/kernels -q` or `./run_kernel_tests.sh [avgpool]` | compiler + sim submodules | **28 passed in about 1.5 minutes** |
+| front-end, harness schema, packet-legality logic (no toolchain) | `$PY -m pytest atalla-graph/tests/test_frontend_nosim.py atalla-graph/tests/test_packet_legality_nosim.py bench/test_run_benchmark.py -q` | torch, numpy (no submodules) | **34 passed (13 front-end + 15 packet-legality + 6 harness schema tests)**; this is what CI runs (`.github/workflows/tests.yml`) |
+| graph capture, backward graph, overrides | `$PY -m pytest atalla-graph/tests -q` | torch + `functional_sim` submodule (`run_graph.py` imports the sim at module load; without it collection fails with `ModuleNotFoundError: No module named 'src'`); `test_overrides_inspect.py` also runs the compiler and emulator | **132 passed (+7 subtests) in about 12 to 15 minutes on a loaded machine** (131 measured at d010f6b and again at 063bfae on `close/legal-packets`, plus one pure-Python PASS-line test added after; includes `test_packet_legality_models.py`: all seven models strict and RTL-legal by default, plus the single-program schedule; capture, backward graphs, overrides, max-pool, verdict, schedule adapters, coverage and gate) |
+| standalone kernels | `$PY -m pytest tests/kernels -q` or `./run_kernel_tests.sh [avgpool]` | compiler + sim submodules | **37 passed in about 4 minutes** (d010f6b; includes `test_packet_legality.py`: negative cases, pin-bump tripwire, three packetizers on one GEMM) |
 | workbench API | `$PY -m pytest bench/ui/test_server.py -q` | fastapi, httpx; run folders with their gitignored `out/` directories | 9 passed, 1 failed in a fresh checkout: `test_run_detail_log_artifact` needs `docs/baselines/<run>/out/matmul.c`, and `out/` is gitignored. Side effect: the file rewrites the tracked `output/Atalla_Benchmarking_Tracker.xlsx` and creates `output/runs/` |
 | simulator unit tests | `cd functional_sim && PYTHONPATH=$PWD/../aihw-ppci-compiler $PY -m pytest tests/unit -q` | compiler on `PYTHONPATH` | **77 passed** (sim `d3bff9d`) |
 | compiler's own suite | `cd aihw-ppci-compiler && $PY -m pytest test -q` | - | not measured |
@@ -127,7 +127,8 @@ runs `functional_sim/run.py`, and diffs against a BF16 NumPy golden.
 | `ATALLA_SIM_PATH` | `atalla-graph/codegen/c_emitter.py`, `tests/kernels/_paths.py` | functional_sim checkout (default: `<repo>/functional_sim`) |
 | `ATALLA_COMPILER_PATH` | `atalla-graph/codegen/c_emitter.py`, `tests/kernels/_paths.py` | aihw-ppci-compiler checkout (default: `<repo>/aihw-ppci-compiler`). The graph path puts it on `PYTHONPATH` for the `python -m ppci atalla_cc` subprocess, so it overrides an editable `ppci` install |
 | `PYTHONPATH=<compiler>` | `functional_sim/tests/unit` | the sim's tests import `ppci` |
-| `ATALLA_PACKETIZER` | `atalla-graph/codegen/c_emitter.py` | `legacy` (default: sim `schedule_program`) or `compiler` (compiler packetizer; packets pass `ci/packet_legality.py`) |
+| `ATALLA_PACKETIZER` | `atalla-graph/codegen/packet_legality.py` | `compiler` (default: the compiler's packetizer, RTL-legal, audited), `compiler-compact` (same without the all-NOP latency rows) or `legacy` (sim `schedule_program`; not RTL-legal, the run is stamped `packet_rtl_legal: false`). `docs/packet_legality.md` |
+| `ATALLA_PACKET_AUDIT` | `atalla-graph/codegen/c_emitter.py` | `0` skips the per-image packet audit; a default run then fails the strict verdict as unaudited |
 | `ATALLA_GEMM_SCHEDULE` | `atalla-graph/kernels/gemm.py` | `baseline` (default), `double_buffer`, `weight_stationary` or `auto` (picks per GEMM shape; `docs/gemm_schedule_cycle_study.md`) |
 | `ATALLA_GEMM_LWVI_ORDER` | `atalla-graph/kernels/gemm.py` | `last` (default: weight rows pushed last-to-first, required by the pinned sim) or `first` (legacy order for a functional sim older than `30d9f2c`) |
 | `ATALLA_STRIP_NOP_PACKET_ROWS`, `ATALLA_FUNCTIONAL_SCHED_LATENCY` | `functional_sim/build_compiler.py` | set to `0` / `1` by `tests/kernels` for deterministic packing |
@@ -159,7 +160,7 @@ runs `functional_sim/run.py`, and diffs against a BF16 NumPy golden.
   the loop never exits. Use `int i = n; while (i > 0) { i = i - 1; ... }`
   (`docs/experiments/signed_branch_countdown_repro.md`).
 * **In-process `ppci`.** `functional_sim/build_compiler.py` imports `ppci.arch.atalla.packetizer` in the
-  calling process for `--packetize` / `ATALLA_PACKETIZER=compiler`. If the venv's editable `ppci` points at a
+  calling process for `--packetize` and for the default graph-path packetizer. If the venv's editable `ppci` points at a
   different checkout, export `PYTHONPATH=<repo>/aihw-ppci-compiler` (the graph path pins it itself and
   raises on a mismatch).
 * **Never commit `out/`, `*.in`, `.DS_Store`.** `.gitignore` covers them.

@@ -5,12 +5,18 @@ The schedule directory holds graph_schedule.c, dram.bin (byte image from DRAM
 address 0), schedule.json (node output addresses) and, when it was emitted with
 --verify-schedule, schedule_outputs.npz (reference_<node> = BF16 PyTorch).
 
-The .in that atalla-models writes is packetized by functional_sim's
-schedule_program; atalla-sim rejects those packets (they break the RTL's packet
-rules), so this recompiles graph_schedule.c with atalla-sim's own compiler
+Until 2026-11-29 the .in that atalla-models wrote was packetized by
+functional_sim's schedule_program, and atalla-sim rejects those packets (they
+break the RTL's packet rules).  By default this therefore recompiles
+graph_schedule.c with atalla-sim's own compiler
 submodule (`atalla_cc -p`), loads dram.bin, runs, reads every node output back
 from DRAM and compares it with the PyTorch reference.
 
+  --as-emitted         do not recompile: run <schedule dir>/graph_schedule.in, the image
+                       atalla-models itself packetized, through cycle_sim/run_in_image.py.
+                       Since 2026-11-29 the default packetizer is the compiler's, so this
+                       image obeys the RTL packet rules; with ATALLA_PACKETIZER=legacy it
+                       does not and atalla-sim stops with PacketContractError
   --opt O0|O2          O0 drops atalla-sim's `-O 2` (cycle_sim/run_atalla_sim.py)
   --lwvi-last-first    rewrite the generated weight-load loops to push SP1 rows
                        last-to-first (lw.vi shifts in at column 0 on
@@ -91,6 +97,7 @@ def main():
     ap.add_argument("--opt", choices=["O0", "O2"], default="O0")
     ap.add_argument("--lwvi-last-first", action="store_true")
     ap.add_argument("--fix-imm12", action="store_true")
+    ap.add_argument("--as-emitted", action="store_true")
     a, rest = ap.parse_known_args()
     a.rest = rest
     root = Path(os.environ["ATALLA_SIM_ROOT"])
@@ -113,6 +120,10 @@ def main():
            "graph_schedule.c", "--input", "dram_u8.npy@0:u8",
            "--save", "prog.in", "--save-asm", "prog.s",
            "--report", "--perf-json", "perf.json", "--check"]
+    if a.as_emitted:
+        # The emitted image carries its own DRAM contents in the .data section.
+        cmd = [sys.executable, str(HERE / "run_in_image.py"), str(sched_dir / "graph_schedule.in"),
+               "--report", "--perf-json", "perf.json", "--check"]
     for d in descs:
         shape = "x".join(str(s) for s in d["shape"]) or "1"
         cmd += ["--output", f"{d['address']:#x}:{shape}:{dt[d['dtype']]}=out_{d['node']}.npy"]
@@ -120,12 +131,16 @@ def main():
     t0 = time.time()
     with open(out / "run.log", "w") as log:
         rc = subprocess.run(cmd, cwd=out, stdout=log, stderr=subprocess.STDOUT).returncode
-    res = dict(schedule_dir=str(sched_dir), opt=a.opt, lwvi_last_first=bool(a.lwvi_last_first),
+    res = dict(schedule_dir=str(sched_dir), opt="as-emitted" if a.as_emitted else a.opt,
+               as_emitted=bool(a.as_emitted), lwvi_last_first=bool(a.lwvi_last_first),
                weight_loops_patched=patched, imm12_fixed=imm_fixed, rc=rc, wall_s=round(time.time() - t0, 1), nodes={})
     log = (out / "run.log").read_text()
     m = re.search(r": (\d+) cycles \(", log)
     res["cycles"] = int(m.group(1)) if m else None
     res["first_log_lines"] = log.splitlines()[:6]
+    res["last_log_lines"] = log.splitlines()[-4:]
+    res["packet_contract_error"] = next((l for l in log.splitlines() if "PacketContractError" in l
+                                         or "takes one instruction a packet" in l), None)
     npz = sched_dir / "schedule_outputs.npz"
     if npz.exists():
         ref = np.load(npz)

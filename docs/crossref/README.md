@@ -31,7 +31,7 @@ Two atalla-sim machines are reported. Both use a cold icache, fixed 6-cycle DRAM
 
 **Not comparable to RTL**
 
-- Any packet count from atalla-models (the harness baselines, PR #5 `runs/`, PR #6 `graph_schedule.in`). Those images are packetized by the functional sim's `schedule_program`, and atalla-sim rejects them for breaking the hardware's packet rules (see PR #6 below). They are instruction-level counts, not cycles.
+- Any packet count from atalla-models made with the legacy packetizer: every harness baseline before `docs/baselines-2026-11-29-legal/`, PR #5 `runs/`, PR #6 `graph_schedule.in`. Those images are packetized by the functional sim's `schedule_program`, and atalla-sim rejects them for breaking the hardware's packet rules (see PR #6 below). Since 2026-11-29 the default packetizer is the compiler's and the emitted images are RTL-legal (`docs/packet_legality.md`); their packet counts are still instruction-level counts, not cycles.
 - Functional-sim "packets executed" including all-nop packets (the first number in the packets column). Compare the non-nop count instead.
 - The GEMM schedule study cycles (`docs/gemm_schedule_cycle_study.md` section 7). They are `-O0` kernels; use the deltas between schedules, not the absolute cycles.
 - atalla-sim's `alexnet_small` ELF as an RTL workload, until someone confirms the pad count: its convolution kernels use scratchpads 2 and 3, and the functional sim d3bff9d refuses that ELF (`Unsupported scratchpad sid for vreg.ld: 2`).

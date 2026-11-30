@@ -1,0 +1,55 @@
+<programs>/baseline_128x32x32/O0/prog.in: 33890 cycles (14.4 s)
+machine: atalla-0x01-rtl-like: MEISSA, 16 lanes, 8 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-pad scratchpad order
+
+33890 cycles
+
+where the cycles went:
+  stall:hazard:scalar_load     7537   22.2%
+  issue                      7313   21.6%
+  stall:hazard:gemm          5246   15.5%
+  stall:hazard:vreg_load     3848   11.4%
+  stall:scpad_order          2695    8.0%
+  stall:hazard:scalar_alu     2468    7.3%
+  stall:hazard:sdma          1965    5.8%
+  frontend:icache             687    2.0%
+  stall:hazard:branch         643    1.9%
+  stall:hazard:vector_lane      512    1.5%
+  stall:regfile               364    1.1%
+  halt:drain                  341    1.0%
+  frontend:refill             121    0.4%
+  stall:hazard:scalar_muldiv      115    0.3%
+  stall:ex5                    30    0.1%
+  stall:ex1                     3    0.0%
+  stall:ex4                     2    0.0%
+
+issue: 7313 packets (0.216/cycle), 7641 ops (0.225/cycle), slots 26.1% full
+instruction mix: scalar_alu 2584, scalar_load 1950, vreg_load 900, vreg_store 644, branch 578, scalar_store 386, weight_load 128, convert 128, gemm 128, vector_lane 128, scalar_muldiv 66, sdma_load 16, sdma_store 4, halt 1
+
+unit busy:
+  lsu                7271   21.5%
+  dcache             6503   19.2%
+  gsau               4992   14.7%
+  dram_channel       4872   14.4%
+  sdma1              4204   12.4%
+  array              4096   12.1%
+  vlsu3              3715   11.0%
+  vlsu1              2048    6.0%
+  sdma0              1598    4.7%
+  vlsu0              1056    3.1%
+  lanes               256    0.8%
+  ex4                 132    0.4%
+  ex2                 128    0.4%
+
+DRAM: 38976 bytes in 4872 bursts, 1.15 B/cycle of 8 peak, channel busy 14.4%
+  icache      664 bursts     5312 bytes  waited 74 cycles
+  dcache       80 bursts      640 bytes  waited 26 cycles
+  scpad0     1056 bursts     8448 bytes  waited 412 cycles
+  scpad1     3072 bursts    24576 bytes  waited 1906 cycles
+
+work: 266240 FLOPs (lanes 4096, array 262144), 7.9 FLOP/cycle, array MAC use 0.38%
+arithmetic intensity: 6.83 FLOP/DRAM byte
+
+performance report written to perf.json
+dependency check: nothing found
+output 0x6000 (bf16): shape 128x32, min -4.438, max 4.469, mean 0.03336: [1.602, -0.7461, -0.4277, 0.3574, 0.5859, -0.9883, ...]
+  saved to C_cycle.npy
