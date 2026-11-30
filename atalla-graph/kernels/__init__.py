@@ -8,7 +8,8 @@ assembly and then encoded into .in files for the functional simulator.
 from .common import ADDR_TABLE, TILE, sdma_ctl_val, sdma_ctl_expr
 from .gemm import gemm_c
 from .relu import relu_c
-from .softmax import softmax_c, softmax_c_batched
+from .softmax import (softmax_c, softmax_c_batched, softmax_c_rows_wide,
+                      softmax_wide_vectors, SOFTMAX_WIDE_MAX_ROW, SOFTMAX_PAD_VALUE)
 from .maxpool import maxpool_c, maxpool_tiling
 from .add import add_c
 from .mul import mul_c

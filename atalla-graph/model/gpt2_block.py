@@ -34,7 +34,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-__all__ = ("GPT2MLPBlock", "GPT2AttnBlock", "GPT2Block", "causal_mask")
+__all__ = ("GPT2MLPBlock", "GPT2AttnBlock", "GPT2Block", "GPT2Stack", "causal_mask")
 
 MASK_NEG = -1.0e4  # bf16-exact (-10000 == 0xC61C), avoids -inf NaN propagation on hardware
 
@@ -116,6 +116,23 @@ class GPT2Block(nn.Module):
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         x = self.attn(x)
         x = self.mlp(x)
+        return x
+
+
+class GPT2Stack(nn.Module):
+    """``n_blocks`` GPT2Block modules in sequence (same geometry, independent weights)."""
+
+    def __init__(self, n_blocks: int = 2, n_tokens: int = 32, dim: int = 32,
+                 hidden: int | None = None):
+        super().__init__()
+        if n_blocks < 1:
+            raise ValueError("GPT2Stack needs n_blocks >= 1")
+        self.blocks = nn.ModuleList(
+            GPT2Block(n_tokens=n_tokens, dim=dim, hidden=hidden) for _ in range(n_blocks))
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        for blk in self.blocks:
+            x = blk(x)
         return x
 
 

@@ -79,6 +79,7 @@ from codegen.kernel_schedule import schedule_issues
 from codegen.schedule_ops import op_for
 from codegen.c_emitter import (
     emit_node, render_in_file, compile_and_assemble, LayerEmission, _to_bf16_array,
+    crop_padded_result,
     has_emitter,
 )
 from codegen.dram_builder import extract_input_data
@@ -148,6 +149,17 @@ def _run_emulator(in_file: str, out_dir: str, tag: str):
         f"{prefix}_perf.out",
     )
     return mem, EU
+
+
+def _cpu_seconds() -> float:
+    """User + system CPU seconds of this process and its finished children."""
+    try:
+        import resource
+        a = resource.getrusage(resource.RUSAGE_SELF)
+        b = resource.getrusage(resource.RUSAGE_CHILDREN)
+        return a.ru_utime + a.ru_stime + b.ru_utime + b.ru_stime
+    except Exception:  # noqa: BLE001  (resource is POSIX-only)
+        return time.process_time()
 
 
 def _read_bf16(mem: Memory, addr: int, count: int) -> np.ndarray:
@@ -985,6 +997,7 @@ def run_validate(
     progress: Optional[ProgressWriter] = None,
     model_name: Optional[str] = None,
     strict_coverage: bool = False,
+    model_size: Optional[Dict] = None,
 ) -> Dict:
     """Per-node compile → emulate → compare vs PyTorch golden.
 
@@ -1308,17 +1321,24 @@ def run_validate(
             continue
 
         # Compile + emulate
+        _t_compile, _c_compile = time.time(), _cpu_seconds()
         compile_and_assemble(emission, out_dir, node.name)
         in_file = f"{out_dir}/{node.name}.in"
         Path(in_file).write_text(render_in_file(emission))
+        _compile_s, _compile_cpu = time.time() - _t_compile, _cpu_seconds() - _c_compile
 
         if verbose:
             print(f"  [{node.name}] {atalla_op} -> emulator "
                   f"(0x{emission.output_addr:X}, {emission.output_elements} elems)...",
                   end=" ", flush=True)
 
+        _t_sim, _c_sim = time.time(), _cpu_seconds()
         mem, eu = _run_emulator(in_file, out_dir, node.name)
+        _sim_s, _sim_cpu = time.time() - _t_sim, _cpu_seconds() - _c_sim
         result = _read_bf16(mem, emission.output_addr, emission.output_elements)
+        if getattr(emission, "pad_crop", None) is not None:
+            # GEMM C is stored on a padded (Mp, Np) tile grid; keep the logical (M, N).
+            result = crop_padded_result(result, emission.pad_crop)
 
         if emission.output_shape is not None:
             try:
@@ -1388,6 +1408,14 @@ def run_validate(
             "arithmetic_intensity_loads": float(pm.get("arithmetic_intensity_loads", 0.0)),
             "kernel_variant": dec.variant,
             "reason": dec.reason,
+            # Host time in seconds for AtallaC -> asm -> packets -> .in text
+            # ("compile") and for the functional-simulator run (image load +
+            # execute + state dumps). *_s is wall time, *_cpu_s is user+system CPU
+            # of this process and its children (independent of host load).
+            "host_compile_s": round(_compile_s, 3),
+            "host_sim_s": round(_sim_s, 3),
+            "host_compile_cpu_s": round(_compile_cpu, 3),
+            "host_sim_cpu_s": round(_sim_cpu, 3),
         }
         km.update(emission.layer_metrics)
         if ref is not None:
@@ -1600,12 +1628,18 @@ def run_validate(
         # JSON-serializable snapshot for posters / spreadsheets
         blob = {
             "model": getattr(model, "__class__", type(model)).__name__,
+            # Size parameters the model was built with (CLI --scale/--tokens/--dim/...).
+            "model_size": model_size,
             "validate_inputs": validate_inputs,
             "aggregate_metrics": aggregate_metrics,
             "kernel_metrics": kernel_metrics,
             "stats": stats,
             "coverage": coverage,
             "elapsed_s": elapsed,
+            "host_time": {
+                key: round(sum(float(k.get(key, 0.0)) for k in kernel_metrics), 3)
+                for key in ("host_compile_s", "host_sim_s", "host_compile_cpu_s", "host_sim_cpu_s")
+            },
             "end_to_end": end_to_end,
             "training_metrics": training_metrics,
             "strict_pass": out["strict_pass"],
@@ -1662,12 +1696,34 @@ def _resolve_transpose(ndim: int, args) -> tuple:
 
 # ── CLI ──────────────────────────────────────────────────────────────────────
 
-def load_model(name: str, scale: float = 0.01):
+TRANSFORMER_MODELS = ("vit_micro", "gpt2_mlp", "gpt2_attn", "gpt2_block")
+
+
+def load_model(name: str, scale: float = 0.01, *, tokens: Optional[int] = None,
+               dim: Optional[int] = None, hidden: Optional[int] = None, blocks: int = 1):
     """Return ``(model, example_input, expected_output)``.
 
     ``expected_output`` is a synthetic MSE target of output shape, used by
     ``--training`` and backward schedules; forward-only validate ignores it.
+
+    Size parameters: ``scale`` is the AlexNetSmall channel scale. ``tokens`` /
+    ``dim`` / ``hidden`` set the transformer models' sequence length, width and
+    MLP width (defaults 32 / 32 / 4*dim for GPT-2, 2*dim for ViT; ``dim`` must be
+    a multiple of 32 for the LayerNorm kernel); ``blocks`` > 1 stacks GPT-2 blocks
+    (``gpt2_block`` only). With the defaults every model is the one used by the
+    committed baselines.
     """
+    sized = any(v is not None for v in (tokens, dim, hidden)) or blocks != 1
+    if sized and name not in TRANSFORMER_MODELS:
+        raise ValueError(f"--tokens/--dim/--hidden/--blocks do not apply to model {name!r}")
+    if blocks != 1 and name != "gpt2_block":
+        raise ValueError("--blocks applies to gpt2_block only")
+    if blocks < 1:
+        raise ValueError("--blocks must be >= 1")
+    n = 32 if tokens is None else int(tokens)
+    d = 32 if dim is None else int(dim)
+    if n < 1 or d < 32 or d % 32 != 0:
+        raise ValueError(f"tokens={n}, dim={d}: need tokens >= 1 and dim a positive multiple of 32")
     if name == "basic":
         from model.basic import BasicModule
         return BasicModule(dim=32, depth=2), torch.randn(1, 32), torch.randn(1, 32)
@@ -1681,17 +1737,25 @@ def load_model(name: str, scale: float = 0.01):
     elif name == "vit_micro":
         from model.vit_micro import ViTMicro
         # n_tokens=dim=32 matches kernels/flash_sdpa_n32d32.c (fused attention on emulator).
-        m = ViTMicro(dim=32, n_tokens=32)
-        return m, torch.randn(1, 32, 32), torch.randn(1, 32, 32)
+        m = ViTMicro(dim=d, n_tokens=n, hidden=hidden)
+        return m, torch.randn(1, n, d), torch.randn(1, n, d)
     elif name == "gpt2_mlp":
         from model.gpt2_block import GPT2MLPBlock
-        return GPT2MLPBlock(n_tokens=32, dim=32, hidden=128), torch.randn(32, 32), torch.randn(32, 32)
+        h = 4 * d if hidden is None else int(hidden)
+        return GPT2MLPBlock(n_tokens=n, dim=d, hidden=h), torch.randn(n, d), torch.randn(n, d)
     elif name == "gpt2_attn":
         from model.gpt2_block import GPT2AttnBlock
-        return GPT2AttnBlock(n_tokens=32, dim=32), torch.randn(32, 32), torch.randn(32, 32)
+        if hidden is not None:
+            raise ValueError("--hidden does not apply to gpt2_attn")
+        return GPT2AttnBlock(n_tokens=n, dim=d), torch.randn(n, d), torch.randn(n, d)
     elif name == "gpt2_block":
-        from model.gpt2_block import GPT2Block
-        return GPT2Block(n_tokens=32, dim=32, hidden=128), torch.randn(32, 32), torch.randn(32, 32)
+        from model.gpt2_block import GPT2Block, GPT2Stack
+        h = 4 * d if hidden is None else int(hidden)
+        if blocks == 1:
+            m = GPT2Block(n_tokens=n, dim=d, hidden=h)
+        else:
+            m = GPT2Stack(n_blocks=blocks, n_tokens=n, dim=d, hidden=h)
+        return m, torch.randn(n, d), torch.randn(n, d)
     else:
         raise ValueError(f"Unknown model: {name}")
 
@@ -1705,7 +1769,16 @@ def main():
                         help="torch/numpy RNG seed applied before load_model (weights + inputs).")
     parser.add_argument("--mode", default="both",
                         choices=["schedule", "validate", "both"])
-    parser.add_argument("--scale", type=float, default=0.01)
+    parser.add_argument("--scale", type=float, default=0.01,
+                        help="AlexNetSmall channel scale (default 0.01).")
+    parser.add_argument("--tokens", type=int, default=None,
+                        help="Transformer models: sequence length N (default 32).")
+    parser.add_argument("--dim", type=int, default=None,
+                        help="Transformer models: model width D, a multiple of 32 (default 32).")
+    parser.add_argument("--hidden", type=int, default=None,
+                        help="Transformer models: MLP hidden width (default 4*D for gpt2_*, 2*D for vit_micro).")
+    parser.add_argument("--blocks", type=int, default=1,
+                        help="gpt2_block only: number of stacked blocks (default 1).")
     parser.add_argument("--out-dir", default="out/graph")
     parser.add_argument(
         "--verify-schedule", action="store_true",
@@ -1832,7 +1905,29 @@ def main():
 
     # Right now, example_input and expected_output are just pytorch random tensors. However, eventually we want to have a real expected input
     # and expected output function so we can do real training
-    model, example_input, expected_output = load_model(args.model, args.scale)
+    try:
+        model, example_input, expected_output = load_model(
+            args.model, args.scale, tokens=args.tokens, dim=args.dim,
+            hidden=args.hidden, blocks=args.blocks)
+    except ValueError as exc:
+        parser.error(str(exc))
+    if args.model == "alexnet_small":
+        model_size = {"scale": args.scale, "input": [1, 3, 32, 32]}
+    elif args.model in TRANSFORMER_MODELS:
+        model_size = {
+            "tokens": 32 if args.tokens is None else args.tokens,
+            "dim": 32 if args.dim is None else args.dim,
+            "hidden": getattr(getattr(model, "mlp", model), "hidden", None) or args.hidden
+                      or (getattr(model, "ff1").out_features if hasattr(model, "ff1") else None),
+            "blocks": args.blocks,
+            "heads": 1,
+        }
+        if args.model == "gpt2_block" and args.blocks > 1:
+            model_size["hidden"] = model.blocks[0].mlp.hidden
+        if args.model == "gpt2_attn":
+            model_size["hidden"] = None
+    else:
+        model_size = None
     verbose = not args.quiet
 
     if args.training and expected_output is None:
@@ -1881,6 +1976,7 @@ def main():
                 progress=progress,
                 model_name=args.model,
                 strict_coverage=args.strict_coverage,
+                model_size=model_size,
             )
         if vout and vout.get("verdict") == "fail":
             sys.exit(1)

@@ -303,12 +303,18 @@ def _plan_softmax(node: Node, gm: GraphModule) -> TileConfig:
     dim = _softmax_axis(node, gm)
     row_len = int(shape[dim])
     num_rows = _prod(shape) // row_len
-    # emit_softmax falls back to PyTorch when a row does not fit one vector (row_len > 32).
-    return TileConfig(
-        kernel_type="softmax",
-        params=dict(num_rows=num_rows, row_len=row_len, softmax_dim=dim,
-                    use_numpy=(row_len > 32)),
-    )
+    # Rows up to 32 use one vector; rows up to 1024 (one 32-row scratchpad tile) use
+    # the wide-row kernel on the last axis. emit_softmax falls back to PyTorch beyond
+    # that, or for a wide row on a non-last axis.
+    ndim = len(shape)
+    use_numpy = row_len > 32 * TILE or (row_len > 32 and dim != ndim - 1)
+    params = dict(num_rows=num_rows, row_len=row_len, softmax_dim=dim, use_numpy=use_numpy)
+    if use_numpy:
+        params["numpy_reason"] = (
+            f"softmax row_len={row_len} > {32 * TILE}: a row does not fit one scratchpad tile"
+            if row_len > 32 * TILE else
+            f"softmax row_len={row_len} > 32 on axis {dim} of {ndim}: wide rows only on the last axis")
+    return TileConfig(kernel_type="softmax", params=params)
 
 
 def _plan_add(node: Node) -> TileConfig:

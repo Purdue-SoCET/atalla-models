@@ -70,7 +70,7 @@ BACKEND_BUCKET = {
 # added, MAJOR when a field is removed, renamed or changes meaning/units.
 # Run folders written before 2026-11-29 have no "schema_version" key; readers
 # should treat a missing key as "0" (same fields as 1.0 minus the key itself).
-SUMMARY_SCHEMA_VERSION = "1.1"
+SUMMARY_SCHEMA_VERSION = "1.2"
 
 RETIRED_CLASSES = [
     "branch_control", "sdma", "scalar_mem", "scalar_alu",
@@ -205,6 +205,7 @@ def summarize(metrics: dict, config: dict) -> dict:
         "model_class": metrics.get("model"),
         "tag": config.get("tag"),
         "scale": config.get("scale"),
+        "model_size": metrics.get("model_size"),
         "seed": config.get("seed_effective"),
         "seed_requested": config.get("seed"),
         "validate_inputs": metrics.get("validate_inputs"),
@@ -243,6 +244,11 @@ def summarize(metrics: dict, config: dict) -> dict:
         # timing (functional sim has no cycle model)
         "elapsed_s_run_graph": metrics.get("elapsed_s"),
         "elapsed_s_wall": config.get("elapsed_s"),
+        # host seconds summed over emulated nodes (wall and CPU; null before 2026-11-29)
+        "host_compile_s": _get(metrics, "host_time", "host_compile_s"),
+        "host_sim_s": _get(metrics, "host_time", "host_sim_s"),
+        "host_compile_cpu_s": _get(metrics, "host_time", "host_compile_cpu_s"),
+        "host_sim_cpu_s": _get(metrics, "host_time", "host_sim_cpu_s"),
         "cycles": None,
         "stalls": None,
     }
