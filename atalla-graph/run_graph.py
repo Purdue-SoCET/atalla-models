@@ -875,7 +875,8 @@ def verify_schedule(schedule, gm, example_input: torch.Tensor, out_dir: str,
                   "--strict-intermediates makes them fatal.")
         for reason in packet_failures:
             print(f"    FAIL {reason}")
-        print(f"  Overall: {'PASS' if gate_passed else 'FAIL'} (gate: {gate}; {limits}; legal packets)")
+        print(f"  Overall: {'PASS' if gate_passed else 'FAIL'} (gate: {gate}; {limits}; "
+              f"{_pl.gate_label(packet_legality)})")
         print(f"  Metrics: {out_dir}/schedule_verify.json; tensors: {out_dir}/schedule_outputs.npz")
     return report
 
@@ -1608,7 +1609,7 @@ def run_validate(
     if verbose:
         if end_to_end is not None or strict_enforced:
             thr = (f"cos≥{strict_min_cos}, rel_l2≤{strict_max_rel_l2}, "
-                   f"relmax≤{strict_max_relmax}, legal packets")
+                   f"relmax≤{strict_max_relmax}, {_pl.gate_label(packet_legality)}")
             if verdict == "pass":
                 print(f"  PASS (strict: {thr})")
             elif verdict == "fail" and strict_enforced:

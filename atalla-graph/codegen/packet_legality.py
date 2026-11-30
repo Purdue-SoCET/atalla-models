@@ -221,6 +221,19 @@ def legality_fail_reasons(block: Optional[dict]) -> List[str]:
     return reasons
 
 
+def gate_label(block: Optional[dict]) -> str:
+    """What the PASS/FAIL line may say about packets for this run.
+
+    Only a run on a legal packetizer is held to the packet rules, so only such a
+    run may print ``legal packets`` next to its thresholds.  An explicit
+    ``legacy`` run passes on accuracy alone and must not read as legal.
+    """
+    pk = (block or {}).get("packetizer")
+    if pk in LEGAL_PACKETIZERS:
+        return "legal packets"
+    return f"packets NOT RTL-legal, {PACKETIZER_ENV}={pk} opt-in"
+
+
 # --------------------------------------------------------------------------- #
 # Toolchain-backed half: the compiler's checker and packetizer
 # --------------------------------------------------------------------------- #

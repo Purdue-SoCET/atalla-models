@@ -143,3 +143,12 @@ def test_no_emulated_image_is_not_a_legality_failure_nor_legal():
 def test_compact_variant_is_held_to_the_same_gate():
     assert pl.legality_fail_reasons(pl.merge_legality([DIRTY], "compiler-compact"))
     assert pl.merge_legality([CLEAN], "compiler-compact")["rtl_legal"] is True
+
+
+def test_pass_line_says_legal_packets_only_for_a_legal_packetizer():
+    """An explicit legacy run passes on accuracy; its PASS line must not read 'legal packets'."""
+    assert pl.gate_label({"packetizer": "compiler"}) == "legal packets"
+    assert pl.gate_label({"packetizer": "compiler-compact"}) == "legal packets"
+    for block in ({"packetizer": "legacy"}, {"packetizer": "mixed"}, {}, None):
+        label = pl.gate_label(block)
+        assert "NOT RTL-legal" in label and label != "legal packets", label
