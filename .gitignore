@@ -20,3 +20,6 @@ atalla-graph/out/
 atalla-graph/out/**
 out/**
 *.hex
+
+# per-run program directories of the GEMM shape matrix (summaries are committed, runs are not)
+cycle_runs/sim_a7f2209_shapes/programs/

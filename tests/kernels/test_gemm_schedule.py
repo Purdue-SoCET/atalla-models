@@ -266,11 +266,73 @@ def test_auto_rule():
     # AlexNetSmall conv shapes (Mt > 1, Kt = 1): weight-stationary.
     for shape in [(1024, 1, 27), (256, 1, 9), (64, 3, 9), (64, 2, 27)]:
         assert auto_schedule(*shape) == "weight_stationary", shape
-    # Mt = 1 (classifier / GPT-2 at T = 32) and multi-K multi-M: double_buffer.
-    for shape in [(1, 40, 40), (32, 128, 32), (32, 32, 128), (64, 64, 64), (40, 20, 100)]:
+    # Mt = 1 (classifier / GPT-2 at T = 32): double_buffer.
+    for shape in [(1, 40, 40), (32, 128, 32), (32, 32, 128), (1, 512, 512), (2, 32, 128)]:
         assert auto_schedule(*shape) == "double_buffer", shape
+    # Multi-M with several K tiles: weight_stationary.  Until 2026-11-29 the rule
+    # compared DMA bytes and returned double_buffer here; on atalla-sim
+    # double_buffer takes 9 to 32% more cycles than weight_stationary on such shapes
+    # (docs/gemm_schedule_cycle_study.md section 10, test_auto_picks_measured_fastest).
+    for shape in [(64, 64, 64), (40, 20, 100), (256, 24, 72), (64, 32, 432), (128, 128, 128)]:
+        assert auto_schedule(*shape) == "weight_stationary", shape
     for M, N, K in SIM_SHAPES:
         assert gemm_c(M, N, K, schedule="auto") == gemm_c(M, N, K, schedule=auto_schedule(M, N, K))
+
+
+MEASURED_SHAPES = _MODELS_ROOT.parent / "cycle_runs" / "sim_a7f2209_shapes" / "shapes.json"
+# auto may be this much slower than the measured-fastest schedule (differences
+# under 1% come from loop layout at -O0, not from the schedule's data movement).
+AUTO_TOLERANCE = 1.01
+
+
+def test_auto_picks_measured_fastest():
+    """auto_schedule() against the committed atalla-sim cycle table: for every
+    measured shape and machine config, the schedule auto picks is within 1% of the
+    fastest correct schedule (3% for 1xNxK, N < 32, on the 8 KB-icache config)."""
+    import json
+    shapes = json.loads(MEASURED_SHAPES.read_text())
+    checked = 0
+    for e in shapes:
+        pick = auto_schedule(e["M"], e["N"], e["K"])
+        assert pick in ("double_buffer", "weight_stationary")
+        delta = _gemm.schedule_cycle_delta(e["M"], e["N"], e["K"])
+        assert (delta < 0) == (pick == "weight_stationary")
+        for cfg in ("default", "rtl_like", "warm"):
+            c = e[cfg]
+            if "best" not in c:          # a schedule missing or with wrong output: nothing to rank
+                continue
+            cyc = {s: c["cycles"][s] for s in ("baseline", "double_buffer", "weight_stationary")}
+            fastest = min(cyc.values())
+            # Known exception, asserted so it stays visible: with the 8 KB icache of
+            # rtl_like, single-row-tile GEMMs with a partial N tile (1xNxK, N < 32)
+            # run 2.0 to 2.6% faster on the smaller baseline program than on
+            # double_buffer.  auto never picks baseline; bound that loss at 3%.
+            tol = 1.03 if (cfg == "rtl_like" and e["M"] < 32 and e["N"] < 32) else AUTO_TOLERANCE
+            assert cyc[pick] <= fastest * tol, (e["shape"], cfg, pick, cyc)
+            checked += 1
+    assert checked >= 100, checked      # 46 shapes x 3 configs were measured
+    # The shape the old byte rule got wrong (it returned double_buffer).
+    e = next(x for x in shapes if x["shape"] == "64x64x64")
+    c = e["default"]["cycles"]
+    assert auto_schedule(64, 64, 64) == "weight_stationary" and c["weight_stationary"] < c["double_buffer"]
+
+
+def test_auto_cycle_model_sign_matches_measurement():
+    """The calibrated model predicts which of double_buffer / weight_stationary is
+    faster on every measured shape where they differ by more than 1%."""
+    import json
+    n = 0
+    for e in json.loads(MEASURED_SHAPES.read_text()):
+        c = e["default"]
+        if "best" not in c:
+            continue
+        db, ws = c["cycles"]["double_buffer"], c["cycles"]["weight_stationary"]
+        if abs(db - ws) <= 0.01 * min(db, ws):
+            continue
+        est = _gemm.schedule_cycle_delta(e["M"], e["N"], e["K"])     # ws - db
+        assert (est < 0) == (ws < db), (e["shape"], est, db, ws)
+        n += 1
+    assert n >= 30, n
 
 
 if __name__ == "__main__":
@@ -281,4 +343,6 @@ if __name__ == "__main__":
         test_both_variants_compile_and_double_buffer_structure()
         test_schedules_agree_on_sim()
         test_auto_rule()
+        test_auto_picks_measured_fastest()
+        test_auto_cycle_model_sign_matches_measurement()
         print("ok")

@@ -1,0 +1,2871 @@
+{
+ "graph_models": {
+  "basic": {
+   "model": "basic",
+   "scale": null,
+   "tag": "census",
+   "gemm": [
+    {
+     "node": "matmul",
+     "kernel": "matmul",
+     "M": 1,
+     "N": 32,
+     "K": 32,
+     "M_tiles": 1,
+     "N_tiles": 1,
+     "K_tiles": 1,
+     "tile_steps": 1,
+     "role": "matmul with parameter weights.0",
+     "auto": "double_buffer",
+     "flops_logical": 2048,
+     "out_shape": [
+      1,
+      32
+     ],
+     "traffic": {
+      "baseline": {
+       "bytes_loaded": 2240,
+       "bytes_written": 64,
+       "sdma": 5,
+       "lw_vi": 32
+      },
+      "double_buffer": {
+       "bytes_loaded": 2176,
+       "bytes_written": 64,
+       "sdma": 4,
+       "lw_vi": 32
+      },
+      "weight_stationary": {
+       "bytes_loaded": 2176,
+       "bytes_written": 64,
+       "sdma": 4,
+       "lw_vi": 32
+      }
+     },
+     "dyn_packets": 698,
+     "flops_matmul_sim": 2048,
+     "bytes_loaded": 2240,
+     "bytes_written": 64,
+     "share_model_dyn_packets": 0.2508084800574919,
+     "share_gemm_dyn_packets": 0.3333333333333333,
+     "share_gemm_flops_logical": 0.3333333333333333
+    },
+    {
+     "node": "matmul_1",
+     "kernel": "matmul",
+     "M": 1,
+     "N": 32,
+     "K": 32,
+     "M_tiles": 1,
+     "N_tiles": 1,
+     "K_tiles": 1,
+     "tile_steps": 1,
+     "role": "matmul with parameter weights.1",
+     "auto": "double_buffer",
+     "flops_logical": 2048,
+     "out_shape": [
+      1,
+      32
+     ],
+     "traffic": {
+      "baseline": {
+       "bytes_loaded": 2240,
+       "bytes_written": 64,
+       "sdma": 5,
+       "lw_vi": 32
+      },
+      "double_buffer": {
+       "bytes_loaded": 2176,
+       "bytes_written": 64,
+       "sdma": 4,
+       "lw_vi": 32
+      },
+      "weight_stationary": {
+       "bytes_loaded": 2176,
+       "bytes_written": 64,
+       "sdma": 4,
+       "lw_vi": 32
+      }
+     },
+     "dyn_packets": 698,
+     "flops_matmul_sim": 2048,
+     "bytes_loaded": 2240,
+     "bytes_written": 64,
+     "share_model_dyn_packets": 0.2508084800574919,
+     "share_gemm_dyn_packets": 0.3333333333333333,
+     "share_gemm_flops_logical": 0.3333333333333333
+    },
+    {
+     "node": "matmul_2",
+     "kernel": "matmul",
+     "M": 1,
+     "N": 32,
+     "K": 32,
+     "M_tiles": 1,
+     "N_tiles": 1,
+     "K_tiles": 1,
+     "tile_steps": 1,
+     "role": "linear weight output.weight",
+     "auto": "double_buffer",
+     "flops_logical": 2048,
+     "out_shape": [
+      1,
+      32
+     ],
+     "traffic": {
+      "baseline": {
+       "bytes_loaded": 2240,
+       "bytes_written": 64,
+       "sdma": 5,
+       "lw_vi": 32
+      },
+      "double_buffer": {
+       "bytes_loaded": 2176,
+       "bytes_written": 64,
+       "sdma": 4,
+       "lw_vi": 32
+      },
+      "weight_stationary": {
+       "bytes_loaded": 2176,
+       "bytes_written": 64,
+       "sdma": 4,
+       "lw_vi": 32
+      }
+     },
+     "dyn_packets": 698,
+     "flops_matmul_sim": 2048,
+     "bytes_loaded": 2240,
+     "bytes_written": 64,
+     "share_model_dyn_packets": 0.2508084800574919,
+     "share_gemm_dyn_packets": 0.3333333333333333,
+     "share_gemm_flops_logical": 0.3333333333333333
+    }
+   ],
+   "run": {
+    "run_id": "basic__census__20261129-2239",
+    "dyn_packets_total": 2783,
+    "gemm_dyn_packets": 2094,
+    "gemm_share_of_dyn_packets": 0.7524254401724757,
+    "gemm_flops_logical": 6144,
+    "final_cosine": 1.0,
+    "strict_pass": true,
+    "packetizer": "legacy (branch default)",
+    "schedule": "baseline (branch default)",
+    "provenance": {
+     "atalla_models_sha": "6b9a8fef4c011e279b6964cc7925fa4c791e2748",
+     "compiler_sha": "a9f5d529f1665e78581533acaaa90c01012537ed",
+     "functional_sim_sha": "d3bff9db335eee6ff8e3c2bcd352f5d5d041db3c",
+     "seed": null,
+     "scale": null
+    }
+   }
+  },
+  "layernorm_smoke": {
+   "model": "layernorm_smoke",
+   "scale": null,
+   "tag": "census",
+   "gemm": [
+    {
+     "node": "matmul",
+     "kernel": "matmul",
+     "M": 1,
+     "N": 32,
+     "K": 32,
+     "M_tiles": 1,
+     "N_tiles": 1,
+     "K_tiles": 1,
+     "tile_steps": 1,
+     "role": "linear weight proj.weight",
+     "auto": "double_buffer",
+     "flops_logical": 2048,
+     "out_shape": [
+      1,
+      32
+     ],
+     "traffic": {
+      "baseline": {
+       "bytes_loaded": 2240,
+       "bytes_written": 64,
+       "sdma": 5,
+       "lw_vi": 32
+      },
+      "double_buffer": {
+       "bytes_loaded": 2176,
+       "bytes_written": 64,
+       "sdma": 4,
+       "lw_vi": 32
+      },
+      "weight_stationary": {
+       "bytes_loaded": 2176,
+       "bytes_written": 64,
+       "sdma": 4,
+       "lw_vi": 32
+      }
+     },
+     "dyn_packets": 698,
+     "flops_matmul_sim": 2048,
+     "bytes_loaded": 2240,
+     "bytes_written": 64,
+     "share_model_dyn_packets": 0.6673040152963671,
+     "share_gemm_dyn_packets": 1.0,
+     "share_gemm_flops_logical": 1.0
+    }
+   ],
+   "run": {
+    "run_id": "layernorm_smoke__census__20261129-2240",
+    "dyn_packets_total": 1046,
+    "gemm_dyn_packets": 698,
+    "gemm_share_of_dyn_packets": 0.6673040152963671,
+    "gemm_flops_logical": 2048,
+    "final_cosine": 0.9999935896151114,
+    "strict_pass": true,
+    "packetizer": "legacy (branch default)",
+    "schedule": "baseline (branch default)",
+    "provenance": {
+     "atalla_models_sha": "6b9a8fef4c011e279b6964cc7925fa4c791e2748",
+     "compiler_sha": "a9f5d529f1665e78581533acaaa90c01012537ed",
+     "functional_sim_sha": "d3bff9db335eee6ff8e3c2bcd352f5d5d041db3c",
+     "seed": null,
+     "scale": null
+    }
+   }
+  },
+  "alexnet_small@0.01": {
+   "model": "alexnet_small",
+   "scale": 0.01,
+   "tag": "census-s0.01",
+   "gemm": [
+    {
+     "node": "conv2d",
+     "kernel": "conv",
+     "M": 1024,
+     "N": 1,
+     "K": 27,
+     "M_tiles": 32,
+     "N_tiles": 1,
+     "K_tiles": 1,
+     "tile_steps": 32,
+     "role": "conv as GEMM (im2col 3x3, Cin 3 -> Cout 1, out 32x32)",
+     "auto": "weight_stationary",
+     "flops_logical": 55296,
+     "out_shape": [
+      1,
+      1,
+      32,
+      32
+     ],
+     "traffic": {
+      "baseline": {
+       "bytes_loaded": 61120,
+       "bytes_written": 2048,
+       "sdma": 160,
+       "lw_vi": 1024
+      },
+      "double_buffer": {
+       "bytes_loaded": 61120,
+       "bytes_written": 2048,
+       "sdma": 160,
+       "lw_vi": 1024
+      },
+      "weight_stationary": {
+       "bytes_loaded": 57462,
+       "bytes_written": 2048,
+       "sdma": 98,
+       "lw_vi": 32
+      }
+     },
+     "dyn_packets": 61705,
+     "flops_matmul_sim": 2097152,
+     "bytes_loaded": 61120,
+     "bytes_written": 2048,
+     "share_model_dyn_packets": 0.6234087694483734,
+     "share_gemm_dyn_packets": 0.6528662420382165,
+     "share_gemm_flops_logical": 0.6789783889980353
+    },
+    {
+     "node": "conv2d_1",
+     "kernel": "conv",
+     "M": 256,
+     "N": 1,
+     "K": 9,
+     "M_tiles": 8,
+     "N_tiles": 1,
+     "K_tiles": 1,
+     "tile_steps": 8,
+     "role": "conv as GEMM (im2col 3x3, Cin 1 -> Cout 1, out 16x16)",
+     "auto": "weight_stationary",
+     "flops_logical": 4608,
+     "out_shape": [
+      1,
+      1,
+      16,
+      16
+     ],
+     "traffic": {
+      "baseline": {
+       "bytes_loaded": 5776,
+       "bytes_written": 512,
+       "sdma": 40,
+       "lw_vi": 256
+      },
+      "double_buffer": {
+       "bytes_loaded": 5776,
+       "bytes_written": 512,
+       "sdma": 40,
+       "lw_vi": 256
+      },
+      "weight_stationary": {
+       "bytes_loaded": 5202,
+       "bytes_written": 512,
+       "sdma": 26,
+       "lw_vi": 32
+      }
+     },
+     "dyn_packets": 15481,
+     "flops_matmul_sim": 524288,
+     "bytes_loaded": 5776,
+     "bytes_written": 512,
+     "share_model_dyn_packets": 0.1564053344109921,
+     "share_gemm_dyn_packets": 0.16379583976976955,
+     "share_gemm_flops_logical": 0.05658153241650295
+    },
+    {
+     "node": "conv2d_2",
+     "kernel": "conv",
+     "M": 64,
+     "N": 3,
+     "K": 9,
+     "M_tiles": 2,
+     "N_tiles": 1,
+     "K_tiles": 1,
+     "tile_steps": 2,
+     "role": "conv as GEMM (im2col 3x3, Cin 1 -> Cout 3, out 8x8)",
+     "auto": "weight_stationary",
+     "flops_logical": 3456,
+     "out_shape": [
+      1,
+      3,
+      8,
+      8
+     ],
+     "traffic": {
+      "baseline": {
+       "bytes_loaded": 1772,
+       "bytes_written": 384,
+       "sdma": 10,
+       "lw_vi": 64
+      },
+      "double_buffer": {
+       "bytes_loaded": 1772,
+       "bytes_written": 384,
+       "sdma": 10,
+       "lw_vi": 64
+      },
+      "weight_stationary": {
+       "bytes_loaded": 1654,
+       "bytes_written": 384,
+       "sdma": 8,
+       "lw_vi": 32
+      }
+     },
+     "dyn_packets": 3878,
+     "flops_matmul_sim": 131072,
+     "bytes_loaded": 1772,
+     "bytes_written": 384,
+     "share_model_dyn_packets": 0.03917963224893918,
+     "share_gemm_dyn_packets": 0.04103095837653681,
+     "share_gemm_flops_logical": 0.04243614931237721
+    },
+    {
+     "node": "conv2d_3",
+     "kernel": "conv",
+     "M": 64,
+     "N": 2,
+     "K": 27,
+     "M_tiles": 2,
+     "N_tiles": 1,
+     "K_tiles": 1,
+     "tile_steps": 2,
+     "role": "conv as GEMM (im2col 3x3, Cin 3 -> Cout 2, out 8x8)",
+     "auto": "weight_stationary",
+     "flops_logical": 6912,
+     "out_shape": [
+      1,
+      2,
+      8,
+      8
+     ],
+     "traffic": {
+      "baseline": {
+       "bytes_loaded": 4056,
+       "bytes_written": 256,
+       "sdma": 10,
+       "lw_vi": 64
+      },
+      "double_buffer": {
+       "bytes_loaded": 4056,
+       "bytes_written": 256,
+       "sdma": 10,
+       "lw_vi": 64
+      },
+      "weight_stationary": {
+       "bytes_loaded": 3884,
+       "bytes_written": 256,
+       "sdma": 8,
+       "lw_vi": 32
+      }
+     },
+     "dyn_packets": 3902,
+     "flops_matmul_sim": 131072,
+     "bytes_loaded": 4056,
+     "bytes_written": 256,
+     "share_model_dyn_packets": 0.03942210547585371,
+     "share_gemm_dyn_packets": 0.041284889011151786,
+     "share_gemm_flops_logical": 0.08487229862475441
+    },
+    {
+     "node": "conv2d_4",
+     "kernel": "conv",
+     "M": 64,
+     "N": 2,
+     "K": 18,
+     "M_tiles": 2,
+     "N_tiles": 1,
+     "K_tiles": 1,
+     "tile_steps": 2,
+     "role": "conv as GEMM (im2col 3x3, Cin 2 -> Cout 2, out 8x8)",
+     "auto": "weight_stationary",
+     "flops_logical": 4608,
+     "out_shape": [
+      1,
+      2,
+      8,
+      8
+     ],
+     "traffic": {
+      "baseline": {
+       "bytes_loaded": 2832,
+       "bytes_written": 256,
+       "sdma": 10,
+       "lw_vi": 64
+      },
+      "double_buffer": {
+       "bytes_loaded": 2832,
+       "bytes_written": 256,
+       "sdma": 10,
+       "lw_vi": 64
+      },
+      "weight_stationary": {
+       "bytes_loaded": 2696,
+       "bytes_written": 256,
+       "sdma": 8,
+       "lw_vi": 32
+      }
+     },
+     "dyn_packets": 3902,
+     "flops_matmul_sim": 131072,
+     "bytes_loaded": 2832,
+     "bytes_written": 256,
+     "share_model_dyn_packets": 0.03942210547585371,
+     "share_gemm_dyn_packets": 0.041284889011151786,
+     "share_gemm_flops_logical": 0.05658153241650295
+    },
+    {
+     "node": "matmul",
+     "kernel": "matmul",
+     "M": 1,
+     "N": 40,
+     "K": 32,
+     "M_tiles": 1,
+     "N_tiles": 2,
+     "K_tiles": 1,
+     "tile_steps": 2,
+     "role": "linear weight fc1.weight",
+     "auto": "double_buffer",
+     "flops_logical": 2560,
+     "out_shape": [
+      1,
+      40
+     ],
+     "traffic": {
+      "baseline": {
+       "bytes_loaded": 4480,
+       "bytes_written": 128,
+       "sdma": 10,
+       "lw_vi": 64
+      },
+      "double_buffer": {
+       "bytes_loaded": 4352,
+       "bytes_written": 128,
+       "sdma": 8,
+       "lw_vi": 64
+      },
+      "weight_stationary": {
+       "bytes_loaded": 4352,
+       "bytes_written": 128,
+       "sdma": 8,
+       "lw_vi": 64
+      }
+     },
+     "dyn_packets": 1310,
+     "flops_matmul_sim": 4096,
+     "bytes_loaded": 4480,
+     "bytes_written": 128,
+     "share_model_dyn_packets": 0.013234996969084664,
+     "share_gemm_dyn_packets": 0.013860380472734198,
+     "share_gemm_flops_logical": 0.03143418467583497
+    },
+    {
+     "node": "matmul_1",
+     "kernel": "matmul",
+     "M": 1,
+     "N": 40,
+     "K": 40,
+     "M_tiles": 1,
+     "N_tiles": 2,
+     "K_tiles": 2,
+     "tile_steps": 4,
+     "role": "linear weight fc2.weight",
+     "auto": "double_buffer",
+     "flops_logical": 3200,
+     "out_shape": [
+      1,
+      40
+     ],
+     "traffic": {
+      "baseline": {
+       "bytes_loaded": 8960,
+       "bytes_written": 256,
+       "sdma": 20,
+       "lw_vi": 128
+      },
+      "double_buffer": {
+       "bytes_loaded": 8576,
+       "bytes_written": 128,
+       "sdma": 12,
+       "lw_vi": 128
+      },
+      "weight_stationary": {
+       "bytes_loaded": 8704,
+       "bytes_written": 256,
+       "sdma": 16,
+       "lw_vi": 128
+      }
+     },
+     "dyn_packets": 2510,
+     "flops_matmul_sim": 8192,
+     "bytes_loaded": 8960,
+     "bytes_written": 256,
+     "share_model_dyn_packets": 0.025358658314811072,
+     "share_gemm_dyn_packets": 0.026556912203483083,
+     "share_gemm_flops_logical": 0.03929273084479371
+    },
+    {
+     "node": "matmul_2",
+     "kernel": "matmul",
+     "M": 1,
+     "N": 10,
+     "K": 40,
+     "M_tiles": 1,
+     "N_tiles": 1,
+     "K_tiles": 2,
+     "tile_steps": 2,
+     "role": "linear weight fc3.weight",
+     "auto": "double_buffer",
+     "flops_logical": 800,
+     "out_shape": [
+      1,
+      10
+     ],
+     "traffic": {
+      "baseline": {
+       "bytes_loaded": 1576,
+       "bytes_written": 40,
+       "sdma": 10,
+       "lw_vi": 64
+      },
+      "double_buffer": {
+       "bytes_loaded": 1556,
+       "bytes_written": 20,
+       "sdma": 8,
+       "lw_vi": 64
+      },
+      "weight_stationary": {
+       "bytes_loaded": 1576,
+       "bytes_written": 40,
+       "sdma": 10,
+       "lw_vi": 64
+      }
+     },
+     "dyn_packets": 1826,
+     "flops_matmul_sim": 4096,
+     "bytes_loaded": 1576,
+     "bytes_written": 40,
+     "share_model_dyn_packets": 0.018448171347747018,
+     "share_gemm_dyn_packets": 0.01931988911695622,
+     "share_gemm_flops_logical": 0.009823182711198428
+    }
+   ],
+   "run": {
+    "run_id": "alexnet_small__census-s0.01__20261129-2240",
+    "dyn_packets_total": 98980,
+    "gemm_dyn_packets": 94514,
+    "gemm_share_of_dyn_packets": 0.9548797736916549,
+    "gemm_flops_logical": 81440,
+    "final_cosine": 0.9999991719650552,
+    "strict_pass": true,
+    "packetizer": "legacy (branch default)",
+    "schedule": "baseline (branch default)",
+    "provenance": {
+     "atalla_models_sha": "6b9a8fef4c011e279b6964cc7925fa4c791e2748",
+     "compiler_sha": "a9f5d529f1665e78581533acaaa90c01012537ed",
+     "functional_sim_sha": "d3bff9db335eee6ff8e3c2bcd352f5d5d041db3c",
+     "seed": null,
+     "scale": null
+    }
+   }
+  },
+  "alexnet_small@0.125": {
+   "model": "alexnet_small",
+   "scale": 0.125,
+   "tag": "census-s0.125",
+   "gemm": [
+    {
+     "node": "conv2d",
+     "kernel": "conv",
+     "M": 1024,
+     "N": 8,
+     "K": 27,
+     "M_tiles": 32,
+     "N_tiles": 1,
+     "K_tiles": 1,
+     "tile_steps": 32,
+     "role": "conv as GEMM (im2col 3x3, Cin 3 -> Cout 8, out 32x32)",
+     "auto": "weight_stationary",
+     "flops_logical": 442368,
+     "out_shape": [
+      1,
+      8,
+      32,
+      32
+     ],
+     "traffic": {
+      "baseline": {
+       "bytes_loaded": 87552,
+       "bytes_written": 16384,
+       "sdma": 160,
+       "lw_vi": 1024
+      },
+      "double_buffer": {
+       "bytes_loaded": 87552,
+       "bytes_written": 16384,
+       "sdma": 160,
+       "lw_vi": 1024
+      },
+      "weight_stationary": {
+       "bytes_loaded": 72176,
+       "bytes_written": 16384,
+       "sdma": 98,
+       "lw_vi": 32
+      }
+     },
+     "dyn_packets": 59018,
+     "flops_matmul_sim": 2097152,
+     "bytes_loaded": 87552,
+     "bytes_written": 16384,
+     "share_model_dyn_packets": 0.10157059412722398,
+     "share_gemm_dyn_packets": 0.11060427739338376,
+     "share_gemm_flops_logical": 0.06640024592683677
+    },
+    {
+     "node": "conv2d_1",
+     "kernel": "conv",
+     "M": 256,
+     "N": 24,
+     "K": 72,
+     "M_tiles": 8,
+     "N_tiles": 1,
+     "K_tiles": 3,
+     "tile_steps": 24,
+     "role": "conv as GEMM (im2col 3x3, Cin 8 -> Cout 24, out 16x16)",
+     "auto": "weight_stationary",
+     "flops_logical": 884736,
+     "out_shape": [
+      1,
+      24,
+      16,
+      16
+     ],
+     "traffic": {
+      "baseline": {
+       "bytes_loaded": 124416,
+       "bytes_written": 36864,
+       "sdma": 120,
+       "lw_vi": 768
+      },
+      "double_buffer": {
+       "bytes_loaded": 99840,
+       "bytes_written": 12288,
+       "sdma": 88,
+       "lw_vi": 768
+      },
+      "weight_stationary": {
+       "bytes_loaded": 90816,
+       "bytes_written": 36864,
+       "sdma": 78,
+       "lw_vi": 96
+      }
+     },
+     "dyn_packets": 39290,
+     "flops_matmul_sim": 1572864,
+     "bytes_loaded": 124416,
+     "bytes_written": 36864,
+     "share_model_dyn_packets": 0.06761850017382205,
+     "share_gemm_dyn_packets": 0.07363248600064468,
+     "share_gemm_flops_logical": 0.13280049185367354
+    },
+    {
+     "node": "conv2d_2",
+     "kernel": "conv",
+     "M": 64,
+     "N": 48,
+     "K": 216,
+     "M_tiles": 2,
+     "N_tiles": 2,
+     "K_tiles": 7,
+     "tile_steps": 28,
+     "role": "conv as GEMM (im2col 3x3, Cin 24 -> Cout 48, out 8x8)",
+     "auto": "weight_stationary",
+     "flops_logical": 1327104,
+     "out_shape": [
+      1,
+      48,
+      8,
+      8
+     ],
+     "traffic": {
+      "baseline": {
+       "bytes_loaded": 173824,
+       "bytes_written": 57344,
+       "sdma": 140,
+       "lw_vi": 896
+      },
+      "double_buffer": {
+       "bytes_loaded": 122880,
+       "bytes_written": 8192,
+       "sdma": 64,
+       "lw_vi": 896
+      },
+      "weight_stationary": {
+       "bytes_loaded": 143360,
+       "bytes_written": 57344,
+       "sdma": 98,
+       "lw_vi": 448
+      }
+     },
+     "dyn_packets": 42986,
+     "flops_matmul_sim": 1835008,
+     "bytes_loaded": 173824,
+     "bytes_written": 57344,
+     "share_model_dyn_packets": 0.07397935475876596,
+     "share_gemm_dyn_packets": 0.08055907465573205,
+     "share_gemm_flops_logical": 0.1992007377805103
+    },
+    {
+     "node": "conv2d_3",
+     "kernel": "conv",
+     "M": 64,
+     "N": 32,
+     "K": 432,
+     "M_tiles": 2,
+     "N_tiles": 1,
+     "K_tiles": 14,
+     "tile_steps": 28,
+     "role": "conv as GEMM (im2col 3x3, Cin 48 -> Cout 32, out 8x8)",
+     "auto": "weight_stationary",
+     "flops_logical": 1769472,
+     "out_shape": [
+      1,
+      32,
+      8,
+      8
+     ],
+     "traffic": {
+      "baseline": {
+       "bytes_loaded": 173824,
+       "bytes_written": 57344,
+       "sdma": 140,
+       "lw_vi": 896
+      },
+      "double_buffer": {
+       "bytes_loaded": 118784,
+       "bytes_written": 4096,
+       "sdma": 60,
+       "lw_vi": 896
+      },
+      "weight_stationary": {
+       "bytes_loaded": 143360,
+       "bytes_written": 57344,
+       "sdma": 98,
+       "lw_vi": 448
+      }
+     },
+     "dyn_packets": 42962,
+     "flops_matmul_sim": 1835008,
+     "bytes_loaded": 173824,
+     "bytes_written": 57344,
+     "share_model_dyn_packets": 0.07393805050821438,
+     "share_gemm_dyn_packets": 0.0805140968073224,
+     "share_gemm_flops_logical": 0.2656009837073471
+    },
+    {
+     "node": "conv2d_4",
+     "kernel": "conv",
+     "M": 64,
+     "N": 32,
+     "K": 288,
+     "M_tiles": 2,
+     "N_tiles": 1,
+     "K_tiles": 9,
+     "tile_steps": 18,
+     "role": "conv as GEMM (im2col 3x3, Cin 32 -> Cout 32, out 8x8)",
+     "auto": "weight_stationary",
+     "flops_logical": 1179648,
+     "out_shape": [
+      1,
+      32,
+      8,
+      8
+     ],
+     "traffic": {
+      "baseline": {
+       "bytes_loaded": 111744,
+       "bytes_written": 36864,
+       "sdma": 90,
+       "lw_vi": 576
+      },
+      "double_buffer": {
+       "bytes_loaded": 77824,
+       "bytes_written": 4096,
+       "sdma": 40,
+       "lw_vi": 576
+      },
+      "weight_stationary": {
+       "bytes_loaded": 92160,
+       "bytes_written": 36864,
+       "sdma": 63,
+       "lw_vi": 288
+      }
+     },
+     "dyn_packets": 27662,
+     "flops_matmul_sim": 1179648,
+     "bytes_loaded": 111744,
+     "bytes_written": 36864,
+     "share_model_dyn_packets": 0.04760659078157968,
+     "share_gemm_dyn_packets": 0.051840718446165265,
+     "share_gemm_flops_logical": 0.1770673224715647
+    },
+    {
+     "node": "matmul",
+     "kernel": "matmul",
+     "M": 1,
+     "N": 512,
+     "K": 512,
+     "M_tiles": 1,
+     "N_tiles": 16,
+     "K_tiles": 16,
+     "tile_steps": 256,
+     "role": "linear weight fc1.weight",
+     "auto": "double_buffer",
+     "flops_logical": 524288,
+     "out_shape": [
+      1,
+      512
+     ],
+     "traffic": {
+      "baseline": {
+       "bytes_loaded": 573440,
+       "bytes_written": 16384,
+       "sdma": 1280,
+       "lw_vi": 8192
+      },
+      "double_buffer": {
+       "bytes_loaded": 541696,
+       "bytes_written": 1024,
+       "sdma": 544,
+       "lw_vi": 8192
+      },
+      "weight_stationary": {
+       "bytes_loaded": 557056,
+       "bytes_written": 16384,
+       "sdma": 1024,
+       "lw_vi": 8192
+      }
+     },
+     "dyn_packets": 153878,
+     "flops_matmul_sim": 524288,
+     "bytes_loaded": 573440,
+     "bytes_written": 16384,
+     "share_model_dyn_packets": 0.2648256444323591,
+     "share_gemm_dyn_packets": 0.288379223232558,
+     "share_gemm_flops_logical": 0.07869658776513987
+    },
+    {
+     "node": "matmul_1",
+     "kernel": "matmul",
+     "M": 1,
+     "N": 512,
+     "K": 512,
+     "M_tiles": 1,
+     "N_tiles": 16,
+     "K_tiles": 16,
+     "tile_steps": 256,
+     "role": "linear weight fc2.weight",
+     "auto": "double_buffer",
+     "flops_logical": 524288,
+     "out_shape": [
+      1,
+      512
+     ],
+     "traffic": {
+      "baseline": {
+       "bytes_loaded": 573440,
+       "bytes_written": 16384,
+       "sdma": 1280,
+       "lw_vi": 8192
+      },
+      "double_buffer": {
+       "bytes_loaded": 541696,
+       "bytes_written": 1024,
+       "sdma": 544,
+       "lw_vi": 8192
+      },
+      "weight_stationary": {
+       "bytes_loaded": 557056,
+       "bytes_written": 16384,
+       "sdma": 1024,
+       "lw_vi": 8192
+      }
+     },
+     "dyn_packets": 153878,
+     "flops_matmul_sim": 524288,
+     "bytes_loaded": 573440,
+     "bytes_written": 16384,
+     "share_model_dyn_packets": 0.2648256444323591,
+     "share_gemm_dyn_packets": 0.288379223232558,
+     "share_gemm_flops_logical": 0.07869658776513987
+    },
+    {
+     "node": "matmul_2",
+     "kernel": "matmul",
+     "M": 1,
+     "N": 10,
+     "K": 512,
+     "M_tiles": 1,
+     "N_tiles": 1,
+     "K_tiles": 16,
+     "tile_steps": 16,
+     "role": "linear weight fc3.weight",
+     "auto": "double_buffer",
+     "flops_logical": 10240,
+     "out_shape": [
+      1,
+      10
+     ],
+     "traffic": {
+      "baseline": {
+       "bytes_loaded": 12608,
+       "bytes_written": 320,
+       "sdma": 80,
+       "lw_vi": 512
+      },
+      "double_buffer": {
+       "bytes_loaded": 12308,
+       "bytes_written": 20,
+       "sdma": 50,
+       "lw_vi": 512
+      },
+      "weight_stationary": {
+       "bytes_loaded": 12608,
+       "bytes_written": 320,
+       "sdma": 80,
+       "lw_vi": 512
+      }
+     },
+     "dyn_packets": 13922,
+     "flops_matmul_sim": 32768,
+     "bytes_loaded": 12608,
+     "bytes_written": 320,
+     "share_model_dyn_packets": 0.02395990734079793,
+     "share_gemm_dyn_packets": 0.02609090023163592,
+     "share_gemm_flops_logical": 0.001537042729787888
+    }
+   ],
+   "run": {
+    "run_id": "alexnet_small__census-s0.125__20261129-2241",
+    "dyn_packets_total": 581054,
+    "gemm_dyn_packets": 533596,
+    "gemm_share_of_dyn_packets": 0.9183242865551222,
+    "gemm_flops_logical": 6662144,
+    "final_cosine": 0.9999801740273189,
+    "strict_pass": true,
+    "packetizer": "legacy (branch default)",
+    "schedule": "baseline (branch default)",
+    "provenance": {
+     "atalla_models_sha": "6b9a8fef4c011e279b6964cc7925fa4c791e2748",
+     "compiler_sha": "a9f5d529f1665e78581533acaaa90c01012537ed",
+     "functional_sim_sha": "d3bff9db335eee6ff8e3c2bcd352f5d5d041db3c",
+     "seed": null,
+     "scale": null
+    }
+   }
+  },
+  "vit_micro": {
+   "model": "vit_micro",
+   "scale": null,
+   "tag": "census",
+   "gemm": [
+    {
+     "node": "matmul",
+     "kernel": "matmul",
+     "M": 32,
+     "N": 32,
+     "K": 32,
+     "M_tiles": 1,
+     "N_tiles": 1,
+     "K_tiles": 1,
+     "tile_steps": 1,
+     "role": "linear weight patch_embed.weight",
+     "auto": "double_buffer",
+     "flops_logical": 65536,
+     "out_shape": [
+      1,
+      32,
+      32
+     ],
+     "traffic": {
+      "baseline": {
+       "bytes_loaded": 6208,
+       "bytes_written": 2048,
+       "sdma": 5,
+       "lw_vi": 32
+      },
+      "double_buffer": {
+       "bytes_loaded": 6144,
+       "bytes_written": 2048,
+       "sdma": 4,
+       "lw_vi": 32
+      },
+      "weight_stationary": {
+       "bytes_loaded": 6144,
+       "bytes_written": 2048,
+       "sdma": 4,
+       "lw_vi": 32
+      }
+     },
+     "dyn_packets": 1628,
+     "flops_matmul_sim": 65536,
+     "bytes_loaded": 6208,
+     "bytes_written": 2048,
+     "share_model_dyn_packets": 0.04318416934136184,
+     "share_gemm_dyn_packets": 0.11252419131877246,
+     "share_gemm_flops_logical": 0.1111111111111111
+    },
+    {
+     "node": "matmul_1",
+     "kernel": "matmul",
+     "M": 32,
+     "N": 32,
+     "K": 32,
+     "M_tiles": 1,
+     "N_tiles": 1,
+     "K_tiles": 1,
+     "tile_steps": 1,
+     "role": "linear weight q_proj.weight",
+     "auto": "double_buffer",
+     "flops_logical": 65536,
+     "out_shape": [
+      1,
+      32,
+      32
+     ],
+     "traffic": {
+      "baseline": {
+       "bytes_loaded": 6208,
+       "bytes_written": 2048,
+       "sdma": 5,
+       "lw_vi": 32
+      },
+      "double_buffer": {
+       "bytes_loaded": 6144,
+       "bytes_written": 2048,
+       "sdma": 4,
+       "lw_vi": 32
+      },
+      "weight_stationary": {
+       "bytes_loaded": 6144,
+       "bytes_written": 2048,
+       "sdma": 4,
+       "lw_vi": 32
+      }
+     },
+     "dyn_packets": 1628,
+     "flops_matmul_sim": 65536,
+     "bytes_loaded": 6208,
+     "bytes_written": 2048,
+     "share_model_dyn_packets": 0.04318416934136184,
+     "share_gemm_dyn_packets": 0.11252419131877246,
+     "share_gemm_flops_logical": 0.1111111111111111
+    },
+    {
+     "node": "matmul_2",
+     "kernel": "matmul",
+     "M": 32,
+     "N": 32,
+     "K": 32,
+     "M_tiles": 1,
+     "N_tiles": 1,
+     "K_tiles": 1,
+     "tile_steps": 1,
+     "role": "linear weight k_proj.weight",
+     "auto": "double_buffer",
+     "flops_logical": 65536,
+     "out_shape": [
+      1,
+      32,
+      32
+     ],
+     "traffic": {
+      "baseline": {
+       "bytes_loaded": 6208,
+       "bytes_written": 2048,
+       "sdma": 5,
+       "lw_vi": 32
+      },
+      "double_buffer": {
+       "bytes_loaded": 6144,
+       "bytes_written": 2048,
+       "sdma": 4,
+       "lw_vi": 32
+      },
+      "weight_stationary": {
+       "bytes_loaded": 6144,
+       "bytes_written": 2048,
+       "sdma": 4,
+       "lw_vi": 32
+      }
+     },
+     "dyn_packets": 1628,
+     "flops_matmul_sim": 65536,
+     "bytes_loaded": 6208,
+     "bytes_written": 2048,
+     "share_model_dyn_packets": 0.04318416934136184,
+     "share_gemm_dyn_packets": 0.11252419131877246,
+     "share_gemm_flops_logical": 0.1111111111111111
+    },
+    {
+     "node": "matmul_3",
+     "kernel": "matmul",
+     "M": 32,
+     "N": 32,
+     "K": 32,
+     "M_tiles": 1,
+     "N_tiles": 1,
+     "K_tiles": 1,
+     "tile_steps": 1,
+     "role": "linear weight v_proj.weight",
+     "auto": "double_buffer",
+     "flops_logical": 65536,
+     "out_shape": [
+      1,
+      32,
+      32
+     ],
+     "traffic": {
+      "baseline": {
+       "bytes_loaded": 6208,
+       "bytes_written": 2048,
+       "sdma": 5,
+       "lw_vi": 32
+      },
+      "double_buffer": {
+       "bytes_loaded": 6144,
+       "bytes_written": 2048,
+       "sdma": 4,
+       "lw_vi": 32
+      },
+      "weight_stationary": {
+       "bytes_loaded": 6144,
+       "bytes_written": 2048,
+       "sdma": 4,
+       "lw_vi": 32
+      }
+     },
+     "dyn_packets": 1628,
+     "flops_matmul_sim": 65536,
+     "bytes_loaded": 6208,
+     "bytes_written": 2048,
+     "share_model_dyn_packets": 0.04318416934136184,
+     "share_gemm_dyn_packets": 0.11252419131877246,
+     "share_gemm_flops_logical": 0.1111111111111111
+    },
+    {
+     "node": "sdpa",
+     "kernel": "atalla_sdpa",
+     "fused": true,
+     "N_tokens": 32,
+     "D": 32,
+     "use_flash": false,
+     "role": "fused attention (QK^T, softmax, PV); kernels/flash_sdpa_n32d32.c when ATALLA_SDPA_FLASH=1, else BF16 NumPy reference; not a gemm.py program"
+    },
+    {
+     "node": "matmul_4",
+     "kernel": "matmul",
+     "M": 32,
+     "N": 32,
+     "K": 32,
+     "M_tiles": 1,
+     "N_tiles": 1,
+     "K_tiles": 1,
+     "tile_steps": 1,
+     "role": "linear weight attn_proj.weight",
+     "auto": "double_buffer",
+     "flops_logical": 65536,
+     "out_shape": [
+      1,
+      32,
+      32
+     ],
+     "traffic": {
+      "baseline": {
+       "bytes_loaded": 6208,
+       "bytes_written": 2048,
+       "sdma": 5,
+       "lw_vi": 32
+      },
+      "double_buffer": {
+       "bytes_loaded": 6144,
+       "bytes_written": 2048,
+       "sdma": 4,
+       "lw_vi": 32
+      },
+      "weight_stationary": {
+       "bytes_loaded": 6144,
+       "bytes_written": 2048,
+       "sdma": 4,
+       "lw_vi": 32
+      }
+     },
+     "dyn_packets": 1628,
+     "flops_matmul_sim": 65536,
+     "bytes_loaded": 6208,
+     "bytes_written": 2048,
+     "share_model_dyn_packets": 0.04318416934136184,
+     "share_gemm_dyn_packets": 0.11252419131877246,
+     "share_gemm_flops_logical": 0.1111111111111111
+    },
+    {
+     "node": "matmul_5",
+     "kernel": "matmul",
+     "M": 32,
+     "N": 64,
+     "K": 32,
+     "M_tiles": 1,
+     "N_tiles": 2,
+     "K_tiles": 1,
+     "tile_steps": 2,
+     "role": "linear weight ff1.weight",
+     "auto": "double_buffer",
+     "flops_logical": 131072,
+     "out_shape": [
+      1,
+      32,
+      64
+     ],
+     "traffic": {
+      "baseline": {
+       "bytes_loaded": 12416,
+       "bytes_written": 4096,
+       "sdma": 10,
+       "lw_vi": 64
+      },
+      "double_buffer": {
+       "bytes_loaded": 12288,
+       "bytes_written": 4096,
+       "sdma": 8,
+       "lw_vi": 64
+      },
+      "weight_stationary": {
+       "bytes_loaded": 12288,
+       "bytes_written": 4096,
+       "sdma": 8,
+       "lw_vi": 64
+      }
+     },
+     "dyn_packets": 3170,
+     "flops_matmul_sim": 131072,
+     "bytes_loaded": 12416,
+     "bytes_written": 4096,
+     "share_model_dyn_packets": 0.08408711106395395,
+     "share_gemm_dyn_packets": 0.2191042300248825,
+     "share_gemm_flops_logical": 0.2222222222222222
+    },
+    {
+     "node": "matmul_6",
+     "kernel": "matmul",
+     "M": 32,
+     "N": 32,
+     "K": 64,
+     "M_tiles": 1,
+     "N_tiles": 1,
+     "K_tiles": 2,
+     "tile_steps": 2,
+     "role": "linear weight ff2.weight",
+     "auto": "double_buffer",
+     "flops_logical": 131072,
+     "out_shape": [
+      1,
+      32,
+      32
+     ],
+     "traffic": {
+      "baseline": {
+       "bytes_loaded": 12416,
+       "bytes_written": 4096,
+       "sdma": 10,
+       "lw_vi": 64
+      },
+      "double_buffer": {
+       "bytes_loaded": 10240,
+       "bytes_written": 2048,
+       "sdma": 6,
+       "lw_vi": 64
+      },
+      "weight_stationary": {
+       "bytes_loaded": 12288,
+       "bytes_written": 4096,
+       "sdma": 8,
+       "lw_vi": 64
+      }
+     },
+     "dyn_packets": 3158,
+     "flops_matmul_sim": 131072,
+     "bytes_loaded": 12416,
+     "bytes_written": 4096,
+     "share_model_dyn_packets": 0.08376880023342795,
+     "share_gemm_dyn_packets": 0.21827481338125518,
+     "share_gemm_flops_logical": 0.2222222222222222
+    }
+   ],
+   "run": {
+    "run_id": "vit_micro__census__20261129-2240",
+    "dyn_packets_total": 37699,
+    "gemm_dyn_packets": 14468,
+    "gemm_share_of_dyn_packets": 0.3837767580041911,
+    "gemm_flops_logical": 589824,
+    "final_cosine": 0.9999951722516336,
+    "strict_pass": true,
+    "packetizer": "legacy (branch default)",
+    "schedule": "baseline (branch default)",
+    "provenance": {
+     "atalla_models_sha": "6b9a8fef4c011e279b6964cc7925fa4c791e2748",
+     "compiler_sha": "a9f5d529f1665e78581533acaaa90c01012537ed",
+     "functional_sim_sha": "d3bff9db335eee6ff8e3c2bcd352f5d5d041db3c",
+     "seed": null,
+     "scale": null
+    }
+   }
+  },
+  "gpt2_mlp": {
+   "model": "gpt2_mlp",
+   "scale": null,
+   "tag": "census",
+   "gemm": [
+    {
+     "node": "matmul",
+     "kernel": "matmul",
+     "M": 32,
+     "N": 128,
+     "K": 32,
+     "M_tiles": 1,
+     "N_tiles": 4,
+     "K_tiles": 1,
+     "tile_steps": 4,
+     "role": "linear weight c_fc.weight",
+     "auto": "double_buffer",
+     "flops_logical": 262144,
+     "out_shape": [
+      32,
+      128
+     ],
+     "traffic": {
+      "baseline": {
+       "bytes_loaded": 24832,
+       "bytes_written": 8192,
+       "sdma": 20,
+       "lw_vi": 128
+      },
+      "double_buffer": {
+       "bytes_loaded": 24576,
+       "bytes_written": 8192,
+       "sdma": 16,
+       "lw_vi": 128
+      },
+      "weight_stationary": {
+       "bytes_loaded": 24576,
+       "bytes_written": 8192,
+       "sdma": 16,
+       "lw_vi": 128
+      }
+     },
+     "dyn_packets": 6254,
+     "flops_matmul_sim": 262144,
+     "bytes_loaded": 24832,
+     "bytes_written": 8192,
+     "share_model_dyn_packets": 0.25585010636557026,
+     "share_gemm_dyn_packets": 0.5014432328415651,
+     "share_gemm_flops_logical": 0.5
+    },
+    {
+     "node": "matmul_1",
+     "kernel": "matmul",
+     "M": 32,
+     "N": 32,
+     "K": 128,
+     "M_tiles": 1,
+     "N_tiles": 1,
+     "K_tiles": 4,
+     "tile_steps": 4,
+     "role": "linear weight c_proj.weight",
+     "auto": "double_buffer",
+     "flops_logical": 262144,
+     "out_shape": [
+      32,
+      32
+     ],
+     "traffic": {
+      "baseline": {
+       "bytes_loaded": 24832,
+       "bytes_written": 8192,
+       "sdma": 20,
+       "lw_vi": 128
+      },
+      "double_buffer": {
+       "bytes_loaded": 18432,
+       "bytes_written": 2048,
+       "sdma": 10,
+       "lw_vi": 128
+      },
+      "weight_stationary": {
+       "bytes_loaded": 24576,
+       "bytes_written": 8192,
+       "sdma": 16,
+       "lw_vi": 128
+      }
+     },
+     "dyn_packets": 6218,
+     "flops_matmul_sim": 262144,
+     "bytes_loaded": 24832,
+     "bytes_written": 8192,
+     "share_model_dyn_packets": 0.25437735231549663,
+     "share_gemm_dyn_packets": 0.4985567671584349,
+     "share_gemm_flops_logical": 0.5
+    }
+   ],
+   "run": {
+    "run_id": "gpt2_mlp__census__20261129-2240",
+    "dyn_packets_total": 24444,
+    "gemm_dyn_packets": 12472,
+    "gemm_share_of_dyn_packets": 0.5102274586810669,
+    "gemm_flops_logical": 524288,
+    "final_cosine": 0.9999979751978605,
+    "strict_pass": true,
+    "packetizer": "legacy (branch default)",
+    "schedule": "baseline (branch default)",
+    "provenance": {
+     "atalla_models_sha": "6b9a8fef4c011e279b6964cc7925fa4c791e2748",
+     "compiler_sha": "a9f5d529f1665e78581533acaaa90c01012537ed",
+     "functional_sim_sha": "d3bff9db335eee6ff8e3c2bcd352f5d5d041db3c",
+     "seed": null,
+     "scale": null
+    }
+   }
+  },
+  "gpt2_attn": {
+   "model": "gpt2_attn",
+   "scale": null,
+   "tag": "census",
+   "gemm": [
+    {
+     "node": "matmul_2",
+     "kernel": "matmul",
+     "M": 32,
+     "N": 32,
+     "K": 32,
+     "M_tiles": 1,
+     "N_tiles": 1,
+     "K_tiles": 1,
+     "tile_steps": 1,
+     "role": "linear weight q_proj.weight",
+     "auto": "double_buffer",
+     "flops_logical": 65536,
+     "out_shape": [
+      32,
+      32
+     ],
+     "traffic": {
+      "baseline": {
+       "bytes_loaded": 6208,
+       "bytes_written": 2048,
+       "sdma": 5,
+       "lw_vi": 32
+      },
+      "double_buffer": {
+       "bytes_loaded": 6144,
+       "bytes_written": 2048,
+       "sdma": 4,
+       "lw_vi": 32
+      },
+      "weight_stationary": {
+       "bytes_loaded": 6144,
+       "bytes_written": 2048,
+       "sdma": 4,
+       "lw_vi": 32
+      }
+     },
+     "dyn_packets": 1628,
+     "flops_matmul_sim": 65536,
+     "bytes_loaded": 6208,
+     "bytes_written": 2048,
+     "share_model_dyn_packets": 0.0647264631043257,
+     "share_gemm_dyn_packets": 0.16666666666666666,
+     "share_gemm_flops_logical": 0.16666666666666666
+    },
+    {
+     "node": "matmul_3",
+     "kernel": "matmul",
+     "M": 32,
+     "N": 32,
+     "K": 32,
+     "M_tiles": 1,
+     "N_tiles": 1,
+     "K_tiles": 1,
+     "tile_steps": 1,
+     "role": "linear weight k_proj.weight",
+     "auto": "double_buffer",
+     "flops_logical": 65536,
+     "out_shape": [
+      32,
+      32
+     ],
+     "traffic": {
+      "baseline": {
+       "bytes_loaded": 6208,
+       "bytes_written": 2048,
+       "sdma": 5,
+       "lw_vi": 32
+      },
+      "double_buffer": {
+       "bytes_loaded": 6144,
+       "bytes_written": 2048,
+       "sdma": 4,
+       "lw_vi": 32
+      },
+      "weight_stationary": {
+       "bytes_loaded": 6144,
+       "bytes_written": 2048,
+       "sdma": 4,
+       "lw_vi": 32
+      }
+     },
+     "dyn_packets": 1628,
+     "flops_matmul_sim": 65536,
+     "bytes_loaded": 6208,
+     "bytes_written": 2048,
+     "share_model_dyn_packets": 0.0647264631043257,
+     "share_gemm_dyn_packets": 0.16666666666666666,
+     "share_gemm_flops_logical": 0.16666666666666666
+    },
+    {
+     "node": "matmul_4",
+     "kernel": "matmul",
+     "M": 32,
+     "N": 32,
+     "K": 32,
+     "M_tiles": 1,
+     "N_tiles": 1,
+     "K_tiles": 1,
+     "tile_steps": 1,
+     "role": "linear weight v_proj.weight",
+     "auto": "double_buffer",
+     "flops_logical": 65536,
+     "out_shape": [
+      32,
+      32
+     ],
+     "traffic": {
+      "baseline": {
+       "bytes_loaded": 6208,
+       "bytes_written": 2048,
+       "sdma": 5,
+       "lw_vi": 32
+      },
+      "double_buffer": {
+       "bytes_loaded": 6144,
+       "bytes_written": 2048,
+       "sdma": 4,
+       "lw_vi": 32
+      },
+      "weight_stationary": {
+       "bytes_loaded": 6144,
+       "bytes_written": 2048,
+       "sdma": 4,
+       "lw_vi": 32
+      }
+     },
+     "dyn_packets": 1628,
+     "flops_matmul_sim": 65536,
+     "bytes_loaded": 6208,
+     "bytes_written": 2048,
+     "share_model_dyn_packets": 0.0647264631043257,
+     "share_gemm_dyn_packets": 0.16666666666666666,
+     "share_gemm_flops_logical": 0.16666666666666666
+    },
+    {
+     "node": "matmul",
+     "kernel": "matmul",
+     "M": 32,
+     "N": 32,
+     "K": 32,
+     "M_tiles": 1,
+     "N_tiles": 1,
+     "K_tiles": 1,
+     "tile_steps": 1,
+     "role": "attention scores Q K^T (rhs = transpose of add_3)",
+     "auto": "double_buffer",
+     "flops_logical": 65536,
+     "out_shape": [
+      32,
+      32
+     ],
+     "traffic": {
+      "baseline": {
+       "bytes_loaded": 6208,
+       "bytes_written": 2048,
+       "sdma": 5,
+       "lw_vi": 32
+      },
+      "double_buffer": {
+       "bytes_loaded": 6144,
+       "bytes_written": 2048,
+       "sdma": 4,
+       "lw_vi": 32
+      },
+      "weight_stationary": {
+       "bytes_loaded": 6144,
+       "bytes_written": 2048,
+       "sdma": 4,
+       "lw_vi": 32
+      }
+     },
+     "dyn_packets": 1628,
+     "flops_matmul_sim": 65536,
+     "bytes_loaded": 6208,
+     "bytes_written": 2048,
+     "share_model_dyn_packets": 0.0647264631043257,
+     "share_gemm_dyn_packets": 0.16666666666666666,
+     "share_gemm_flops_logical": 0.16666666666666666
+    },
+    {
+     "node": "matmul_1",
+     "kernel": "matmul",
+     "M": 32,
+     "N": 32,
+     "K": 32,
+     "M_tiles": 1,
+     "N_tiles": 1,
+     "K_tiles": 1,
+     "tile_steps": 1,
+     "role": "attention P V (rhs = activation add_4)",
+     "auto": "double_buffer",
+     "flops_logical": 65536,
+     "out_shape": [
+      32,
+      32
+     ],
+     "traffic": {
+      "baseline": {
+       "bytes_loaded": 6208,
+       "bytes_written": 2048,
+       "sdma": 5,
+       "lw_vi": 32
+      },
+      "double_buffer": {
+       "bytes_loaded": 6144,
+       "bytes_written": 2048,
+       "sdma": 4,
+       "lw_vi": 32
+      },
+      "weight_stationary": {
+       "bytes_loaded": 6144,
+       "bytes_written": 2048,
+       "sdma": 4,
+       "lw_vi": 32
+      }
+     },
+     "dyn_packets": 1628,
+     "flops_matmul_sim": 65536,
+     "bytes_loaded": 6208,
+     "bytes_written": 2048,
+     "share_model_dyn_packets": 0.0647264631043257,
+     "share_gemm_dyn_packets": 0.16666666666666666,
+     "share_gemm_flops_logical": 0.16666666666666666
+    },
+    {
+     "node": "matmul_5",
+     "kernel": "matmul",
+     "M": 32,
+     "N": 32,
+     "K": 32,
+     "M_tiles": 1,
+     "N_tiles": 1,
+     "K_tiles": 1,
+     "tile_steps": 1,
+     "role": "linear weight c_proj.weight",
+     "auto": "double_buffer",
+     "flops_logical": 65536,
+     "out_shape": [
+      32,
+      32
+     ],
+     "traffic": {
+      "baseline": {
+       "bytes_loaded": 6208,
+       "bytes_written": 2048,
+       "sdma": 5,
+       "lw_vi": 32
+      },
+      "double_buffer": {
+       "bytes_loaded": 6144,
+       "bytes_written": 2048,
+       "sdma": 4,
+       "lw_vi": 32
+      },
+      "weight_stationary": {
+       "bytes_loaded": 6144,
+       "bytes_written": 2048,
+       "sdma": 4,
+       "lw_vi": 32
+      }
+     },
+     "dyn_packets": 1628,
+     "flops_matmul_sim": 65536,
+     "bytes_loaded": 6208,
+     "bytes_written": 2048,
+     "share_model_dyn_packets": 0.0647264631043257,
+     "share_gemm_dyn_packets": 0.16666666666666666,
+     "share_gemm_flops_logical": 0.16666666666666666
+    }
+   ],
+   "run": {
+    "run_id": "gpt2_attn__census__20261129-2240",
+    "dyn_packets_total": 25152,
+    "gemm_dyn_packets": 9768,
+    "gemm_share_of_dyn_packets": 0.3883587786259542,
+    "gemm_flops_logical": 393216,
+    "final_cosine": 0.999998627282549,
+    "strict_pass": true,
+    "packetizer": "legacy (branch default)",
+    "schedule": "baseline (branch default)",
+    "provenance": {
+     "atalla_models_sha": "6b9a8fef4c011e279b6964cc7925fa4c791e2748",
+     "compiler_sha": "a9f5d529f1665e78581533acaaa90c01012537ed",
+     "functional_sim_sha": "d3bff9db335eee6ff8e3c2bcd352f5d5d041db3c",
+     "seed": null,
+     "scale": null
+    }
+   }
+  },
+  "gpt2_block": {
+   "model": "gpt2_block",
+   "scale": null,
+   "tag": "census",
+   "gemm": [
+    {
+     "node": "matmul_2",
+     "kernel": "matmul",
+     "M": 32,
+     "N": 32,
+     "K": 32,
+     "M_tiles": 1,
+     "N_tiles": 1,
+     "K_tiles": 1,
+     "tile_steps": 1,
+     "role": "linear weight attn.q_proj.weight",
+     "auto": "double_buffer",
+     "flops_logical": 65536,
+     "out_shape": [
+      32,
+      32
+     ],
+     "traffic": {
+      "baseline": {
+       "bytes_loaded": 6208,
+       "bytes_written": 2048,
+       "sdma": 5,
+       "lw_vi": 32
+      },
+      "double_buffer": {
+       "bytes_loaded": 6144,
+       "bytes_written": 2048,
+       "sdma": 4,
+       "lw_vi": 32
+      },
+      "weight_stationary": {
+       "bytes_loaded": 6144,
+       "bytes_written": 2048,
+       "sdma": 4,
+       "lw_vi": 32
+      }
+     },
+     "dyn_packets": 1628,
+     "flops_matmul_sim": 65536,
+     "bytes_loaded": 6208,
+     "bytes_written": 2048,
+     "share_model_dyn_packets": 0.032825227840954915,
+     "share_gemm_dyn_packets": 0.07320143884892086,
+     "share_gemm_flops_logical": 0.07142857142857142
+    },
+    {
+     "node": "matmul_3",
+     "kernel": "matmul",
+     "M": 32,
+     "N": 32,
+     "K": 32,
+     "M_tiles": 1,
+     "N_tiles": 1,
+     "K_tiles": 1,
+     "tile_steps": 1,
+     "role": "linear weight attn.k_proj.weight",
+     "auto": "double_buffer",
+     "flops_logical": 65536,
+     "out_shape": [
+      32,
+      32
+     ],
+     "traffic": {
+      "baseline": {
+       "bytes_loaded": 6208,
+       "bytes_written": 2048,
+       "sdma": 5,
+       "lw_vi": 32
+      },
+      "double_buffer": {
+       "bytes_loaded": 6144,
+       "bytes_written": 2048,
+       "sdma": 4,
+       "lw_vi": 32
+      },
+      "weight_stationary": {
+       "bytes_loaded": 6144,
+       "bytes_written": 2048,
+       "sdma": 4,
+       "lw_vi": 32
+      }
+     },
+     "dyn_packets": 1628,
+     "flops_matmul_sim": 65536,
+     "bytes_loaded": 6208,
+     "bytes_written": 2048,
+     "share_model_dyn_packets": 0.032825227840954915,
+     "share_gemm_dyn_packets": 0.07320143884892086,
+     "share_gemm_flops_logical": 0.07142857142857142
+    },
+    {
+     "node": "matmul_4",
+     "kernel": "matmul",
+     "M": 32,
+     "N": 32,
+     "K": 32,
+     "M_tiles": 1,
+     "N_tiles": 1,
+     "K_tiles": 1,
+     "tile_steps": 1,
+     "role": "linear weight attn.v_proj.weight",
+     "auto": "double_buffer",
+     "flops_logical": 65536,
+     "out_shape": [
+      32,
+      32
+     ],
+     "traffic": {
+      "baseline": {
+       "bytes_loaded": 6208,
+       "bytes_written": 2048,
+       "sdma": 5,
+       "lw_vi": 32
+      },
+      "double_buffer": {
+       "bytes_loaded": 6144,
+       "bytes_written": 2048,
+       "sdma": 4,
+       "lw_vi": 32
+      },
+      "weight_stationary": {
+       "bytes_loaded": 6144,
+       "bytes_written": 2048,
+       "sdma": 4,
+       "lw_vi": 32
+      }
+     },
+     "dyn_packets": 1628,
+     "flops_matmul_sim": 65536,
+     "bytes_loaded": 6208,
+     "bytes_written": 2048,
+     "share_model_dyn_packets": 0.032825227840954915,
+     "share_gemm_dyn_packets": 0.07320143884892086,
+     "share_gemm_flops_logical": 0.07142857142857142
+    },
+    {
+     "node": "matmul",
+     "kernel": "matmul",
+     "M": 32,
+     "N": 32,
+     "K": 32,
+     "M_tiles": 1,
+     "N_tiles": 1,
+     "K_tiles": 1,
+     "tile_steps": 1,
+     "role": "attention scores Q K^T (rhs = transpose of add_4)",
+     "auto": "double_buffer",
+     "flops_logical": 65536,
+     "out_shape": [
+      32,
+      32
+     ],
+     "traffic": {
+      "baseline": {
+       "bytes_loaded": 6208,
+       "bytes_written": 2048,
+       "sdma": 5,
+       "lw_vi": 32
+      },
+      "double_buffer": {
+       "bytes_loaded": 6144,
+       "bytes_written": 2048,
+       "sdma": 4,
+       "lw_vi": 32
+      },
+      "weight_stationary": {
+       "bytes_loaded": 6144,
+       "bytes_written": 2048,
+       "sdma": 4,
+       "lw_vi": 32
+      }
+     },
+     "dyn_packets": 1628,
+     "flops_matmul_sim": 65536,
+     "bytes_loaded": 6208,
+     "bytes_written": 2048,
+     "share_model_dyn_packets": 0.032825227840954915,
+     "share_gemm_dyn_packets": 0.07320143884892086,
+     "share_gemm_flops_logical": 0.07142857142857142
+    },
+    {
+     "node": "matmul_1",
+     "kernel": "matmul",
+     "M": 32,
+     "N": 32,
+     "K": 32,
+     "M_tiles": 1,
+     "N_tiles": 1,
+     "K_tiles": 1,
+     "tile_steps": 1,
+     "role": "attention P V (rhs = activation add_5)",
+     "auto": "double_buffer",
+     "flops_logical": 65536,
+     "out_shape": [
+      32,
+      32
+     ],
+     "traffic": {
+      "baseline": {
+       "bytes_loaded": 6208,
+       "bytes_written": 2048,
+       "sdma": 5,
+       "lw_vi": 32
+      },
+      "double_buffer": {
+       "bytes_loaded": 6144,
+       "bytes_written": 2048,
+       "sdma": 4,
+       "lw_vi": 32
+      },
+      "weight_stationary": {
+       "bytes_loaded": 6144,
+       "bytes_written": 2048,
+       "sdma": 4,
+       "lw_vi": 32
+      }
+     },
+     "dyn_packets": 1628,
+     "flops_matmul_sim": 65536,
+     "bytes_loaded": 6208,
+     "bytes_written": 2048,
+     "share_model_dyn_packets": 0.032825227840954915,
+     "share_gemm_dyn_packets": 0.07320143884892086,
+     "share_gemm_flops_logical": 0.07142857142857142
+    },
+    {
+     "node": "matmul_5",
+     "kernel": "matmul",
+     "M": 32,
+     "N": 32,
+     "K": 32,
+     "M_tiles": 1,
+     "N_tiles": 1,
+     "K_tiles": 1,
+     "tile_steps": 1,
+     "role": "linear weight attn.c_proj.weight",
+     "auto": "double_buffer",
+     "flops_logical": 65536,
+     "out_shape": [
+      32,
+      32
+     ],
+     "traffic": {
+      "baseline": {
+       "bytes_loaded": 6208,
+       "bytes_written": 2048,
+       "sdma": 5,
+       "lw_vi": 32
+      },
+      "double_buffer": {
+       "bytes_loaded": 6144,
+       "bytes_written": 2048,
+       "sdma": 4,
+       "lw_vi": 32
+      },
+      "weight_stationary": {
+       "bytes_loaded": 6144,
+       "bytes_written": 2048,
+       "sdma": 4,
+       "lw_vi": 32
+      }
+     },
+     "dyn_packets": 1628,
+     "flops_matmul_sim": 65536,
+     "bytes_loaded": 6208,
+     "bytes_written": 2048,
+     "share_model_dyn_packets": 0.032825227840954915,
+     "share_gemm_dyn_packets": 0.07320143884892086,
+     "share_gemm_flops_logical": 0.07142857142857142
+    },
+    {
+     "node": "matmul_6",
+     "kernel": "matmul",
+     "M": 32,
+     "N": 128,
+     "K": 32,
+     "M_tiles": 1,
+     "N_tiles": 4,
+     "K_tiles": 1,
+     "tile_steps": 4,
+     "role": "linear weight mlp.c_fc.weight",
+     "auto": "double_buffer",
+     "flops_logical": 262144,
+     "out_shape": [
+      32,
+      128
+     ],
+     "traffic": {
+      "baseline": {
+       "bytes_loaded": 24832,
+       "bytes_written": 8192,
+       "sdma": 20,
+       "lw_vi": 128
+      },
+      "double_buffer": {
+       "bytes_loaded": 24576,
+       "bytes_written": 8192,
+       "sdma": 16,
+       "lw_vi": 128
+      },
+      "weight_stationary": {
+       "bytes_loaded": 24576,
+       "bytes_written": 8192,
+       "sdma": 16,
+       "lw_vi": 128
+      }
+     },
+     "dyn_packets": 6254,
+     "flops_matmul_sim": 262144,
+     "bytes_loaded": 24832,
+     "bytes_written": 8192,
+     "share_model_dyn_packets": 0.12609887894185015,
+     "share_gemm_dyn_packets": 0.28120503597122304,
+     "share_gemm_flops_logical": 0.2857142857142857
+    },
+    {
+     "node": "matmul_7",
+     "kernel": "matmul",
+     "M": 32,
+     "N": 32,
+     "K": 128,
+     "M_tiles": 1,
+     "N_tiles": 1,
+     "K_tiles": 4,
+     "tile_steps": 4,
+     "role": "linear weight mlp.c_proj.weight",
+     "auto": "double_buffer",
+     "flops_logical": 262144,
+     "out_shape": [
+      32,
+      32
+     ],
+     "traffic": {
+      "baseline": {
+       "bytes_loaded": 24832,
+       "bytes_written": 8192,
+       "sdma": 20,
+       "lw_vi": 128
+      },
+      "double_buffer": {
+       "bytes_loaded": 18432,
+       "bytes_written": 2048,
+       "sdma": 10,
+       "lw_vi": 128
+      },
+      "weight_stationary": {
+       "bytes_loaded": 24576,
+       "bytes_written": 8192,
+       "sdma": 16,
+       "lw_vi": 128
+      }
+     },
+     "dyn_packets": 6218,
+     "flops_matmul_sim": 262144,
+     "bytes_loaded": 24832,
+     "bytes_written": 8192,
+     "share_model_dyn_packets": 0.12537301395273812,
+     "share_gemm_dyn_packets": 0.2795863309352518,
+     "share_gemm_flops_logical": 0.2857142857142857
+    }
+   ],
+   "run": {
+    "run_id": "gpt2_block__census__20261129-2240",
+    "dyn_packets_total": 49596,
+    "gemm_dyn_packets": 22240,
+    "gemm_share_of_dyn_packets": 0.4484232599403178,
+    "gemm_flops_logical": 917504,
+    "final_cosine": 0.9999956954992844,
+    "strict_pass": true,
+    "packetizer": "legacy (branch default)",
+    "schedule": "baseline (branch default)",
+    "provenance": {
+     "atalla_models_sha": "6b9a8fef4c011e279b6964cc7925fa4c791e2748",
+     "compiler_sha": "a9f5d529f1665e78581533acaaa90c01012537ed",
+     "functional_sim_sha": "d3bff9db335eee6ff8e3c2bcd352f5d5d041db3c",
+     "seed": null,
+     "scale": null
+    }
+   }
+  }
+ },
+ "elf_models": {
+  "alexnet_small__scale0.01__20261129-1634": {
+   "run_id": "alexnet_small__scale0.01__20261129-1634",
+   "layer_cycles_total": 4769884,
+   "gemm": [
+    {
+     "call_index": 0,
+     "node": "conv2d",
+     "abi_symbol": "conv_kernel",
+     "M": 1024,
+     "N": 1,
+     "K": 27,
+     "M_tiles": 32,
+     "N_tiles": 1,
+     "K_tiles": 1,
+     "role": "conv_kernel (conv_2d_nchw_fchw.c) 3x3, Cin 3 -> Cout 1, out 32x32",
+     "flops_logical": 55296,
+     "cycles": 2956268,
+     "cycle_share": 0.6194700909612294,
+     "dyn_packets": 1093090
+    },
+    {
+     "call_index": 3,
+     "node": "conv2d_1",
+     "abi_symbol": "conv_kernel",
+     "M": 256,
+     "N": 1,
+     "K": 9,
+     "M_tiles": 8,
+     "N_tiles": 1,
+     "K_tiles": 1,
+     "role": "conv_kernel (conv_2d_nchw_fchw.c) 3x3, Cin 1 -> Cout 1, out 16x16",
+     "flops_logical": 4608,
+     "cycles": 623546,
+     "cycle_share": 0.13066071727546716,
+     "dyn_packets": 224948
+    },
+    {
+     "call_index": 6,
+     "node": "conv2d_2",
+     "abi_symbol": "conv_kernel",
+     "M": 64,
+     "N": 3,
+     "K": 9,
+     "M_tiles": 2,
+     "N_tiles": 1,
+     "K_tiles": 1,
+     "role": "conv_kernel (conv_2d_nchw_fchw.c) 3x3, Cin 1 -> Cout 3, out 8x8",
+     "flops_logical": 3456,
+     "cycles": 185125,
+     "cycle_share": 0.038791950049588735,
+     "dyn_packets": 68322
+    },
+    {
+     "call_index": 8,
+     "node": "conv2d_3",
+     "abi_symbol": "conv_kernel",
+     "M": 64,
+     "N": 2,
+     "K": 27,
+     "M_tiles": 2,
+     "N_tiles": 1,
+     "K_tiles": 1,
+     "role": "conv_kernel (conv_2d_nchw_fchw.c) 3x3, Cin 3 -> Cout 2, out 8x8",
+     "flops_logical": 6912,
+     "cycles": 196421,
+     "cycle_share": 0.04115896621574757,
+     "dyn_packets": 72616
+    },
+    {
+     "call_index": 10,
+     "node": "conv2d_4",
+     "abi_symbol": "conv_kernel",
+     "M": 64,
+     "N": 2,
+     "K": 18,
+     "M_tiles": 2,
+     "N_tiles": 1,
+     "K_tiles": 1,
+     "role": "conv_kernel (conv_2d_nchw_fchw.c) 3x3, Cin 2 -> Cout 2, out 8x8",
+     "flops_logical": 4608,
+     "cycles": 183460,
+     "cycle_share": 0.03844305823685375,
+     "dyn_packets": 67390
+    },
+    {
+     "call_index": 14,
+     "node": "matmul",
+     "abi_symbol": "matmul_kernel",
+     "M": 1,
+     "N": 40,
+     "K": 32,
+     "M_tiles": 1,
+     "N_tiles": 2,
+     "K_tiles": 1,
+     "role": "matmul_kernel, rhs transpose",
+     "flops_logical": 2560,
+     "cycles": 11162,
+     "cycle_share": 0.002338937185434217,
+     "dyn_packets": 5957
+    },
+    {
+     "call_index": 17,
+     "node": "matmul_1",
+     "abi_symbol": "matmul_kernel",
+     "M": 1,
+     "N": 40,
+     "K": 40,
+     "M_tiles": 1,
+     "N_tiles": 2,
+     "K_tiles": 2,
+     "role": "matmul_kernel, rhs transpose_1",
+     "flops_logical": 3200,
+     "cycles": 19641,
+     "cycle_share": 0.004115666122479256,
+     "dyn_packets": 11739
+    },
+    {
+     "call_index": 20,
+     "node": "matmul_2",
+     "abi_symbol": "matmul_kernel",
+     "M": 1,
+     "N": 10,
+     "K": 40,
+     "M_tiles": 1,
+     "N_tiles": 1,
+     "K_tiles": 2,
+     "role": "matmul_kernel, rhs transpose_2",
+     "flops_logical": 800,
+     "cycles": 10333,
+     "cycle_share": 0.0021652246852796784,
+     "dyn_packets": 5926
+    }
+   ]
+  },
+  "alexnet_small_checkpoint__shapes-low-tri_wide__20261129-1634": {
+   "run_id": "alexnet_small_checkpoint__shapes-low-tri_wide__20261129-1634",
+   "layer_cycles_total": 7637439,
+   "gemm": [
+    {
+     "call_index": 0,
+     "node": "conv2d",
+     "abi_symbol": "conv_kernel",
+     "M": 1024,
+     "N": 2,
+     "K": 27,
+     "M_tiles": 32,
+     "N_tiles": 1,
+     "K_tiles": 1,
+     "role": "conv_kernel (conv_2d_nchw_fchw.c) 3x3, Cin 3 -> Cout 2, out 32x32",
+     "flops_logical": 110592,
+     "cycles": 3184098,
+     "cycle_share": 0.41677657327005085,
+     "dyn_packets": 1191394
+    },
+    {
+     "call_index": 3,
+     "node": "conv2d_1",
+     "abi_symbol": "conv_kernel",
+     "M": 256,
+     "N": 6,
+     "K": 18,
+     "M_tiles": 8,
+     "N_tiles": 1,
+     "K_tiles": 1,
+     "role": "conv_kernel (conv_2d_nchw_fchw.c) 3x3, Cin 2 -> Cout 6, out 16x16",
+     "flops_logical": 55296,
+     "cycles": 967212,
+     "cycle_share": 0.1266014120751536,
+     "dyn_packets": 370624
+    },
+    {
+     "call_index": 6,
+     "node": "conv2d_2",
+     "abi_symbol": "conv_kernel",
+     "M": 64,
+     "N": 12,
+     "K": 54,
+     "M_tiles": 2,
+     "N_tiles": 1,
+     "K_tiles": 2,
+     "role": "conv_kernel (conv_2d_nchw_fchw.c) 3x3, Cin 6 -> Cout 12, out 8x8",
+     "flops_logical": 82944,
+     "cycles": 463701,
+     "cycle_share": 0.06069527816100379,
+     "dyn_packets": 185082
+    },
+    {
+     "call_index": 8,
+     "node": "conv2d_3",
+     "abi_symbol": "conv_kernel",
+     "M": 64,
+     "N": 8,
+     "K": 108,
+     "M_tiles": 2,
+     "N_tiles": 1,
+     "K_tiles": 4,
+     "role": "conv_kernel (conv_2d_nchw_fchw.c) 3x3, Cin 12 -> Cout 8, out 8x8",
+     "flops_logical": 110592,
+     "cycles": 649529,
+     "cycle_share": 0.08501888787955737,
+     "dyn_packets": 262636
+    },
+    {
+     "call_index": 10,
+     "node": "conv2d_4",
+     "abi_symbol": "conv_kernel",
+     "M": 64,
+     "N": 8,
+     "K": 72,
+     "M_tiles": 2,
+     "N_tiles": 1,
+     "K_tiles": 3,
+     "role": "conv_kernel (conv_2d_nchw_fchw.c) 3x3, Cin 8 -> Cout 8, out 8x8",
+     "flops_logical": 73728,
+     "cycles": 514966,
+     "cycle_share": 0.06740551478961546,
+     "dyn_packets": 206384
+    },
+    {
+     "call_index": 14,
+     "node": "matmul",
+     "abi_symbol": "matmul_kernel",
+     "M": 1,
+     "N": 128,
+     "K": 128,
+     "M_tiles": 1,
+     "N_tiles": 4,
+     "K_tiles": 4,
+     "role": "matmul_kernel, rhs transpose",
+     "flops_logical": 32768,
+     "cycles": 72770,
+     "cycle_share": 0.009525093523145834,
+     "dyn_packets": 46493
+    },
+    {
+     "call_index": 17,
+     "node": "matmul_1",
+     "abi_symbol": "matmul_kernel",
+     "M": 1,
+     "N": 128,
+     "K": 128,
+     "M_tiles": 1,
+     "N_tiles": 4,
+     "K_tiles": 4,
+     "role": "matmul_kernel, rhs transpose_1",
+     "flops_logical": 32768,
+     "cycles": 72650,
+     "cycle_share": 0.009509386346798746,
+     "dyn_packets": 46493
+    },
+    {
+     "call_index": 20,
+     "node": "matmul_2",
+     "abi_symbol": "matmul_kernel",
+     "M": 1,
+     "N": 4,
+     "K": 128,
+     "M_tiles": 1,
+     "N_tiles": 1,
+     "K_tiles": 4,
+     "role": "matmul_kernel, rhs transpose_2",
+     "flops_logical": 1024,
+     "cycles": 18929,
+     "cycle_share": 0.002477676175616703,
+     "dyn_packets": 11708
+    }
+   ]
+  },
+  "basic__default__20261129-1634": {
+   "run_id": "basic__default__20261129-1634",
+   "layer_cycles_total": 35827,
+   "gemm": [
+    {
+     "call_index": 0,
+     "node": "matmul",
+     "abi_symbol": "matmul_kernel",
+     "M": 1,
+     "N": 32,
+     "K": 32,
+     "M_tiles": 1,
+     "N_tiles": 1,
+     "K_tiles": 1,
+     "role": "matmul_kernel, rhs weights_0",
+     "flops_logical": 2048,
+     "cycles": 6200,
+     "cycle_share": 0.16783974011911207,
+     "dyn_packets": 3035
+    },
+    {
+     "call_index": 3,
+     "node": "matmul_1",
+     "abi_symbol": "matmul_kernel",
+     "M": 1,
+     "N": 32,
+     "K": 32,
+     "M_tiles": 1,
+     "N_tiles": 1,
+     "K_tiles": 1,
+     "role": "matmul_kernel, rhs weights_1",
+     "flops_logical": 2048,
+     "cycles": 5897,
+     "cycle_share": 0.1596372495939361,
+     "dyn_packets": 3035
+    },
+    {
+     "call_index": 7,
+     "node": "matmul_2",
+     "abi_symbol": "matmul_kernel",
+     "M": 1,
+     "N": 32,
+     "K": 32,
+     "M_tiles": 1,
+     "N_tiles": 1,
+     "K_tiles": 1,
+     "role": "matmul_kernel, rhs transpose",
+     "flops_logical": 2048,
+     "cycles": 5926,
+     "cycle_share": 0.16042230644288036,
+     "dyn_packets": 3035
+    }
+   ]
+  }
+ },
+ "distinct_shapes": [
+  {
+   "M": 1,
+   "N": 32,
+   "K": 32,
+   "auto": "double_buffer",
+   "where": {
+    "basic": [
+     "matmul",
+     "matmul_1",
+     "matmul_2"
+    ],
+    "layernorm_smoke": [
+     "matmul"
+    ],
+    "ELF basic__default": [
+     "matmul",
+     "matmul_1",
+     "matmul_2"
+    ]
+   }
+  },
+  {
+   "M": 1024,
+   "N": 1,
+   "K": 27,
+   "auto": "weight_stationary",
+   "where": {
+    "alexnet_small@0.01": [
+     "conv2d"
+    ],
+    "ELF alexnet_small__scale0.01": [
+     "conv2d"
+    ]
+   }
+  },
+  {
+   "M": 256,
+   "N": 1,
+   "K": 9,
+   "auto": "weight_stationary",
+   "where": {
+    "alexnet_small@0.01": [
+     "conv2d_1"
+    ],
+    "ELF alexnet_small__scale0.01": [
+     "conv2d_1"
+    ]
+   }
+  },
+  {
+   "M": 64,
+   "N": 3,
+   "K": 9,
+   "auto": "weight_stationary",
+   "where": {
+    "alexnet_small@0.01": [
+     "conv2d_2"
+    ],
+    "ELF alexnet_small__scale0.01": [
+     "conv2d_2"
+    ]
+   }
+  },
+  {
+   "M": 64,
+   "N": 2,
+   "K": 27,
+   "auto": "weight_stationary",
+   "where": {
+    "alexnet_small@0.01": [
+     "conv2d_3"
+    ],
+    "ELF alexnet_small__scale0.01": [
+     "conv2d_3"
+    ]
+   }
+  },
+  {
+   "M": 64,
+   "N": 2,
+   "K": 18,
+   "auto": "weight_stationary",
+   "where": {
+    "alexnet_small@0.01": [
+     "conv2d_4"
+    ],
+    "ELF alexnet_small__scale0.01": [
+     "conv2d_4"
+    ]
+   }
+  },
+  {
+   "M": 1,
+   "N": 40,
+   "K": 32,
+   "auto": "double_buffer",
+   "where": {
+    "alexnet_small@0.01": [
+     "matmul"
+    ],
+    "ELF alexnet_small__scale0.01": [
+     "matmul"
+    ]
+   }
+  },
+  {
+   "M": 1,
+   "N": 40,
+   "K": 40,
+   "auto": "double_buffer",
+   "where": {
+    "alexnet_small@0.01": [
+     "matmul_1"
+    ],
+    "ELF alexnet_small__scale0.01": [
+     "matmul_1"
+    ]
+   }
+  },
+  {
+   "M": 1,
+   "N": 10,
+   "K": 40,
+   "auto": "double_buffer",
+   "where": {
+    "alexnet_small@0.01": [
+     "matmul_2"
+    ],
+    "ELF alexnet_small__scale0.01": [
+     "matmul_2"
+    ]
+   }
+  },
+  {
+   "M": 1024,
+   "N": 8,
+   "K": 27,
+   "auto": "weight_stationary",
+   "where": {
+    "alexnet_small@0.125": [
+     "conv2d"
+    ]
+   }
+  },
+  {
+   "M": 256,
+   "N": 24,
+   "K": 72,
+   "auto": "weight_stationary",
+   "where": {
+    "alexnet_small@0.125": [
+     "conv2d_1"
+    ]
+   }
+  },
+  {
+   "M": 64,
+   "N": 48,
+   "K": 216,
+   "auto": "weight_stationary",
+   "where": {
+    "alexnet_small@0.125": [
+     "conv2d_2"
+    ]
+   }
+  },
+  {
+   "M": 64,
+   "N": 32,
+   "K": 432,
+   "auto": "weight_stationary",
+   "where": {
+    "alexnet_small@0.125": [
+     "conv2d_3"
+    ]
+   }
+  },
+  {
+   "M": 64,
+   "N": 32,
+   "K": 288,
+   "auto": "weight_stationary",
+   "where": {
+    "alexnet_small@0.125": [
+     "conv2d_4"
+    ]
+   }
+  },
+  {
+   "M": 1,
+   "N": 512,
+   "K": 512,
+   "auto": "double_buffer",
+   "where": {
+    "alexnet_small@0.125": [
+     "matmul",
+     "matmul_1"
+    ]
+   }
+  },
+  {
+   "M": 1,
+   "N": 10,
+   "K": 512,
+   "auto": "double_buffer",
+   "where": {
+    "alexnet_small@0.125": [
+     "matmul_2"
+    ]
+   }
+  },
+  {
+   "M": 32,
+   "N": 32,
+   "K": 32,
+   "auto": "double_buffer",
+   "where": {
+    "vit_micro": [
+     "matmul",
+     "matmul_1",
+     "matmul_2",
+     "matmul_3",
+     "matmul_4"
+    ],
+    "gpt2_attn": [
+     "matmul_2",
+     "matmul_3",
+     "matmul_4",
+     "matmul",
+     "matmul_1",
+     "matmul_5"
+    ],
+    "gpt2_block": [
+     "matmul_2",
+     "matmul_3",
+     "matmul_4",
+     "matmul",
+     "matmul_1",
+     "matmul_5"
+    ]
+   }
+  },
+  {
+   "M": 32,
+   "N": 64,
+   "K": 32,
+   "auto": "double_buffer",
+   "where": {
+    "vit_micro": [
+     "matmul_5"
+    ]
+   }
+  },
+  {
+   "M": 32,
+   "N": 32,
+   "K": 64,
+   "auto": "double_buffer",
+   "where": {
+    "vit_micro": [
+     "matmul_6"
+    ]
+   }
+  },
+  {
+   "M": 32,
+   "N": 128,
+   "K": 32,
+   "auto": "double_buffer",
+   "where": {
+    "gpt2_mlp": [
+     "matmul"
+    ],
+    "gpt2_block": [
+     "matmul_6"
+    ]
+   }
+  },
+  {
+   "M": 32,
+   "N": 32,
+   "K": 128,
+   "auto": "double_buffer",
+   "where": {
+    "gpt2_mlp": [
+     "matmul_1"
+    ],
+    "gpt2_block": [
+     "matmul_7"
+    ]
+   }
+  },
+  {
+   "M": 1024,
+   "N": 2,
+   "K": 27,
+   "auto": null,
+   "where": {
+    "ELF alexnet_small_checkpoint__shapes-low-tri_wide": [
+     "conv2d"
+    ]
+   }
+  },
+  {
+   "M": 256,
+   "N": 6,
+   "K": 18,
+   "auto": null,
+   "where": {
+    "ELF alexnet_small_checkpoint__shapes-low-tri_wide": [
+     "conv2d_1"
+    ]
+   }
+  },
+  {
+   "M": 64,
+   "N": 12,
+   "K": 54,
+   "auto": null,
+   "where": {
+    "ELF alexnet_small_checkpoint__shapes-low-tri_wide": [
+     "conv2d_2"
+    ]
+   }
+  },
+  {
+   "M": 64,
+   "N": 8,
+   "K": 108,
+   "auto": null,
+   "where": {
+    "ELF alexnet_small_checkpoint__shapes-low-tri_wide": [
+     "conv2d_3"
+    ]
+   }
+  },
+  {
+   "M": 64,
+   "N": 8,
+   "K": 72,
+   "auto": null,
+   "where": {
+    "ELF alexnet_small_checkpoint__shapes-low-tri_wide": [
+     "conv2d_4"
+    ]
+   }
+  },
+  {
+   "M": 1,
+   "N": 128,
+   "K": 128,
+   "auto": null,
+   "where": {
+    "ELF alexnet_small_checkpoint__shapes-low-tri_wide": [
+     "matmul",
+     "matmul_1"
+    ]
+   }
+  },
+  {
+   "M": 1,
+   "N": 4,
+   "K": 128,
+   "auto": null,
+   "where": {
+    "ELF alexnet_small_checkpoint__shapes-low-tri_wide": [
+     "matmul_2"
+    ]
+   }
+  }
+ ]
+}
