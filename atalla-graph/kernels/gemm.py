@@ -21,7 +21,10 @@ Two schedules are generated from the same DRAM layout (``_write_gemm_*`` in
 
 ``auto``
     Per-GEMM selection rule (:func:`auto_schedule`): ``weight_stationary`` when
-    it moves no more DMA bytes than ``double_buffer``, else ``double_buffer``.
+    the weight-tile pushes it saves are estimated to cost more cycles than the
+    C-tile DRAM round trips it adds, else ``double_buffer``.  The two cycle
+    costs are calibrated on atalla-sim (docs/gemm_schedule_cycle_study.md
+    section 9); with them the rule is ``M_tiles > 1``.
 
 ``double_buffer``
     Same loop order and the same arithmetic, but the C tile is resident in SP0
@@ -435,23 +438,49 @@ def gemm_traffic(M: int, N: int, K: int, schedule: str) -> dict:
     raise ValueError(schedule)
 
 
+# Calibration of ``auto_schedule`` (cycles, atalla-sim a7f2209, -O0, default machine
+# config, 46 shapes; least-squares fit in cycle_runs/sim_a7f2209_shapes/auto_fit.json,
+# docs/gemm_schedule_cycle_study.md section 9).  Refit with cycle_sim/analyze_shapes.py
+# if the kernels, the compiler flags or the simulator change.
+AUTO_PUSH_CYCLES = 2575.0        # one weight-tile fetch + 32 lw.vi, full-N tile
+AUTO_PUSH_PAD_ROW_CYCLES = 46.4  # extra per zero-padded weight row (tile_n < 32)
+AUTO_C_TRIP_CYCLES = 128.0       # one C tile DRAM load + store, fixed part
+AUTO_C_TRIP_ROW_CYCLES = 16.25   # ... per C row (tile_m)
+
+
+def schedule_cycle_delta(M: int, N: int, K: int) -> float:
+    """Estimated ``cycles(weight_stationary) - cycles(double_buffer)`` for one GEMM.
+
+    ``weight_stationary`` fetches and pushes each weight tile once per (ni, ki)
+    instead of once per (mi, ni, ki): it saves ``(Mt-1)*Nt*Kt`` pushes.  It gives
+    up C residency across K, which adds ``Mt*Nt*(Kt-1)`` C-tile round trips.
+    Negative means ``weight_stationary`` is estimated faster.
+    """
+    Mt, Nt, Kt, tm, tn, _tk = _tiles(M, N, K)
+    pushes_saved = (Mt - 1) * Nt * Kt
+    c_trips_added = Mt * Nt * (Kt - 1)
+    saved = pushes_saved * (AUTO_PUSH_CYCLES + AUTO_PUSH_PAD_ROW_CYCLES * (TILE - tn))
+    added = c_trips_added * (AUTO_C_TRIP_CYCLES + AUTO_C_TRIP_ROW_CYCLES * tm)
+    return added - saved
+
+
 def auto_schedule(M: int, N: int, K: int) -> str:
     """Per-GEMM selection rule between ``double_buffer`` and ``weight_stationary``.
 
-    ``weight_stationary`` saves ``(Mt-1)*Nt*Kt`` weight-tile fetches (bytes, SDMA and
-    32 ``lw.vi`` each) but gives up C residency across K (``2*Mt*Nt*(Kt-1)`` extra C
-    tile transfers).  Pick it iff ``Mt > 1`` and its DMA bytes (loaded + written)
-    do not exceed ``double_buffer``'s; ties go to ``weight_stationary`` because it
-    also retires fewer ``lw.vi``.  With ``Kt == 1`` this reduces to ``Mt > 1``.
+    Picks ``weight_stationary`` iff :func:`schedule_cycle_delta` is negative.  A
+    push costs about 2,575 cycles and a full C-tile round trip about 650, so the
+    saved pushes outweigh the added round trips whenever ``M_tiles > 1``
+    (``(Mt-1)*Kt*2575 > Mt*(Kt-1)*650`` for every ``Mt >= 2``), and with
+    ``M_tiles == 1`` nothing is saved and ``double_buffer`` is chosen.
+
+    Until 2026-11-29 the rule compared DMA bytes (``gemm_traffic``) instead of
+    cycles.  That picked ``double_buffer`` for every multi-M GEMM with
+    ``K_tiles > 1`` (64x64x64, AlexNetSmall's wider convolutions), where
+    ``double_buffer`` measured 9 to 32% more cycles than ``weight_stationary``:
+    bytes weigh a C-tile transfer like a weight tile, but a weight tile also
+    costs 32 ``lw.vi`` and their loop.
     """
-    Mt = math.ceil(M / TILE)
-    if Mt <= 1:
-        return "double_buffer"
-    ws = gemm_traffic(M, N, K, "weight_stationary")
-    db = gemm_traffic(M, N, K, "double_buffer")
-    if ws["bytes_loaded"] + ws["bytes_written"] <= db["bytes_loaded"] + db["bytes_written"]:
-        return "weight_stationary"
-    return "double_buffer"
+    return "weight_stationary" if schedule_cycle_delta(M, N, K) < 0 else "double_buffer"
 
 
 def _gemm_c_weight_stationary(M: int, N: int, K: int) -> str:
