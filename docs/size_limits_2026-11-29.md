@@ -18,7 +18,7 @@ The limitation this replaces: "Models are small: AlexNetSmall at scale 0.01; 32-
 | gpt2_block | N=32, D=32, hidden 128 (0.99 M FLOPs) | **N=64, D=768, hidden 3072** (GPT-2 Small width): cos 0.999991, rel-L2 0.0042; also N=256, D=256: cos 0.999995, rel-L2 0.0031 | 944 M; 485 M | 22,453,216; 12,625,874 | 27 s + 554 s; 20 s + 343 s | one attention head, one block type; host time (35,000 to 43,000 packets per CPU second) |
 | vit_micro | N=32, D=32 (0.64 M FLOPs) | **N=128, D=256**: cos 0.999982, rel-L2 0.0060 | 156 M | 4,189,834 | 17 s + 120 s | attention is host NumPy at every size (fused kernel only for 32x32); larger sizes not run |
 
-All 5 AlexNetSmall scales (0.125 to 1.0), all 12 + 2 `gpt2_block` points (32 to 256 tokens, width 32 to 768) and
+All 5 AlexNetSmall scales (0.125 to 1.0), all 12 + 3 `gpt2_block` points (32 to 1024 tokens, width 32 to 768; the 1024-token point is at width 32 and puts 1024-element softmax rows on the simulator) and
 all 12 `vit_micro` points (32 to 128 tokens, width 32 to 256) pass the unchanged strict gate, seed 42. Two
 `gpt2_block` stacks of two blocks pass (N=32 D=32 and N=64 D=64), and `gpt2_block` N=128 D=256 passes with GELU
 on the simulator (22 nodes on the simulator, 0 on the host).
@@ -164,11 +164,7 @@ Per point: one `bench/run_benchmark.py` run, seed 42, chained inputs, strict gat
 packetizer, default GEMM schedule. "Worst node" is the node with the largest rel-L2 against the PyTorch BF16
 reference with chained inputs; the gate is on the final output only. CPU seconds are user + system time of the
 run (compile = AtallaC to `.in` text including the DRAM image; sim = functional-simulator run). The run folders
-are under `out/size/` (not committed); the rows are in `docs/baselines-size-2026-11-29/`. The runs were made
-between 22:53 and 23:47 while the branch was still being edited, so each `config.json` records its own commit
-and dirty flag: every run includes the GEMM layout fix (f7cdaa1); the scale 0.125 and 0.25 runs predate the
-CPU-time fields, hence the dashes. Kernel code for these models did not change between those commits (dynamic
-packets of `gpt2_block` 32x32 and `alexnet_small` 0.25 equal the pre-fix values).
+are under `out/size/` (not committed); the rows are in `docs/baselines-size-2026-11-29/`.
 
 Before the fixes, same command on the same branch point (6b9a8fe), for comparison:
 
@@ -197,6 +193,7 @@ Before the fixes, same command on the same branch point (6b9a8fe), for compariso
 | 128 | 128 | 512 | PASS | 0.999996 | 0.0029 | 0.0068 | mul (0.0085) | 61,021,551 | 1,791,986 | 6,775,040 / 2,359,296 | 21 / 1 / 7 | 16 / 48 | 203 |
 | 128 | 256 | 1024 | PASS | 0.999995 | 0.0032 | 0.0074 | add_8 (0.0102) | 225,090,494 | 5,840,162 | 22,921,472 / 7,766,016 | 21 / 1 / 7 | 19 / 165 | 461 |
 | 256 | 256 | 1024 | PASS | 0.999995 | 0.0031 | 0.0074 | add_8 (0.0101) | 484,969,214 | 12,625,874 | 49,349,120 / 16,777,216 | 21 / 1 / 7 | 20 / 343 | 579 |
+| 1024 | 32 | 128 | PASS | 0.999997 | 0.0025 | 0.0067 | mul (0.0074) | 176,747,676 | 9,691,058 | 27,682,816 / 12,124,160 | 21 / 1 / 7 | 31 / 266 | 496 |
 
 **vit_micro** (single run per point, seed 42; E / N / P = nodes on the simulator / on host NumPy / layout passthrough)
 
