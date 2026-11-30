@@ -170,7 +170,7 @@ sec("Introduction");
     { text: "AI Hardware, Software Benchmarking", options: { breakLine: true } },
     { text: "Design Review, December 1, 2026" },
   ], { placeholder: "body" });
-  s.addNotes("Slot: Tuesday Dec 1, 5:14-5:34 PM, MRGN 129. 15-17 minutes plus questions. Robert: slides 1-12 and 16-17. Vihaan: slides 13-15.");
+  s.addNotes("Slot: Tuesday Dec 1, 5:14-5:34 PM, MRGN 129. 15-17 minutes plus questions. Robert: slides 1-12 and 16-18. Vihaan: slides 13-15.");
 }
 {
   const s = content("Introduction and Background", "Robert, 1 min. Terms, once: the systolic array is Atalla's 32x32 grid of multiply-accumulate cells; scratchpads are small on-chip memories that feed it; a tile is one 32x32 block of a matrix. Our proposal had three threads: a benchmarking harness, scheduling strategies, and a graph compiler redesigned around MLIR.");
@@ -397,17 +397,17 @@ sec("MLIR graph compiler");
 
 sec("Wrap-up");
 {
-  const s = content("Current Progress", "Robert, 1 min. Rows are the three threads of our proposal plus its model set and its stated future work; the proposal named cycle-accurate simulation as future integration and we reached it this semester. Status doc: 14 of 24 detailed requirements delivered, 5 partial, 5 not, with the final integration branch merged. Limits: cycle counts come from the simulator and RTL takes about 30% more cycles; large models pass on the functional simulator only; schedule gains are measured per matrix multiply, not yet on whole-model cycles; one attention head, 32x32 images, random weights; no energy or CPU/GPU comparison.");
-  table(s, ["What we proposed", "Status", "Main limit"], [
-    ["Benchmarking harness with fixed baselines", "Done", "Per-layer numbers are simulator counts"],
-    ["Model set: AlexNet, ViT Micro, GPT-2 blocks", "Done: 7 models match PyTorch", "Large sizes on one simulator only"],
-    ["Scheduling strategies vs the baseline", "Partial: up to 39% fewer cycles per multiply", "Not yet measured on whole models"],
-    ["Graph compiler redesigned around MLIR", "Partial: MLP end to end", "10 of 105 operations"],
-    ["Cycle-accurate simulation (listed as future work)", "Done early: 7 models", "RTL takes about 30% more cycles"],
-  ], { colW: [3.6, 2.8, 2.6], rowH: 0.5, fontSize: 13 });
+  const s = content("Current Limitations", "Robert, 1 min. Be direct about these. Cycle counts: on the same AlexNetSmall program the integration team's RTL run takes about 30% more cycles than the simulator, and we have not reproduced the RTL run. Sizes: full-scale AlexNetSmall and a GPT-2 block at width 768 pass on the functional simulator; a cycle-simulator run at those sizes is estimated at hours to days. Schedules: the 39% and 14% are per matrix multiply; the whole-model effect is an estimate (about 34% of AlexNetSmall's matrix-multiply cycles). No energy or CPU/GPU comparison.");
+  bullets(s, [
+    "Cycle counts come from the simulator; RTL takes about 30% more cycles, cause unknown",
+    "Large models are verified on the functional simulator only",
+    "Schedule gains are measured per matrix multiply, not yet on whole models",
+    "Small configurations: one attention head, 32x32 images, random weights",
+    "MLIR compiler: small MLPs end to end; 10 of 105 operations lowered",
+  ], { fontSize: 18 });
 }
 {
-  const s = content("Next Steps and Timeline", "Robert, 1 min. Spring plan is a proposal; confirm owners with Vihaan. Exit criteria: RTL gap explained to within 5%; AlexNetSmall whole-model cycles reduced by scheduling the patch unrolling; one whole model compiled by the MLIR path and run on atalla-sim. The first item depends on the RTL team for a Verilator setup or access to their CI logs. December: merge the wrap-up branch and upstream the transformer kernels.");
+  const s = content("Future Work and Timeline", "Robert, 1 min. Spring plan is a proposal; confirm owners with Vihaan. Exit criteria: RTL gap explained to within 5%; AlexNetSmall whole-model cycles reduced by scheduling the patch unrolling; one whole model compiled by the MLIR path and run on atalla-sim. The first item depends on the RTL team for a Verilator setup or access to their CI logs. December: merge the wrap-up branch and upstream the transformer kernels.");
   const steps = [
     ["Sep-Oct", "Harness, baselines, schedules (Robert). MLIR backend (Vihaan).", "done"],
     ["Nov", "Cycle study, 7 models with cycles, RTL cross-check.", "now"],
@@ -427,6 +427,16 @@ sec("Wrap-up");
   note(s, "Filled = done. Open = proposed for spring.", 4.5);
 }
 {
+  const s = content("Conclusion", "Robert, 45 s. Measured against our proposal: the harness and model set are done; scheduling is partly done (per multiply, with the selector in the compiler); the MLIR redesign runs its first models; and cycle-accurate simulation, which the proposal listed as future work, is done for all seven models. Status doc: 14 of 24 detailed requirements delivered, 5 partial, 5 not, with the final integration branch merged. Table version is in the appendix.");
+  bullets(s, [
+    "Harness: 7 models run end to end and match PyTorch, with one reproducible command",
+    "Cycle-accurate results for all 7 models, a semester ahead of our proposal",
+    "Scheduling: up to 39% fewer cycles per matrix multiply; the compiler now picks per shape",
+    "Main finding: time goes to preparing data, not to the array",
+    "MLIR compiler runs its first models end to end, 8x faster with accelerator kernels",
+  ], { fontSize: 18 });
+}
+{
   const s = pres.addSlide({ masterName: "CLOSING", sectionTitle: section });
   s.addText("Questions?", { placeholder: "title" });
   s.addText("Robert Zhang, Vihaan Chinthakindi", { placeholder: "body" });
@@ -434,6 +444,16 @@ sec("Wrap-up");
 
 // ================================================================ APPENDIX
 sec("Appendix");
+{
+  const s = content("Progress against our proposal (appendix)", "Robert, 1 min. Rows are the three threads of our proposal plus its model set and its stated future work; the proposal named cycle-accurate simulation as future integration and we reached it this semester. Status doc: 14 of 24 detailed requirements delivered, 5 partial, 5 not, with the final integration branch merged. Limits: cycle counts come from the simulator and RTL takes about 30% more cycles; large models pass on the functional simulator only; schedule gains are measured per matrix multiply, not yet on whole-model cycles; one attention head, 32x32 images, random weights; no energy or CPU/GPU comparison.");
+  table(s, ["What we proposed", "Status", "Main limit"], [
+    ["Benchmarking harness with fixed baselines", "Done", "Per-layer numbers are simulator counts"],
+    ["Model set: AlexNet, ViT Micro, GPT-2 blocks", "Done: 7 models match PyTorch", "Large sizes on one simulator only"],
+    ["Scheduling strategies vs the baseline", "Partial: up to 39% fewer cycles per multiply", "Not yet measured on whole models"],
+    ["Graph compiler redesigned around MLIR", "Partial: MLP end to end", "10 of 105 operations"],
+    ["Cycle-accurate simulation (listed as future work)", "Done early: 7 models", "RTL takes about 30% more cycles"],
+  ], { colW: [3.6, 2.8, 2.6], rowH: 0.5, fontSize: 13 });
+}
 {
   const s = content("Harness: output of one run (appendix)", "Robert, 1 min. The right side is real output from one run of the GPT-2 block, trimmed. Strict thresholds: cosine at least 0.999, relative error at most 0.02 on the final output, and zero packets that break the RTL packet rules. Every result is stored with its seed, settings and git versions, so two runs can be compared fairly.");
   bullets(s, [
