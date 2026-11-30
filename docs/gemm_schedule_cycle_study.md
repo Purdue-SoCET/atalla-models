@@ -417,3 +417,60 @@ new rule agree.
   bit-identical output on the functional sim for every program. The compiler packetizer's images have no
   illegal packet rows; every legacy image has some (14 or 15 of about 270 rows for 1x32x32). The `-O0`
   images atalla-sim ran all pass the legality audit.
+
+### 9.7 Additional measurements and checks
+
+**One model measured on the functional sim with the new rule** (counts, not cycles). `alexnet_small --scale
+0.125` is the one model whose `auto` choices change. `bench/run_benchmark.py`, validate mode, chained inputs,
+seed 42, legacy packetizer, compiler a9f5d529, functional sim d3bff9d, tree = 0cf6108's `gemm.py`; all four
+runs pass the strict gate with final cosine 0.9999802 (`cycle_runs/sim_a7f2209_shapes/model_runs_functional.json`):
+
+| schedule | dynamic packets | vs baseline | retired instructions |
+|---|---:|---:|---:|
+| baseline | 581,054 | | 681,163 |
+| double_buffer | 518,062 | -10.8% | 615,441 |
+| weight_stationary | 478,842 | -17.6% | 568,574 |
+| auto (cycle rule) | 464,922 | -20.0% | 554,654 |
+
+The byte rule was not run at this scale. Its choices (weight_stationary for conv1, double_buffer elsewhere) add
+up to 492,518 dynamic packets (-15.2%) when the per-layer packets of the two runs above are combined; that
+figure is derived, not measured. With the new rule `auto` reproduces the committed `sched-auto` baselines
+exactly at the baseline configs: alexnet_small @0.01 60,056 dynamic packets and gpt2_block 48,708
+(`docs/baselines-2026-11-29/DELTA.md` section 2).
+
+**Checks over the 828 atalla-sim runs** (`summary.json`):
+
+- Every run exited 0. All 690 `-O0` outputs match NumPy (lowest cosine 0.99998, on 1x10x512) and are
+  bit-identical across schedules and machine configs for each shape. `--check` reports no dependency finding
+  in any of them.
+- `-O2`: the 16 shapes on which `double_buffer` is wrong are exactly the 16 with `N < 32` (the weight fetch
+  that zero-pads a partial N tile); it is correct on all 30 shapes with `N >= 32`.
+- Scratchpad DRAM bytes equal `gemm_traffic()` in 540 of the 690 `-O0` runs. The other 150 are shapes whose
+  tile rows are not a multiple of the 8-byte DRAM burst, where atalla-sim counts whole bursts (1x10x40
+  double_buffer: 1,584 against 1,576, one 20-byte C row loaded and stored as 24). On the functional sim the
+  bytes equal the model in all 276 packetizer runs.
+- Cycles follow tile counts, not exact dimensions, once a dimension exceeds one tile: 33x33x33 and 64x64x64
+  cost the same 75,375 / 70,677 / 62,641 cycles, because the kernel always processes whole 32-row tiles.
+- Packetizers, in numbers: legacy images have 14 to 18 violating rows of 268 to 310 (all "ALU.S slots > 1");
+  compiler-packetizer images 0 of 439 to 518 rows. On the functional sim the compiler packetizer executes
+  2.4 to 4.1 times as many dynamic packets as the legacy one for the same retired instructions (the count
+  includes all-NOP rows).
+
+**Generator fix found by this run.** `gen_gemm.py` wrote the padded A image as `a.npy` and the unpadded
+operand as `A.npy`. On a case-insensitive filesystem (macOS default) these are one file, so every program
+with K not a multiple of 32 read A at the wrong row stride: row 0 was right and the rest wrong (256x1x9:
+cosine -0.06 on atalla-sim, while the functional-sim child, which reads `A.npy`, was correct). The images
+are now `a_pad.npy` / `wt_pad.npy` (bd4bf11) and the matrix above was run after the fix. Sections 1, 7 and 8
+used K = 32 and 128 and were not affected.
+
+**Cost.** 5.9 hours of summed simulator wall time, 4 processes in parallel: about 80 minutes for the 138
+fixed-schedule programs (5 runs each); the 46 `auto` programs (3 runs each) started as slots freed and
+finished 9 minutes later. atalla-sim ran at
+4,000 to 9,000 cycles per second per process (numpy fallback).
+
+**Not done.** No whole-model cycle run and no RTL run. No `-O2` schedule comparison (only `double_buffer`
+compiles correctly, and only for `N >= 32`). Ramulator and the AXI bus were not used (fixed 6-cycle DRAM). The
+ELF-only shapes were simulated as `gemm.py` programs of the same logical shape; the ELF models themselves run
+atalla-kernels' conv and matmul kernels, to which `ATALLA_GEMM_SCHEDULE` does not apply. `vit_micro`'s fused
+attention (`atalla_sdpa`) is not a `gemm.py` program and is not in the matrix. Schedule mode
+(`--mode schedule`) pads M and N to whole tiles before calling `gemm_c`; its shapes were not listed separately.
