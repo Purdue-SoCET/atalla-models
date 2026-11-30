@@ -15,10 +15,10 @@ The limitation this replaces: "Models are small: AlexNetSmall at scale 0.01; 32-
 | Model | Size in the baselines | Largest size that passes strict here | FLOPs | Dynamic packets | Functional-sim CPU time (compile + sim) | What stops the next step |
 |---|---|---|---|---|---|---|
 | alexnet_small | scale 0.01 (3.1 M FLOPs) | **scale 1.0** (full channel counts, 4096-wide classifier): cos 0.999965, rel-L2 0.0085 | 419 M | 27,961,434 | 68 s + 650 s | 32x32 input fixed in the model; BF16 accumulation already 0.021 to 0.024 at the 4096-wide layers; a 4096x4096 layer is a 319 MB image |
-| gpt2_block | N=32, D=32, hidden 128 (0.99 M FLOPs) | **N=64, D=768, hidden 3072** (GPT-2 Small width): cos 0.999991, rel-L2 0.0042; also N=256, D=256: cos 0.999995, rel-L2 0.0031 | 944 M; 485 M | 22,453,216; 12,625,874 | 27 s + 554 s; 20 s + 343 s | one attention head, one block type; host time (35,000 to 43,000 packets per CPU second) |
+| gpt2_block | N=32, D=32, hidden 128 (0.99 M FLOPs) | **N=128, D=768, hidden 3072** (GPT-2 Small width, one head): cos 0.999992, rel-L2 0.0040; also N=256, D=256 (cos 0.999995) and N=1024, D=32 (cos 0.999997) | 1,914 M; 485 M; 177 M | 45,533,668; 12,625,874; 9,691,058 | 32 s + 1120 s; 20 s + 343 s; 31 s + 266 s | one attention head, one block type; host time (35,000 to 43,000 packets per CPU second) |
 | vit_micro | N=32, D=32 (0.64 M FLOPs) | **N=128, D=256**: cos 0.999982, rel-L2 0.0060 | 156 M | 4,189,834 | 17 s + 120 s | attention is host NumPy at every size (fused kernel only for 32x32); larger sizes not run |
 
-All 5 AlexNetSmall scales (0.125 to 1.0), all 12 + 3 `gpt2_block` points (32 to 1024 tokens, width 32 to 768; the 1024-token point is at width 32 and puts 1024-element softmax rows on the simulator) and
+All 5 AlexNetSmall scales (0.125 to 1.0), all 12 + 4 `gpt2_block` points (32 to 1024 tokens, width 32 to 768; the 1024-token point is at width 32 and puts 1024-element softmax rows on the simulator) and
 all 12 `vit_micro` points (32 to 128 tokens, width 32 to 256) pass the unchanged strict gate, seed 42. Two
 `gpt2_block` stacks of two blocks pass (N=32 D=32 and N=64 D=64), and `gpt2_block` N=128 D=256 passes with GELU
 on the simulator (22 nodes on the simulator, 0 on the host).
@@ -192,6 +192,7 @@ Before the fixes, same command on the same branch point (6b9a8fe), for compariso
 | 128 | 64 | 256 | PASS | 0.999996 | 0.0027 | 0.0082 | matmul (0.0077) | 17,698,823 | 649,178 | 2,277,632 / 835,584 | 21 / 1 / 7 | 16 / 18 | 104 |
 | 128 | 128 | 512 | PASS | 0.999996 | 0.0029 | 0.0068 | mul (0.0085) | 61,021,551 | 1,791,986 | 6,775,040 / 2,359,296 | 21 / 1 / 7 | 16 / 48 | 203 |
 | 128 | 256 | 1024 | PASS | 0.999995 | 0.0032 | 0.0074 | add_8 (0.0102) | 225,090,494 | 5,840,162 | 22,921,472 / 7,766,016 | 21 / 1 / 7 | 19 / 165 | 461 |
+| 128 | 768 | 3072 | PASS | 0.999992 | 0.0040 | 0.0069 | matmul_7 (0.0152) | 1,913,681,408 | 45,533,668 | 182,862,080 / 60,850,176 | 21 / 1 / 7 | 32 / 1,120 | 1,750 |
 | 256 | 256 | 1024 | PASS | 0.999995 | 0.0031 | 0.0074 | add_8 (0.0101) | 484,969,214 | 12,625,874 | 49,349,120 / 16,777,216 | 21 / 1 / 7 | 20 / 343 | 579 |
 | 1024 | 32 | 128 | PASS | 0.999997 | 0.0025 | 0.0067 | mul (0.0074) | 176,747,676 | 9,691,058 | 27,682,816 / 12,124,160 | 21 / 1 / 7 | 31 / 266 | 496 |
 
@@ -243,9 +244,11 @@ Before the fixes, same command on the same branch point (6b9a8fe), for compariso
 | gpt2_block N=128 D=256 | compiler | PASS | 0.999995 | 0.0032 | 6,766 (1.75x) | 20,729,780 (3.55x) | 7,143,107 | 17.0% / 8.6% | 228 |
 | vit_micro N=128 D=256 | legacy (default) | PASS | 0.999982 | 0.0060 | 3,405 | 4,189,834 | 5,127,332 | 29.4% / 30.6% | 120 |
 | vit_micro N=128 D=256 | compiler | PASS | 0.999982 | 0.0060 | 5,810 (1.71x) | 14,749,974 (3.52x) | 5,127,863 | 17.3% / 8.7% | 167 |
+| alexnet_small scale 1.0 | legacy (default) | PASS | 0.999965 | 0.0085 | 3,631 | 27,961,434 | 32,542,673 | 29.4% / 29.1% | 650 |
+| alexnet_small scale 1.0 | compiler | PASS | 0.999965 | 0.0085 | 6,169 (1.70x) | 82,919,890 (2.97x) | 32,542,694 | 17.4% / 9.8% | 923 |
 <!-- LEGAL-ROWS -->
 
-The cosine is identical to all printed digits and retired instructions differ by 0.01%: the two packetizers
+The cosine is identical to all printed digits in each pair and retired instructions differ by at most 0.01%: the two packetizers
 run the same instructions in a different packing.
 
 **Cycle-simulation estimate (not run).** Two measured inputs:
@@ -264,15 +267,15 @@ Multiplying compiler-packetizer dynamic packets by 5.25 and dividing by the thro
 |---|---|---|---|
 | gpt2_block N=128 D=256 | 20,729,780 (measured) | about 109 M | about 5.3 CPU hours; 15 to 19 hours wall at the loaded rates above |
 | vit_micro N=128 D=256 | 14,749,974 (measured) | about 77 M | about 3.8 CPU hours; 11 to 14 hours wall at the loaded rates above |
-| alexnet_small scale 1.0 | about 98 M (not measured: legacy 27,961,434 x 3.5, the ratio of the two rows above) | about 514 M | about 25 CPU hours; 3.0 to 3.8 days wall |
-| gpt2_block N=64 D=768 | about 79 M (not measured: legacy 22,453,216 x 3.5, the ratio of the two rows above) | about 413 M | about 20 CPU hours; 2.4 to 3.0 days wall |
+| alexnet_small scale 1.0 | 82,919,890 (measured) | about 435 M | about 21 CPU hours; 2.6 to 3.2 days wall |
+| gpt2_block N=128 D=768 | about 159 M (not measured: legacy 45,533,668 x 3.5, the ratio of the transformer rows above) | about 837 M | about 41 CPU hours; 5.0 to 6.2 days wall |
 <!-- CYCLE-ROWS -->
 
 These are order-of-magnitude figures: the 5.25 ratio comes from one single-GEMM program, other kernels
 (softmax, layer norm, element-wise) have different stall profiles, and atalla-sim needs its own image format
 (the `.in` files here do not run on it as emitted; `docs/crossref/README.md`). The practical reading is that a
 cycle-accurate run of the largest configurations is an overnight-to-multi-day job per model on this simulator,
-against 3 to 11 CPU minutes on the functional simulator.
+against 2 to 25 CPU minutes on the functional simulator.
 <!-- LEGAL-END -->
 
 ## 6. What stops the next step
@@ -280,7 +283,7 @@ against 3 to 11 CPU minutes on the functional simulator.
 | Model | Largest strict-passing size here | Next step | What stops it |
 |---|---|---|---|
 | alexnet_small | scale 1.0 (64-192-384-256-256 channels, 4096-wide classifier), 419 M FLOPs | wider than 1.0, or an input larger than 32x32 | Input size and classifier geometry are fixed in the model definition (limiter 11). Per-layer BF16 accumulation is already 0.021 to 0.024 at the 4096-wide layers (section 3). Host cost: a 4096x4096 layer is a 319 MB image and about 240 CPU seconds; an 8192-wide one would be four times that. Not run |
-| gpt2_block | N = 64, D = 768, hidden 3072 (GPT-2 Small width, one head, one block), 944 M FLOPs; and N = 256, D = 256, 485 M FLOPs | GPT-2 Small geometry in full (12 heads, 12 blocks, up to 1024 tokens) | One head only (limiter 11). Width and tokens are no longer the limit: the wide-row softmax covers up to 1024 tokens. Host time grows with packets at 35,000 to 43,000 packets per CPU second |
+| gpt2_block | N = 128, D = 768, hidden 3072 (GPT-2 Small width, one head, one block), 1,914 M FLOPs; also N = 256, D = 256 and N = 1024, D = 32 | GPT-2 Small geometry in full (12 heads, 12 blocks, up to 1024 tokens) | One head only (limiter 11). Width and tokens are no longer the limit: the wide-row softmax covers up to 1024 tokens. Host time grows with packets at 35,000 to 43,000 packets per CPU second |
 | vit_micro | N = 128, D = 256 | attention on the simulator at these sizes | The fused attention kernel exists for N = D = 32 only, so `atalla_sdpa` is host NumPy at every size (2 host nodes, as in the 32x32 baseline). `gpt2_block` runs the same attention arithmetic on the simulator as separate matmul / mul / add / softmax nodes |
 
 ## 7. Reproduce
