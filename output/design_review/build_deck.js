@@ -152,28 +152,77 @@ function hbars(s, o) {
     s.addText(vlabel, { x: x + labelW + bw + 0.08, y: yy, w: 1.2, h: rowH * 0.7, fontSize: 12, bold: true, color: C.text1, valign: "middle", margin: 0, isTextBox: true, objectName: `Value ${lab}` });
   });
 }
-// Corner tag saying which simulator a slide's numbers come from.
+// Corner tag saying where a slide's numbers come from.
 function tag(s, kind) {
-  const f = kind === "functional" ? ["Functional simulator: counts", HEX.blue] : ["Cycle simulator: cycles", HEX.orange];
+  const f = { functional: ["Functional simulator: counts", HEX.blue], cycle: ["Cycle simulator: cycles", HEX.orange], rtl: ["RTL and cycle simulator", HEX.pink] }[kind];
   s.addShape(pres.ShapeType.roundRect, { x: 7.0, y: 0.1, w: 2.5, h: 0.28, rectRadius: 0.05, fill: { color: f[1] }, line: { color: HEX.edge, width: 0.5 }, objectName: "Simulator tag" });
   s.addText(f[0], { x: 7.0, y: 0.1, w: 2.5, h: 0.28, fontSize: 10, bold: true, color: HEX.ink, align: "center", valign: "middle", margin: 0, isTextBox: true, objectName: "Simulator tag text" });
 }
+// Grouped vertical bars with a value formatter (negative values drawn as a sliver at zero).
+function vbars(s, o) {
+  const { x, y, w, h, cats, series, colors, max, step, unit } = o;
+  const fmt = o.fmt || ((v) => `${Math.round(v)}${unit}`);
+  const axW = 0.45, plotX = x + axW, plotW = w - axW, plotH = h - 0.5;
+  for (let v = 0; v <= max; v += step) {
+    const yy = y + plotH - (v / max) * plotH;
+    s.addShape(pres.ShapeType.line, { x: plotX, y: yy, w: plotW, h: 0, line: { color: v === 0 ? HEX.edge : HEX.grid, width: v === 0 ? 1 : 0.5 }, objectName: `Grid ${v}` });
+    s.addText(`${v}${unit}`, { x, y: yy - 0.1, w: axW - 0.06, h: 0.2, fontSize: 9, color: HEX.muted, align: "right", margin: 0, isTextBox: true, objectName: `Axis ${v}` });
+  }
+  const gw = plotW / cats.length, bw = (gw * 0.72) / series.length;
+  cats.forEach((c, i) => {
+    series.forEach((se, k) => {
+      const v = se.values[i], bh = Math.max((Math.max(v, 0) / max) * plotH, 0.015);
+      const bx = plotX + i * gw + gw * 0.14 + k * bw;
+      s.addShape(pres.ShapeType.rect, { x: bx, y: y + plotH - bh, w: bw - 0.02, h: bh, fill: { color: colors[k] }, line: { color: colors[k], width: 0 }, objectName: `Bar ${c[0]} ${c[1]} ${se.name}` });
+      if (v >= (o.labelMin ?? -100)) s.addText(fmt(v), { x: bx - 0.17, y: y + plotH - bh - 0.2, w: bw + 0.32, h: 0.2, fontSize: 8.5, color: C.text1, align: "center", margin: 0, isTextBox: true, objectName: `Value ${c[0]} ${se.name}` });
+    });
+    s.addText([{ text: c[0], options: { bold: true, breakLine: true } }, { text: c[1] }], { x: plotX + i * gw - 0.03, y: y + plotH + 0.05, w: gw + 0.06, h: 0.42, fontSize: 8.5, color: C.text1, align: "center", valign: "top", margin: 0, isTextBox: true, objectName: `Cat ${c[0]} ${c[1]}` });
+  });
+}
+function code(s, lines, x, y, w, h, o = {}) {
+  s.addShape(pres.ShapeType.rect, { x, y, w, h, fill: { color: "F3F3F3" }, line: { color: HEX.border, width: 0.75 }, objectName: o.name ?? "Code" });
+  s.addText(lines.map((t, i) => ({ text: t, options: { breakLine: i < lines.length - 1 } })), { x: x + 0.1, y: y + 0.08, w: w - 0.2, h: h - 0.16, fontFace: "Courier New", fontSize: o.fontSize ?? 10.5, color: HEX.ink, margin: 0, valign: "top", isTextBox: true, objectName: `${o.name ?? "Code"} text` });
+}
 const P = DATA.pending || {};
+
+// RTL runs (Verilator 5.028, FA26_integration_memory @ 40b7fcd9) against atalla-sim a7f2209 default.
+// sim_rf = atalla-sim plus our opt-in model of the RTL's SRAM register-file read and D$ latency 2 (not upstream).
+const RTL = [
+  // label, RTL, sim, gap%, sim_rf gap%, correctness on RTL
+  ["p1 add", 734, 619, 18.6, 7.8, "golden pass"],
+  ["p2 maxpool", 1756, 1433, 22.5, 11.1, "golden pass"],
+  ["p3 layernorm", 1607, 1586, 1.3, -1.1, "golden FAIL (sqrt, 1%)"],
+  ["p4 conv", 1317, 1113, 18.3, 11.6, "golden pass"],
+  ["p5 gemm", 7567, 6302, 20.1, 9.8, "golden pass"],
+  ["p6 relu", 839, 709, 18.3, 7.4, "golden pass"],
+  ["p7 softmax", 1200, 1193, 0.6, -6.2, "golden pass"],
+  ["p8 gelu", 1594, 1358, 17.4, 4.9, "golden pass"],
+  ["basic (MLP)", 40823, 35643, 14.5, 3.6, "bit-exact vs functional sim"],
+  ["LayerNorm smoke", 14072, 12652, 11.2, 3.6, "PyTorch pass"],
+  ["GPT-2 MLP", 113075, 92951, 21.7, 7.0, "PyTorch 7 of 7"],
+  ["GPT-2 attention", 80566, 73411, 9.7, -0.5, "PyTorch 13 of 14 (as sim)"],
+  ["GPT-2 block", 193684, 166597, 16.3, 3.7, "PyTorch 19 of 21"],
+  ["ViT Micro", 163200, 142085, 14.9, 3.0, "PyTorch 23 of 24 (as sim)"],
+  ["AlexNetSmall, random", 6058305, 4651265, 30.3, 3.9, "22 of 22 layers"],
+  ["AlexNetSmall, trained", 9703180, 7370962, 31.6, 5.1, "bit-exact, predicts triangle"],
+];
+const n0 = (v) => v.toLocaleString("en-US");
+const pct = (v) => `${v > 0 ? "+" : ""}${v.toFixed(1)}%`;
 
 // ================================================================ MAIN DECK
 sec("Introduction");
 {
   const s = pres.addSlide({ masterName: "TITLE", sectionTitle: section });
-  s.addText("Benchmarking and Graph Compilation for PyTorch Models on Atalla", { placeholder: "title" });
+  s.addText("Software Benchmarking and Graph Compilation for Models on Atalla", { placeholder: "title" });
   s.addText([
+    { text: "AI Hardware Senior Design", options: { breakLine: true } },
     { text: "Robert Zhang, Vihaan Chinthakindi", options: { breakLine: true } },
-    { text: "AI Hardware, Software Benchmarking", options: { breakLine: true } },
-    { text: "Design Review, December 1, 2026" },
+    { text: "12/2/2026" },
   ], { placeholder: "body" });
-  s.addNotes("Slot: Tuesday Dec 1, 5:14-5:34 PM, MRGN 129. 15-17 minutes plus questions. Robert: slides 1-12 and 16-18. Vihaan: slides 13-15.");
+  s.addNotes("15-17 minutes plus questions. Robert: slides 2-10 and 15-17 (about 12 min). Vihaan: slides 11-14 (about 4 min). Integration and the compiler team present the same day: Integration shows the chip and AlexNet on RTL; the compiler team shows AtallaCC and its packetizer. We are the layer that runs whole models through both and measures them.");
 }
 {
-  const s = content("Introduction and Background", "Robert, 1 min. Terms, once: the systolic array is Atalla's 32x32 grid of multiply-accumulate cells; scratchpads are small on-chip memories that feed it; a tile is one 32x32 block of a matrix. Our proposal had three threads: a benchmarking harness, scheduling strategies, and a graph compiler redesigned around MLIR.");
+  const s = content("Introduction and Background", "Robert, 45 s. Integration has just shown the chip running AlexNetSmall on RTL; we measure what programs cost on it. Terms, once: the systolic array is Atalla's 32x32 grid of multiply-accumulate cells; scratchpads are small on-chip memories that feed it; a tile is one 32x32 block of a matrix. Our proposal had three threads: a benchmarking harness, scheduling strategies, and a graph compiler redesigned around MLIR.");
   bullets(s, [
     "Atalla's 32x32 systolic array only computes on data already moved on chip",
     "Software decides what moves from DRAM to the scratchpads, and when",
@@ -189,197 +238,234 @@ sec("Introduction");
   text(s, "software schedules every move", 3.0, y + h + 0.05, 4.4, 0.25, { fontSize: 11, italic: true, color: HEX.muted, align: "center", name: "Move caption" });
 }
 {
-  const s = content("System Overview", "Robert, 1 min. Green boxes are ours. Two ways to build a model: our graph compiler emits one small program per layer (best for per-layer counts and schedule experiments); the shared ELF path (atalla-inference plus atalla-kernels) links one program per model and is what runs on RTL. Three places to run: the functional simulator counts instructions and bytes; atalla-sim is cycle-accurate; RTL is the ground truth and is run by the integration team, not by us.");
-  const y = 1.35, h = 0.7, w = 1.5, gap = 0.35;
-  box(s, M, y + 0.5, w, h, "PyTorch model", { fill: HEX.lav });
-  arrow(s, M + w + 0.04, y + 0.5 + h / 2, gap - 0.08);
-  const x2 = M + w + gap;
-  box(s, x2, y, 2.1, h, "Graph compiler: one program per layer", { fill: HEX.green, fontSize: 11 });
-  box(s, x2, y + 1.0, 2.1, h, "ELF path: one program per model", { fill: HEX.blue, fontSize: 11 });
-  const x3 = x2 + 2.1 + gap;
-  arrow(s, x2 + 2.14, y + 0.5 + h / 2, gap - 0.08);
-  box(s, x3, y + 0.5, 1.25, h, "AtallaCC compiler", { fill: HEX.yellow, fontSize: 11 });
-  const x4 = x3 + 1.25 + gap;
-  arrow(s, x3 + 1.29, y + 0.5 + h / 2, gap - 0.08);
-  [["Functional simulator", "counts"], ["atalla-sim", "cycles"], ["RTL", "ground truth"]].forEach(([n, what], i) => {
-    const yy = y - 0.1 + i * 0.66;
-    box(s, x4, yy, 1.5, 0.54, n, { fill: HEX.pink, fontSize: 11 });
-    text(s, what, x4 + 1.56, yy, 9.5 - (x4 + 1.56), 0.54, { fontSize: 11, color: HEX.muted, valign: "middle", name: `Target ${n}` });
-  });
-  box(s, M, 3.45, W, 0.45, "Benchmark harness: one command, per-layer check against PyTorch, metrics from every target", { fill: HEX.green, fontSize: 12 });
-  box(s, x2 - 0.2, 4.05, 2.5, 0.4, "MLIR graph compiler (in progress)", { fill: HEX.green, fontSize: 11 });
-  legend(s, M, 4.75, [["built by our team", HEX.green], ["shared with other teams", HEX.blue]]);
+  const s = content("System Overview: Files, Formats and Checks", [
+    "Robert, 1.5 min. Walk the three rows left to right; colour is the owner.",
+    "Graph path (ours, top): model.py is traced by torch.fx into a graph, one node per operation. For each node we pick a kernel and, for matrix multiplies, a tile schedule (auto: weight_stationary when the rows span more than one 32x32 tile, otherwise double_buffer). Our emitters write one AtallaC .c file per layer. The compiler team's AtallaCC turns it into assembly, packs it into VLIW packets and writes a packet image (.in). Check 1: every packet is audited against the RTL packet rules; any violation fails the run. The functional simulator executes it. Check 2: every layer is compared with PyTorch, and the run fails unless the final output has cosine at least 0.999 and relative L2 error at most 0.02. Results go to a JSON summary with seed, settings and commit hashes.",
+    "ELF path (shared, middle): atalla-inference (Seth Baird) holds each model as C calls into atalla-kernels; we added the transformer kernels (layer norm, softmax, GELU, run-time matmul). AtallaCC links one .elf per model. That ELF runs on atalla-sim for cycles and stall breakdowns, and, after elf2mem.py adds a 2-packet boot stub and writes a .hex, on the RTL in Verilator, which prints 'Halted and flushed after N cycles' and dumps DRAM for Integration's checkers. The Training team loads ELFs a third way (elf_to_hex.py, meminit.hex, AHB host drivers); not used for our numbers.",
+    "MLIR path (Vihaan, bottom): exports from PyTorch, JAX or TensorFlow come in as Linalg IR; atalla-graph normalises, bufferises, selects kernels and plans memory, and emits a C schedule of kernel calls, which AtallaCC compiles like everything else.",
+    "Result slides carry a corner tag for where the numbers come from: blue is the functional simulator (instruction and packet counts, no time), orange is atalla-sim (cycles), pink is RTL.",
+  ].join("\n\n"));
+  const w = 1.33, g = 0.2, X = (i) => M + i * (w + g);
+  const rowTitle = (t, y) => text(s, t, M, y, W, 0.22, { fontSize: 11, bold: true, color: C.text2, name: `Row ${t}` });
+  const cap = (i, y, t, span = 1) => text(s, t, X(i), y, w * span + g * (span - 1), 0.4, { fontSize: 8.5, italic: true, color: HEX.muted, align: "center", name: `Check ${t}` });
+  // Row A: graph path
+  const yA = 1.3, hA = 0.62;
+  rowTitle("Graph path (ours): one program per layer", 1.05);
+  [["model.py\n(PyTorch)", HEX.lav], ["FX graph\n(torch.fx)", HEX.green], ["Pick kernel and tile schedule", HEX.green], ["AtallaC .c\none per layer", HEX.green], ["AtallaCC: .s, VLIW packets, .in", HEX.yellow], ["Functional simulator", HEX.pink]]
+    .forEach(([t, f], i) => { box(s, X(i), yA, w, hA, t, { fill: f, fontSize: 10 }); if (i < 5) arrow(s, X(i) + w + 0.02, yA + hA / 2, g - 0.04); });
+  cap(1, yA + hA + 0.03, "one node per operation");
+  cap(2, yA + hA + 0.03, "auto: rows > 1 tile, weight_stationary");
+  cap(3, yA + hA + 0.03, "our kernel emitters");
+  cap(4, yA + hA + 0.03, "check: packets obey RTL rules");
+  cap(5, yA + hA + 0.03, "check: every layer vs PyTorch, strict gate");
+  // Row B: ELF path
+  const yB = 2.72, hB = 0.62;
+  rowTitle("ELF path (shared with other teams): one program per model", 2.47);
+  box(s, X(0), yB, 2 * w + g, hB, "atalla-inference + atalla-kernels: model as C calls", { fill: HEX.blue, fontSize: 10 });
+  arrow(s, X(1) + w + 0.02, yB + hB / 2, X(3) - (X(1) + w) - 0.04);
+  box(s, X(3), yB, w, hB, "AtallaCC: link one .elf", { fill: HEX.yellow, fontSize: 10 });
+  box(s, X(4), yB, 2 * w + g, 0.29, "atalla-sim: cycles, stalls", { fill: HEX.pink, fontSize: 10 });
+  box(s, X(4), yB + 0.33, 2 * w + g, 0.29, "elf2mem.py .hex, RTL in Verilator", { fill: HEX.pink, fontSize: 10 });
+  arrow(s, X(3) + w + 0.02, yB + 0.145, g - 0.04);
+  arrow(s, X(3) + w + 0.02, yB + 0.475, g - 0.04);
+  cap(0, yB + hB + 0.03, "we added the transformer kernels", 2);
+  cap(4, yB + hB + 0.03, "check: 'Halted after N cycles', DRAM dump vs reference", 2);
+  // Row C: MLIR path
+  const yC = 4.08, hC = 0.55;
+  rowTitle("MLIR path (Vihaan, in progress)", 3.83);
+  [["PyTorch / JAX / TF export", HEX.lav], ["Linalg IR, atalla-graph passes", HEX.green], ["C schedule of kernel calls", HEX.green]]
+    .forEach(([t, f], i) => { box(s, X(i), yC, w, hC, t, { fill: f, fontSize: 10 }); if (i < 2) arrow(s, X(i) + w + 0.02, yC + hC / 2, g - 0.04); });
+  s.addShape(pres.ShapeType.line, { x: X(2) + w + 0.03, y: yB + hB + 0.03, w: X(3) + 0.35 - (X(2) + w + 0.03), h: yC + 0.15 - (yB + hB + 0.03), flipV: true, line: { color: HEX.edge, width: 1.25, endArrowType: "triangle" }, objectName: "Arrow MLIR to AtallaCC" });
+  legend(s, X(3) + 0.3, 4.1, [["ours", HEX.green], ["compiler team", HEX.yellow]], { itemW: 1.1, fontSize: 10 });
+  legend(s, X(3) + 0.3, 4.38, [["simulator and RTL teams", HEX.pink], ["shared", HEX.blue]], { itemW: 1.6, fontSize: 10 });
 }
 {
-  const s = content("What a Model Looks Like to Atalla", "Robert, 1 min. Each box is one operation in the PyTorch graph; the compiler maps each to a kernel. Convolutions and linear layers become matrix multiplies (GEMM) on the systolic array; layer norm, softmax and adds use the vector core. Green runs on the Atalla simulator, orange falls back to host NumPy (GELU by default), grey is layout only. AlexNetSmall: 21 operations on Atalla, 0 host. GPT-2 block: 21 on Atalla, 1 host.");
-  const col = (x, title, nodes) => {
-    text(s, title, x, 1.1, 2.6, 0.28, { fontSize: 13, bold: true, color: C.text2, align: "center", name: `Graph ${title}` });
-    const bh = 0.235, pitch = 0.275;
-    nodes.forEach(([n, f], i) => {
-      const y = 1.42 + i * pitch;
-      s.addShape(pres.ShapeType.roundRect, { x, y, w: 2.6, h: bh, rectRadius: 0.03, fill: { color: f }, line: { color: HEX.edge, width: 0.5 }, objectName: `${title} ${i} ${n}` });
-      text(s, n, x, y, 2.6, bh, { fontSize: 9, align: "center", valign: "middle", color: HEX.ink, name: `${title} ${i} ${n} label` });
-      if (i < nodes.length - 1) varrow(s, x + 1.3, y + bh, pitch - bh);
-    });
-  };
-  const G = HEX.green, O = HEX.orange, L = HEX.lav, Y = HEX.grey;
-  col(M, "AlexNetSmall", [["Input image", L], ["Conv + ReLU", G], ["MaxPool", G], ["Conv + ReLU", G], ["MaxPool", G], ["Conv + ReLU (x3)", G], ["MaxPool", G], ["Flatten", Y], ["Linear (GEMM) + ReLU", G], ["Linear (GEMM) + ReLU", G], ["Linear (GEMM)", G], ["Output", L]]);
-  col(M + 2.95, "GPT-2 block", [["Input tokens", L], ["LayerNorm", G], ["Q, K, V projections (GEMM)", G], ["Attention scores Q K^T (GEMM)", G], ["Softmax", G], ["Weighted sum P V (GEMM)", G], ["Projection (GEMM) + Add", G], ["LayerNorm", G], ["Linear (GEMM)", G], ["GELU", O], ["Linear (GEMM) + Add", G], ["Output", L]]);
-  bullets(s, [
-    "Each operation maps to a kernel",
-    "Convolutions and linear layers become matrix multiplies (GEMM)",
-    "Models: AlexNetSmall, ViT Micro, GPT-2 blocks",
-  ], { x: 6.55, w: 2.95, h: 2.6, fontSize: 15 });
-  legend(s, 6.55, 4.1, [["on Atalla", G], ["host fallback", O]], { fontSize: 10 });
-}
-
-sec("Benchmark harness");
-{
-  const s = content("Two Simulators, Two Kinds of Result", "Robert, 1 min. Every result slide from here carries a corner tag: blue means functional simulator (counts), orange means cycle simulator (cycles). The functional simulator executes instructions with no notion of time, so it is fast and we use it to check every layer and count work. The cycle simulator (atalla-sim, from the simulator team) models the pipeline, caches and memory latency, so it is slow and we use it for anything about speed. Our proposal planned only the first; we added the second this semester.");
-  const b = (t) => ({ text: t, options: { bold: true } });
-  table(s, ["", "Functional simulator", "Cycle simulator (atalla-sim)"], [
-    [b("Models"), "What each instruction does; no timing", "Pipeline, caches, memory latency"],
-    [b("Gives"), "Correctness, instruction counts, bytes moved", "Cycles, stalls, how busy each unit is"],
-    [b("Speed"), "A whole model in seconds to minutes", "Minutes to hours per model"],
-    [b("We use it for"), "Checking every layer of 7 models against PyTorch", "Comparing schedules; whole-model cycles"],
-    [b("Checked against"), "PyTorch", "RTL: about 30% more cycles on the same program"],
-  ], { colW: [1.7, 3.6, 3.7], rowH: 0.5, fontSize: 13 });
-  legend(s, M, 4.45, [["functional simulator results", HEX.blue], ["cycle simulator results", HEX.orange]], { itemW: 2.4, fontSize: 11 });
-}
-{
-  const s = content("Harness: Seven Models Match PyTorch", "Robert, 1 min. One command builds a model, runs it and compares every layer with PyTorch; the run fails if the final output misses strict thresholds (cosine at least 0.999, relative error at most 0.02) or any packet breaks the RTL packet rules. Seed, settings and code versions are saved with each result. Table: baseline sizes (AlexNetSmall at scale 0.01; transformer blocks at 32 tokens, width 32), seed 42. Host fallback: ViT attention and GELU, GPT-2 GELU. After two layout fixes this week, larger sizes also pass: AlexNetSmall at full scale and a GPT-2 block at GPT-2 Small width (768); appendix.");
+  const s = content("Harness: Seven Models Match PyTorch", "Robert, 45 s. One command builds a model, runs it and compares every layer with PyTorch; the run fails if the final output misses strict thresholds (cosine at least 0.999, relative error at most 0.02) or any packet breaks the RTL packet rules. Seed, settings and code versions are saved with each result. Table: graph path at baseline sizes (AlexNetSmall at scale 0.01; transformer blocks at 32 tokens, width 32), seed 42, functional simulator. Host fallback: ViT attention and GELU, GPT-2 GELU on the graph path only; on the ELF path GELU runs on Atalla. Larger sizes also pass: AlexNetSmall at full scale and a GPT-2 block at GPT-2 Small width (768); appendix. The same seven models also run as single ELFs on atalla-sim and on RTL (later slides).");
   tag(s, "functional");
   bullets(s, [
     "One command runs a model end to end",
     "Every layer is checked against PyTorch",
-    "A run fails if the output misses strict thresholds",
+    "A run fails if the output misses strict thresholds or any packet breaks RTL rules",
     "Settings and code versions saved with each result",
   ], { w: 3.7, fontSize: 15 });
   table(s, ["Model", "Layers on Atalla", "Host", "Output cosine"],
     DATA.models.map((m) => [m.label, m.emulated, m.numpy, m.cos]),
     { x: 4.5, w: 5.0, colW: [1.9, 1.2, 0.7, 1.2], rowH: 0.34, fontSize: 12 });
-  note(s, "Seed 42, baseline sizes. Larger sizes also pass: AlexNetSmall at full scale, GPT-2 block at width 768 (appendix).", 4.6);
+  note(s, "Graph path, seed 42, baseline sizes. Larger sizes also pass: AlexNetSmall at full scale, GPT-2 block at width 768 (appendix).", 4.6);
 }
 {
-  const s = content("Where the Instructions Go", "Robert, 1 min. Each bar is 100% of the instructions the simulator executed for one model. The green sliver is the instruction that fires the systolic array. The array does most of the arithmetic (73 to 97% of floating-point operations are matrix multiply) with only 1 to 3% of the instructions; the rest move and prepare its data. That is why we look at scheduling next.");
+  const s = content("RTL-Legal Packets: Legacy vs Legal", [
+    "Robert, 1.25 min. A packet is one VLIW bundle: the instructions issued together in one cycle, one per execution slot. The RTL has one scalar ALU, so a packet may hold at most one scalar-ALU instruction. Our graph path used to pack its own programs with a legacy packer that ignored this: 6.0 to 6.6% of its rows held two or more scalar-ALU instructions (95 of 1,531 rows in basic). Those programs ran on the functional simulator but the RTL would reject them, so the packet counts we reported were too low.",
+    "Fix: the graph path now uses the compiler team's packetizer, the same one the ELF path, atalla-sim and the RTL flow use; the legacy packer is opt-in and stamped not RTL-legal. Every image is audited and a violating row fails the strict gate: 0 violations in 33 runs.",
+    "Bars: dynamic packets relative to the legacy program (the line at 1x). Legal programs execute 2.3 to 3.2x as many packets, but most of the difference is all-NOP stall rows, packets that only wait for an earlier result. Without them legal is 1.07 to 1.15x legacy, which is the real cost of the packing rule. On six GEMM programs on atalla-sim, removing stall rows cut cycles 11.8 to 13.2% with identical outputs. This is an independent measurement of what the compiler team's open PR #41 (no NOP packets) targets; our patch proposal has not been sent.",
+    "The drawing is illustrative: slot names show the rule, not the exact slot layout.",
+  ].join("\n\n"));
   tag(s, "functional");
-  const labels = DATA.models.map((m) => m.label);
-  const defs = [["Scalar ALU", "scalar_alu", HEX.b1], ["Scalar memory", "memory_scalar", HEX.b2], ["Branch", "branch", HEX.b3], ["Vector", "vector", HEX.b5], ["Systolic array", "gemm", HEX.b4], ["Other", "other", HEX.b6]];
-  hbarStack(s, { x: M, y: TOP, w: 5.8, rowH: 0.4, labelW: 1.45, labels, series: defs.map(([name, k]) => ({ name, values: DATA.models.map((m) => m.mix[k]) })), colors: defs.map((d) => d[2]) });
-  legend(s, M + 0.3, TOP + 2.9, defs.slice(0, 3).map((d) => [d[0], d[2]]), { itemW: 1.3 });
-  legend(s, M + 0.3, TOP + 3.15, defs.slice(3).map((d) => [d[0], d[2]]), { itemW: 1.3 });
+  const sw = 0.78, sh = 0.3;
+  const slot = (x, y, t, f, name) => { s.addShape(pres.ShapeType.rect, { x, y, w: sw - 0.04, h: sh, fill: { color: f }, line: { color: HEX.edge, width: 0.5 }, objectName: name }); text(s, t, x, y, sw - 0.04, sh, { fontSize: 9, align: "center", valign: "middle", color: HEX.ink, name: `${name} label` }); };
+  text(s, "Legacy packet: RTL rejects it", M, 1.15, 4.2, 0.25, { fontSize: 13, bold: true, color: C.text2, name: "Legacy head" });
+  [["scalar ALU", HEX.pink], ["scalar ALU", HEX.pink], ["load/store", HEX.blue], ["vector", HEX.green]].forEach(([t, f], i) => slot(M + i * sw, 1.45, t, f, `Legacy slot ${i}`));
+  text(s, "two scalar-ALU instructions; the RTL has one scalar ALU", M, 1.78, 4.2, 0.22, { fontSize: 9.5, italic: true, color: HEX.muted, name: "Legacy caption" });
+  text(s, "Legal: split, plus stall rows", M, 2.1, 4.2, 0.25, { fontSize: 13, bold: true, color: C.text2, name: "Legal head" });
+  [["scalar ALU", HEX.pink], ["load/store", HEX.blue], ["vector", HEX.green], ["nop", HEX.grey]].forEach(([t, f], i) => slot(M + i * sw, 2.4, t, f, `Legal A slot ${i}`));
+  [["scalar ALU", HEX.pink], ["nop", HEX.grey], ["nop", HEX.grey], ["nop", HEX.grey]].forEach(([t, f], i) => slot(M + i * sw, 2.74, t, f, `Legal B slot ${i}`));
+  [0, 1].forEach((r) => [0, 1, 2, 3].forEach((i) => slot(M + i * sw, 3.08 + r * 0.34, "nop", "FFFFFF", `Stall ${r} slot ${i}`)));
+  text(s, "stall rows: all NOPs, waiting on a result", M + 4 * sw + 0.05, 3.1, 1.0, 0.6, { fontSize: 9, italic: true, color: HEX.muted, name: "Stall caption" });
+  // Right: packets relative to legacy
+  const rows = [["basic (MLP)", 1.09, 2.28], ["LayerNorm smoke", 1.07, 2.32], ["AlexNetSmall", 1.15, 3.23], ["ViT Micro", 1.11, 3.01], ["GPT-2 MLP", 1.12, 3.17], ["GPT-2 attention", 1.12, 3.06], ["GPT-2 block", 1.12, 3.12]];
+  const rx = 4.85, lw = 1.25, scale = 0.95, ry = 1.45, rh = 0.36;
+  text(s, "Packets executed, relative to legacy", rx, 1.15, 4.6, 0.25, { fontSize: 13, bold: true, color: C.text2, name: "Bars head" });
+  rows.forEach(([lab, content, total], r) => {
+    const yy = ry + r * rh;
+    text(s, lab, rx, yy, lw - 0.08, rh * 0.7, { fontSize: 10, align: "right", valign: "middle", name: `Row ${lab}` });
+    s.addShape(pres.ShapeType.rect, { x: rx + lw, y: yy, w: content * scale, h: rh * 0.7, fill: { color: HEX.b1 }, line: { color: "FFFFFF", width: 0.5 }, objectName: `${lab} content` });
+    s.addShape(pres.ShapeType.rect, { x: rx + lw + content * scale, y: yy, w: (total - content) * scale, h: rh * 0.7, fill: { color: HEX.b6 }, line: { color: "FFFFFF", width: 0.5 }, objectName: `${lab} stall rows` });
+    text(s, `${total.toFixed(2)}x`, rx + lw + total * scale + 0.05, yy, 0.5, rh * 0.7, { fontSize: 9.5, bold: true, valign: "middle", name: `Value ${lab}` });
+  });
+  s.addShape(pres.ShapeType.line, { x: rx + lw + scale, y: ry - 0.08, w: 0, h: rows.length * rh + 0.02, line: { color: HEX.ink, width: 1.25, dashType: "dash" }, objectName: "Legacy marker" });
+  text(s, "legacy = 1x", rx + lw + scale - 0.4, ry + rows.length * rh - 0.04, 0.8, 0.2, { fontSize: 9, align: "center", color: HEX.ink, name: "Legacy marker label" });
+  legend(s, rx + 0.3, ry + rows.length * rh + 0.2, [["packets with work", HEX.b1], ["all-NOP stall rows", HEX.b6]], { itemW: 1.4 });
   bullets(s, [
-    "The systolic array is 1-3% of instructions",
-    "It does 73-97% of the arithmetic",
-    "So we optimise data movement, not the array",
-  ], { x: 6.6, w: 2.9, h: 2.8, fontSize: 16 });
-  note(s, "Share of executed instructions per model, functional simulator.");
+    "Graph path now uses the compiler's packetizer; every run audited, 0 violations",
+    "Most extra packets are stall rows; removing them saved 12-13% of GEMM cycles",
+  ], { x: M, y: 3.95, w: 4.2, h: 0.85, fontSize: 12, gap: 4 });
+  note(s, "Dynamic packets on the functional simulator, graph path, seed 42. Stall-row saving measured on six GEMM programs on atalla-sim.", 4.9);
 }
 
 sec("Scheduling");
 {
-  const s = content("Matrix Multiplies Are Cut into 32x32 Tiles", "Robert, 1 min. We write a matrix multiply as rows x outputs x inputs. A linear layer on one input is one row and many columns: 1 x 512 x 512 is 16 tiles wide, and each tile needs a different weight tile. A convolution is first unrolled so each output pixel is one row of its input patch; AlexNetSmall's first convolution becomes 1024 rows by 27 inputs, 32 tiles tall, and every tile uses the same small weight tile. That difference is why different schedules win.");
-  text(s, "Linear layer: wide", M, 1.2, 4.2, 0.35, { fontSize: 16, bold: true, color: C.text2, name: "Linear head" });
-  for (let i = 0; i < 16; i++) s.addShape(pres.ShapeType.rect, { x: M + i * 0.25, y: 1.7, w: 0.25, h: 0.25, fill: { color: i === 0 ? HEX.green : HEX.blue }, line: { color: HEX.edge, width: 0.5 }, objectName: `Linear tile ${i}` });
-  bullets(s, ["1 row x 512 inputs = 16 tiles", "Each tile needs a different weight tile"], { x: M, y: 2.15, w: 4.2, h: 1.2, fontSize: 14, gap: 6 });
-  const cx = 5.3;
-  text(s, "Convolution: tall", cx, 1.2, 4.2, 0.35, { fontSize: 16, bold: true, color: C.text2, name: "Conv head" });
-  for (let i = 0; i < 12; i++) s.addShape(pres.ShapeType.rect, { x: cx, y: 1.7 + i * 0.2, w: 0.25, h: 0.2, fill: { color: i === 0 ? HEX.green : HEX.blue }, line: { color: HEX.edge, width: 0.5 }, objectName: `Conv tile ${i}` });
-  text(s, "...", cx, 4.08, 0.25, 0.2, { fontSize: 12, color: HEX.muted, align: "center", name: "Conv dots" });
-  bullets(s, ["Unrolled into rows of patches", "1024 rows x 27 inputs = 32 tiles", "Every tile uses the same weight tile"], { x: cx + 0.5, y: 1.7, w: 3.7, h: 1.6, fontSize: 14, gap: 6 });
-  note(s, "Green = one 32x32 tile, what the array computes at once. Convolution drawn shortened.", 4.75);
-}
-{
-  const s = content("Three Ways to Schedule the Tiles", P.auto_note || "");
+  const s = content("Tiles, and Three Ways to Schedule Them", "Robert, 1.25 min. We write a matrix multiply as rows x outputs x inputs. A linear layer on one input is one row and many columns: 1 x 512 x 512 is 16 tiles across, and each tile needs a different weight tile. A convolution is first unrolled so each output pixel is one row of its input patch (im2col): AlexNetSmall's first convolution becomes 1024 rows by 27 inputs, 32 tiles tall, all using the same weight tile. Three schedules: baseline reloads weights and input for every tile; double_buffer loads the next tile while the array computes the current one; weight_stationary loads a weight tile once and sweeps the input rows past it. These are tile-level orderings of DMA and compute across 32x32 tiles, not the compiler team's instruction-level software pipelining inside one kernel.");
+  text(s, "Linear 1x512x512: wide, 16 tiles, new weights each", M, 1.1, 4.4, 0.25, { fontSize: 12, bold: true, color: C.text2, name: "Linear head" });
+  for (let i = 0; i < 16; i++) s.addShape(pres.ShapeType.rect, { x: M + i * 0.2, y: 1.42, w: 0.2, h: 0.2, fill: { color: i === 0 ? HEX.green : HEX.blue }, line: { color: HEX.edge, width: 0.5 }, objectName: `Linear tile ${i}` });
+  const cx = 5.2;
+  text(s, "Conv 1024x1x27: tall, 32 tiles, same weights", cx, 1.1, 4.3, 0.25, { fontSize: 12, bold: true, color: C.text2, name: "Conv head" });
+  for (let i = 0; i < 4; i++) s.addShape(pres.ShapeType.rect, { x: cx + 0.3 * 0 , y: 1.4 + i * 0.065, w: 0.2, h: 0.065, fill: { color: i === 0 ? HEX.green : HEX.blue }, line: { color: HEX.edge, width: 0.5 }, objectName: `Conv tile ${i}` });
+  text(s, "unrolled patches (im2col), one tile column; drawn shortened", cx + 0.3, 1.4, 4.0, 0.26, { fontSize: 10, italic: true, color: HEX.muted, valign: "middle", name: "Conv caption" });
   const kinds = { W: ["wt", HEX.orange], A: ["in", HEX.blue], C: ["run", HEX.green], S: ["out", HEX.grey] };
-  const bw = 0.56, bh = 0.38, x0 = 2.6;
+  const bw = 0.52, bh = 0.3, x0 = 2.55;
   const blk = (x, y, k, name) => {
     s.addShape(pres.ShapeType.rect, { x, y, w: bw - 0.04, h: bh, fill: { color: kinds[k][1] }, line: { color: HEX.edge, width: 0.5 }, objectName: `${name} ${k}` });
-    text(s, kinds[k][0], x, y, bw - 0.04, bh, { fontSize: 11, align: "center", valign: "middle", color: HEX.ink, name: `${name} ${k} label` });
+    text(s, kinds[k][0], x, y, bw - 0.04, bh, { fontSize: 10, align: "center", valign: "middle", color: HEX.ink, name: `${name} ${k} label` });
   };
   [
     ["baseline", "Reload weights and input for every tile", [["W", "A", "C", "S", "W", "A", "C", "S"]], "Pays both loads every time"],
-    ["double_buffer", "Load the next tile while this one runs", [["W", "A", "W", "A"], [null, null, "C", "S", "C", "S"]], "Best for wide shapes (linear layers)"],
-    ["weight_stationary", "Load weights once, sweep the inputs", [["W", "A", "C", "S", "A", "C", "S"]], "Best for tall shapes (convolutions)"],
+    ["double_buffer", "Load the next tile while this one runs", [["W", "A", "W", "A"], [null, null, "C", "S", "C", "S"]], "Wins when M is one tile (linear layers)"],
+    ["weight_stationary", "Load weights once, sweep the inputs", [["W", "A", "C", "S", "A", "C", "S"]], "Wins when M spans tiles (convolutions)"],
   ].forEach(([name, what, lanes, when], r) => {
-    const y = 1.2 + r * 1.05;
-    text(s, name, M, y, 2.0, 0.3, { fontSize: 14, bold: true, color: C.text2, name: `Sched ${name}` });
-    text(s, what, M, y + 0.32, 2.0, 0.55, { fontSize: 12, name: `Sched what ${name}` });
-    lanes.forEach((lane, li) => lane.forEach((k, i) => { if (k) blk(x0 + i * bw, y + (lanes.length === 1 ? 0.2 : li * (bh + 0.04)), k, `${name} ${li}-${i}`); }));
-    text(s, when, 7.3, y + 0.1, 2.2, 0.7, { fontSize: 13, valign: "middle", name: `Sched when ${name}` });
+    const y = 1.85 + r * 0.85;
+    text(s, name, M, y, 2.0, 0.28, { fontSize: 13, bold: true, color: C.text2, name: `Sched ${name}` });
+    text(s, what, M, y + 0.28, 2.0, 0.5, { fontSize: 11, name: `Sched what ${name}` });
+    lanes.forEach((lane, li) => lane.forEach((k, i) => { if (k) blk(x0 + i * bw, y + (lanes.length === 1 ? 0.15 : li * (bh + 0.04)), k, `${name} ${li}-${i}`); }));
+    text(s, when, 6.85, y + 0.05, 2.65, 0.6, { fontSize: 12, valign: "middle", name: `Sched when ${name}` });
   });
-  s.addShape(pres.ShapeType.line, { x: x0, y: 4.35, w: 4.5, h: 0, line: { color: HEX.edge, width: 1, endArrowType: "triangle" }, objectName: "Time axis" });
-  text(s, "time (two tiles shown, not to scale)", x0, 4.38, 4.5, 0.25, { fontSize: 10, color: HEX.muted, name: "Time label" });
-  legend(s, M, 4.75, [["load weights", HEX.orange], ["load input", HEX.blue], ["array computes", HEX.green], ["store output", HEX.grey]]);
+  s.addShape(pres.ShapeType.line, { x: x0, y: 4.45, w: 4.2, h: 0, line: { color: HEX.edge, width: 1, endArrowType: "triangle" }, objectName: "Time axis" });
+  text(s, "time (two tiles shown, not to scale)", x0, 4.48, 4.2, 0.22, { fontSize: 9.5, color: HEX.muted, name: "Time label" });
+  legend(s, M, 4.85, [["load weights", HEX.orange], ["load input", HEX.blue], ["array computes", HEX.green], ["store output", HEX.grey]]);
 }
 {
-  const s = content("Result: Best Schedule Depends on Shape", "Robert, 1.5 min. Each pair of bars is one matrix-multiply program on the cycle simulator, output checked against NumPy; 7 of 46 measured shapes shown, labelled rows x outputs x inputs. Left three are wide or square (linear layers, attention); right four are tall (convolutions). The automatic selector we fitted to these measurements is within 1% of the best schedule on all 46 shapes; the rule it replaced was up to 32% slower on 18 of them. Estimated effect on a whole model: about 34% fewer matrix-multiply cycles for AlexNetSmall, about 3% for the GPT-2 block. atalla-sim a7f2209, unoptimised build.");
+  const s = content("Result: Best Schedule Depends on Shape", "Robert, 1.5 min. Each pair of bars is one matrix-multiply program on atalla-sim, output checked against NumPy; 7 of 46 measured shapes, labelled with the model layer they come from (rows x outputs x inputs). Starred shapes are AlexNetSmall at scale 0.125; conv1 is at the baseline scale 0.01; 128x32x32 is from a systematic sweep. Weight_stationary wins whenever the rows span more than one tile (15 to 39%); double_buffer wins on single-row-tile shapes (up to 13.7%). The selector we fitted to these runs is within 1% of the best on all 46 shapes; the rule it replaced (fewest bytes moved) was 8.8 to 31.8% slower on 18 of them. Right panel, whole models with the selector: on the functional simulator AlexNetSmall runs 29% fewer packets; summing the standalone GEMM programs estimates 34% fewer GEMM cycles; transformers change by 3% or less, because their GEMMs are one tile tall. Not yet a whole-model cycle run. atalla-sim a7f2209, unoptimised build, default machine config.");
   tag(s, "cycle");
   const g = DATA.gemm_cycles;
-  vbarGroup(s, { x: M, y: TOP, w: 5.9, h: 3.2, cats: g.cats, series: g.schedules.map((name, i) => ({ name, values: g.values.map((r) => r[i]) })), colors: [HEX.b1, HEX.b2], max: 40, step: 10, unit: "%", labelMin: 8 });
-  legend(s, M + 0.5, TOP + 3.25, [["double_buffer", HEX.b1], ["weight_stationary", HEX.b2]], { itemW: 1.6 });
+  const cats = [["AlexNet fc1*", "1x512x512"], ["GPT-2 c_proj", "32x32x128"], ["GPT-2 attention", "32x32x32"], ["AlexNet conv4*", "64x32x288"], ["Sweep", "128x32x32"], ["AlexNet conv2*", "256x24x72"], ["AlexNet conv1", "1024x1x27"]];
+  vbars(s, { x: M, y: TOP - 0.05, w: 5.9, h: 3.2, cats, series: g.schedules.map((name, i) => ({ name, values: g.values.map((r) => r[i]) })), colors: [HEX.b1, HEX.b2], max: 40, step: 10, unit: "%", labelMin: 5 });
+  legend(s, M + 0.5, TOP + 3.2, [["double_buffer", HEX.b1], ["weight_stationary", HEX.b2]], { itemW: 1.6 });
   bullets(s, [
-    "Tall shapes (convolutions): up to 39% fewer cycles with weight_stationary",
-    "Wide shapes (linear layers): up to 14% with double_buffer",
-    "Design change: the compiler now picks the schedule per multiply from its shape, within 1% of the best on all 46",
-  ], { x: 6.6, w: 2.9, h: 3.2, fontSize: 14 });
-  note(s, "Cycles saved vs baseline on the cycle simulator; 7 of 46 measured shapes. Not yet validated on RTL.");
+    "Tall (convolutions): up to 39% with weight_stationary",
+    "Wide (linear): up to 14% with double_buffer",
+    "Compiler now picks per shape: within 1% of best on all 46",
+  ], { x: 6.6, y: TOP - 0.05, w: 2.9, h: 1.9, fontSize: 13, gap: 6 });
+  text(s, "Whole models, with the selector", 6.6, 3.0, 2.9, 0.25, { fontSize: 12, bold: true, color: C.text2, name: "Whole head" });
+  table(s, ["Model", "Packets", "GEMM cycles (est.)"], [["AlexNetSmall", "-29%", "-34%"], ["GPT-2 block", "-0.7%", "-3%"], ["GPT-2 attention", "-0.4%", "-0.8%"]], { x: 6.6, y: 3.28, w: 2.9, colW: [1.2, 0.7, 1.0], rowH: 0.27, fontSize: 9.5 });
+  note(s, "Cycles saved vs baseline on atalla-sim; 7 of 46 shapes. * AlexNetSmall at scale 0.125. Whole-model packets: functional simulator; cycles: sum of standalone programs.", 4.78);
 }
 
 sec("Whole models");
 {
-  const s = content("Where the Cycles Go, Model by Model", "Robert, 1.5 min. New this week: all seven models run as one program each on the cycle simulator (we ported layer norm, softmax, GELU and run-time matmul kernels to the shared path to do it). Each bar is 100% of one model's cycles, split by the kind of operation. Convolution dominates only in AlexNetSmall, because it is the only convolutional model: 87% of its cycles are in convolution layers, and 68% of all its cycles go to unrolling input patches into rows on the scalar core before each multiply (im2col); the systolic array itself is busy 1.2% of the time. In the transformer models matrix multiply leads at 43 to 54% of cycles, then adds (19 to 26%, mostly the bias add after each linear layer), GELU where present (10 to 29%), layer norm (8 to 11%) and softmax (4 to 8%). The systolic array is busy 8 to 9.5% of cycles in those models and 1.2% in AlexNetSmall. Each cycle is charged to the kernel call in flight; ReLU, flatten and start-up are in Other. Calibration: on the same AlexNetSmall program the integration team's RTL run takes about 30% more cycles than the simulator; cause not yet known. atalla-sim 42245aa, 8 KB cold instruction cache, seed 42; transformer kernels are on our local branches.");
+  const s = content("Where the Cycles Go, Model by Model", "Robert, 1.25 min. All seven models run as one ELF each on atalla-sim (we ported layer norm, softmax, GELU and run-time matmul kernels to the shared path to do it). Each bar is 100% of one model's cycles, split by operation. Convolution dominates only AlexNetSmall, the only convolutional model: 87% of its cycles are convolution layers, and 68% of all its cycles unroll input patches into rows on the scalar core (im2col) before each multiply. The systolic array is busy 1.2% of the time there. In the transformer models matrix multiply leads at 43 to 54%, then adds (19 to 26%, mostly bias adds), GELU where present (10 to 29%), layer norm (8 to 11%) and softmax (4 to 8%); the array is busy 8 to 9.5%. On the functional simulator the array instruction is only 1 to 3% of instructions while doing 73 to 97% of the arithmetic (appendix). atalla-sim 42245aa, 8 KB cold instruction cache, seed 42; transformer kernels on our branch feat/transformer-blocks.");
   tag(s, "cycle");
   const pm = DATA.per_model;
-  if (pm) {
-    hbarStack(s, { x: M, y: TOP, w: 5.9, rowH: 0.4, labelW: 1.45, labels: pm.models.map((m) => m.label), series: pm.kinds.map(([name, k]) => ({ name, values: pm.models.map((m) => m.shares[k] || 0) })), colors: pm.kinds.map((k) => k[2]) });
-    legend(s, M + 0.2, TOP + 2.9, pm.kinds.slice(0, 4).map((k) => [k[0], k[2]]), { itemW: 1.15 });
-    legend(s, M + 0.2, TOP + 3.15, pm.kinds.slice(4).map((k) => [k[0], k[2]]), { itemW: 1.15 });
-    bullets(s, pm.bullets, { x: 6.6, w: 2.9, h: 3.2, fontSize: 14 });
-    note(s, pm.note);
-  } else {
-    text(s, "Share of AlexNetSmall cycles", M, TOP - 0.05, 5.6, 0.3, { fontSize: 13, bold: true, color: C.text2, name: "Figure title" });
-    hbars(s, { x: M, y: TOP + 0.4, w: 5.8, rowH: 0.55, labelW: 2.1, max: 100, rows: [["Convolution layers", 86.9, HEX.b1, "87%"], ["of which: unrolling patches", 67.6, HEX.b2, "68%"], ["Max-pool layers", 11.1, HEX.b3, "11%"], ["Systolic array busy", 1.2, HEX.b4, "1.2%"]] });
-    bullets(s, ["All 7 models now run on the cycle simulator", "In AlexNetSmall, preparing the array's inputs costs far more than the array", "RTL takes about 30% more cycles than the simulator"], { x: 6.6, w: 2.9, h: 3.2, fontSize: 14 });
-    note(s, "AlexNetSmall at scale 0.01 on the cycle simulator. RTL count from the integration team.");
-  }
+  hbarStack(s, { x: M, y: TOP, w: 5.9, rowH: 0.4, labelW: 1.45, labels: pm.models.map((m) => m.label), series: pm.kinds.map(([name, k]) => ({ name, values: pm.models.map((m) => m.shares[k] || 0) })), colors: pm.kinds.map((k) => k[2]) });
+  legend(s, M + 0.2, TOP + 2.9, pm.kinds.slice(0, 4).map((k) => [k[0], k[2]]), { itemW: 1.15 });
+  legend(s, M + 0.2, TOP + 3.15, pm.kinds.slice(4).map((k) => [k[0], k[2]]), { itemW: 1.15 });
+  bullets(s, pm.bullets, { x: 6.6, w: 2.9, h: 3.2, fontSize: 14 });
+  note(s, pm.note);
 }
 {
-  const s = content("What the Findings Change in Our Design", "Robert, 1 min. This is the point of the measurements: each finding changed, or will change, what the compiler does. The selector is in the graph compiler now (auto picks weight_stationary when the rows span more than one tile, otherwise double_buffer) and is the first pass we want the MLIR compiler to host. Patch unrolling runs on the scalar core today; moving it to the vector core and memory engine, or scheduling it together with the multiply, is the biggest available win for convolutional models. Legal packets: per-layer programs used a packer whose output the RTL would reject in about 6% of rows; the compiler's packer is now the default and every run is audited.");
+  const s = content("Simulator vs RTL: Why RTL Takes More Cycles", [
+    "Robert, 1.5 min. Integration listed 'characterise the cycle discrepancies between the simulator and the RTL' as open; this is that.",
+    "How we ran it: the RTL is FA26_integration_memory at 40b7fcd9, the commit behind Integration's AlexNet README; the branch tip 5aa52527 (11/29) only adds include guards and debug hooks and gives identical counts. Flow: ELF, then elf2mem.py (adds the 2-packet boot stub), .hex, then the repo's run_system_verilator.sh builds system_tb in Verilator, which runs to 'Halted and flushed after N cycles' and dumps DRAM. Two notes: the script says Verilator 5.020 but this RTL needs 5.028 or later (default values on input ports); and the committed behavioural DDR model is 64 KB, too small for compiler ELFs, so we built with 4 MB (timing unchanged on the kernels). We reproduced the README counts exactly (6,058,305 and 9,703,180) and ran 14 more programs.",
+    "Result (grey bars): RTL is slower on every program: 10 to 22% on the transformer ELFs, 30% on AlexNetSmall, about one extra cycle per issued packet. Memory traffic matches line for line, so it is core timing.",
+    "Cause: since 10/29 the RTL register files are SRAM (USE_SRAM=1 in reggie.sv); each packet that reads registers waits one SRAM read after its operands are ready. atalla-sim still models the old flip-flop register file. Confirmed on RTL: rebuilding with the old register file gives byte-identical outputs and cuts the GPT-2 attention gap from 9.7% to 0.4% and AlexNetSmall's by 68%. Adding the same read to atalla-sim (our patch, not upstream; blue bars) leaves 4 to 7% on the models. AlexNet is worst because it is 95% scalar work and almost never waits on memory.",
+    "Integration's appendix table shows RTL at 3 to 4x their simulator on the kernels. Their RTL counts are about 6x ours for the same kernel names (Add 4,340 vs our 734), so that table comes from a different testbench or memory setup; we have asked for it. Their 1% layer-norm miss shows up here too: p3_layernorm fails its golden check on RTL and every model with a layer norm stops being bit-exact at that layer.",
+  ].join("\n\n"));
+  tag(s, "rtl");
+  const pick = RTL.filter((r) => ["basic (MLP)", "LayerNorm smoke", "GPT-2 MLP", "GPT-2 attention", "GPT-2 block", "ViT Micro", "AlexNetSmall, random"].includes(r[0]));
+  const lab = { "basic (MLP)": ["basic", "MLP"], "LayerNorm smoke": ["LayerNorm", "smoke"], "GPT-2 MLP": ["GPT-2", "MLP"], "GPT-2 attention": ["GPT-2", "attention"], "GPT-2 block": ["GPT-2", "block"], "ViT Micro": ["ViT", "Micro"], "AlexNetSmall, random": ["AlexNet", "Small"] };
+  text(s, "Extra RTL cycles over the simulator, same ELF", M, TOP - 0.1, 5.9, 0.25, { fontSize: 12, bold: true, color: C.text2, name: "Gap head" });
+  vbars(s, { x: M, y: TOP + 0.2, w: 5.9, h: 3.0, cats: pick.map((r) => lab[r[0]]), series: [{ name: "atalla-sim as is", values: pick.map((r) => r[3]) }, { name: "with register-file read", values: pick.map((r) => r[4]) }], colors: [HEX.b3, HEX.b1], max: 35, step: 10, unit: "%", fmt: pct });
+  legend(s, M + 0.4, TOP + 3.2, [["atalla-sim as is", HEX.b3]], { itemW: 1.3 });
+  legend(s, M + 2.0, TOP + 3.2, [["atalla-sim + SRAM register-file read (our patch)", HEX.b1]], { itemW: 3.6 });
+  bullets(s, [
+    "We now run the RTL ourselves: 16 programs, Integration's counts reproduced exactly",
+    "RTL is 10-30% slower on every model, about 1 cycle per packet",
+    "Cause: RTL register files moved to SRAM; the simulator still models the old ones",
+    "Confirmed on RTL: old register file, same outputs, gap mostly gone",
+  ], { x: 6.6, y: TOP - 0.1, w: 2.9, h: 3.5, fontSize: 12.5, gap: 6 });
+  note(s, "RTL FA26_integration_memory 40b7fcd9 (tip 5aa52527 identical), Verilator 5.028, 1-cycle behavioural DDR. atalla-sim a7f2209 default. All 16 programs in the appendix.", 4.85);
+}
+{
+  const s = content("What the Findings Change in Our Design", "Robert, 45 s. Each finding changed, or will change, what the compiler or the tools do. The selector is in the graph compiler now and is the first pass we want the MLIR compiler to host. Patch unrolling runs on the scalar core today; moving it to the vector core and memory engine, or scheduling it with the multiply, is the biggest available win for convolutional models. The RTL finding means simulator cycles undercount by about one cycle per packet; we have a small atalla-sim patch that models it and will offer it to the simulator team. Stall rows: supports the compiler team's no-NOP work.");
   table(s, ["Finding", "What it changes", "State"], [
-    ["Only 1-3% of instructions fire the array", "We measure and optimise data movement per layer, not array time", "Done"],
     ["Best schedule depends on the shape", "Compiler picks the schedule for each matrix multiply from its shape", "Done"],
-    ["Patch unrolling is 68% of AlexNetSmall cycles", "Move unrolling off the scalar core and schedule it with the multiply", "Spring"],
-    ["RTL takes about 30% more cycles than the simulator", "Use simulator cycles for comparisons only; reproduce the RTL run", "Spring"],
-    ["Old packets broke RTL packing rules", "Compiler's packer is now the default; every run is audited", "Done"],
-  ], { colW: [3.3, 4.6, 1.1], rowH: 0.52, fontSize: 13 });
+    ["Patch unrolling is 68% of AlexNetSmall cycles", "Move unrolling off the scalar core; schedule it with the multiply", "Spring"],
+    ["RTL SRAM register file: +1 cycle per packet", "Simulator models the read (patch ready); rank schedules on the patched sim", "Patch drafted"],
+    ["Legacy packets broke RTL rules", "Compiler's packetizer is the default; every run audited", "Done"],
+    ["52-65% of legal packets are stall rows", "Evidence for the compiler team's no-NOP change (12-13% of GEMM cycles)", "Shared"],
+  ], { colW: [3.2, 4.5, 1.3], rowH: 0.55, fontSize: 13 });
 }
 
 sec("MLIR graph compiler");
 {
-  const s = content("Why Rebuild the Graph Compiler", "VIHAAN, 1.5 min. Drafted for you from the repo; change anything that is not how you would say it. The current graph compiler works (it produced every result so far) but it is one PyTorch-specific pass: adding a schedule like the ones Robert just showed means editing kernel emitters by hand. MLIR gives a standard intermediate form (Linalg) that PyTorch, JAX and TensorFlow can all export, and a pass framework where a schedule is one more pass.");
-  card(s, M, TOP, 4.2, 2.6, "Today: one-pass FX compiler", "", {});
-  bullets(s, ["PyTorch only", "Lowering, memory layout and scheduling are tangled together", "Each new schedule is hand-edited into the kernel emitters"], { x: M, y: TOP + 0.5, w: 4.2, h: 2.4, fontSize: 15 });
-  card(s, M + 4.7, TOP, 4.3, 2.6, "Goal: MLIR compiler", "", {});
-  bullets(s, ["Any front end that exports Linalg", "Small, separate passes", "A new schedule or memory plan is one more pass"], { x: M + 4.7, y: TOP + 0.5, w: 4.3, h: 2.4, fontSize: 15 });
-}
-{
-  const s = content("MLIR Compiler: Design", "VIHAAN, 2 min. Walk the pipeline left to right. Linalg in (we have test exports from PyTorch, JAX and TensorFlow). Normalize rewrites operations into the patterns the back end supports; bufferize turns values into memory buffers. Kernel selection maps each operation to a runtime kernel call. The memory planner gives every buffer a fixed address and reuses space once a result is dead. Output is a C schedule of kernel calls, compiled by AtallaCC like everything else. Design decision to stress: the compiler emits calls, not inline loops, so the same schedule can link against scalar kernels or the accelerator kernels.");
+  const s = content("Why Rebuild the Graph Compiler on MLIR", "VIHAAN, 1 min. The current graph compiler works (it produced every result so far) but it is one PyTorch-specific pass: adding a schedule like the ones Robert showed means editing kernel emitters by hand. The Training team built backpropagation on its per-node validation mode, so the MLIR path keeps a per-node check. MLIR gives a standard input form (Linalg) that PyTorch, JAX and TensorFlow can all export, and a pass framework where a schedule is one more pass. Walk the pipeline: Linalg in; normalize rewrites operations into supported patterns and bufferize turns values into memory buffers; kernel selection maps each operation to a runtime kernel call; the memory planner gives every buffer a fixed address and reuses dead space; the output is a C schedule of kernel calls compiled by AtallaCC.");
   const names = [["PyTorch / JAX / TF", HEX.lav], ["Linalg IR", HEX.blue], ["Normalize + bufferize", HEX.green], ["Select kernels", HEX.green], ["Plan memory", HEX.green], ["C schedule", HEX.yellow]];
-  const w = 1.28, gap = 0.264, y = 1.3, h = 0.8;
+  const w = 1.28, gap = 0.264, y = 1.2, h = 0.7;
   names.forEach(([n, f], i) => {
     const x = M + i * (w + gap);
     box(s, x, y, w, h, n, { fill: f, fontSize: 12 });
     if (i < names.length - 1) arrow(s, x + w + 0.03, y + h / 2, gap - 0.06);
   });
-  bullets(s, [
-    "One input form (Linalg), so three front ends share one compiler",
-    "Static memory plan: every buffer gets a fixed address, reused once a result is dead",
-    "Emits kernel calls, not loops: the same schedule links against scalar or accelerator kernels",
-  ], { y: 2.5, h: 2.2, fontSize: 16 });
+  text(s, "Today: one-pass FX compiler", M, 2.2, 4.2, 0.3, { fontSize: 16, bold: true, color: C.text2, name: "Today head" });
+  bullets(s, ["PyTorch only", "Lowering, layout and scheduling tangled together", "Each new schedule hand-edited into kernel emitters"], { x: M, y: 2.6, w: 4.2, h: 2.0, fontSize: 14, gap: 6 });
+  text(s, "MLIR compiler", M + 4.7, 2.2, 4.3, 0.3, { fontSize: 16, bold: true, color: C.text2, name: "Goal head" });
+  bullets(s, ["One input form, three front ends", "Small, separate, inspectable passes", "Emits kernel calls: links scalar or accelerator kernels", "Keeps a per-node check (Training relies on it)"], { x: M + 4.7, y: 2.6, w: 4.3, h: 2.0, fontSize: 14, gap: 6 });
 }
 {
-  const s = content("MLIR Compiler: Results and Status", "VIHAAN, 2 min. All rows are real compiler output (atalla-graph --emit=c) linked into one program and run on the cycle simulator, measured 2026-11-30: atalla-sim 42245aa, AtallaCC 4830deaa, atalla-kernels 760e389, one run each. Scalar kernels are the runtime's plain C loops; accelerator kernels means matmul calls the shared atalla-kernels (branch robert/accel-kernels on top of cleanup/atallac-backend). Outputs are bit-exact against the compiler's golden values for the two small MLPs and within tolerance of PyTorch for the 32-wide one. The compiler builds natively and in Docker and its 7 test suites pass. AlexNet: the schedule (46 kernel calls) validates on the host with 0 mismatches over 61 million elements, but has not run on a simulator. Known defect to fix first: the default runtime (scalar kernels plus the vector add) gives wrong results on atalla-sim (31 of 32 outputs on ReLU plus add) while passing on the functional simulator. TensorFlow-style exports that pass weights as inputs do not yet run on the accelerator path. 10 of 105 Linalg operations have a lowering route. Data still missing that would strengthen this slide: AlexNet on a simulator, compile time against the FX compiler, and memory-planner savings from buffer reuse.");
+  const s = content("Linalg IR", "VIHAAN, 1 min. Linalg is MLIR's structured form for tensor computation. Named operations like matmul keep the high-level structure; tensor types carry shapes and element precision; generic operations keep explicit indexing and the scalar arithmetic. Each Linalg operation maps one to one onto a kernel we call.");
+  bullets(s, ["MLIR's structured IR for tensor computation"], { y: 1.15, h: 0.4, fontSize: 16 });
+  text(s, "Example: first MLP layer", M, 1.65, 4.6, 0.3, { fontSize: 15, bold: true, color: C.text2, name: "Example head" });
+  text(s, "H = ReLU(XW + b)    X: 2x4   W: 4x8   b: 8   H: 2x8", M, 1.98, 4.8, 0.3, { fontSize: 12, name: "Example shapes" });
+  code(s, ["%mm = linalg.matmul", "  ins(%x, %w : tensor<2x4xbf16>,", "               tensor<4x8xbf16>)", "  outs(%zero : tensor<2x8xbf16>)", "  -> tensor<2x8xbf16>"], M, 2.35, 4.7, 1.6, { name: "Linalg code", fontSize: 11 });
+  text(s, "Why Linalg", 5.6, 1.65, 3.9, 0.3, { fontSize: 15, bold: true, color: C.text2, name: "Why head" });
+  bullets(s, ["Named ops (e.g. matmul) keep high-level structure", "Types encode tensor shapes and element precision", "Generic ops keep explicit indexing and scalar arithmetic", "Each Linalg operation maps 1-to-1 to a kernel"], { x: 5.6, y: 2.0, w: 3.9, h: 2.8, fontSize: 14, gap: 8 });
+}
+{
+  const s = content("How Tensor Operations Become C", "VIHAAN, 1 min. Same example. Normalize transposes fixed weights before execution and reads bias values directly instead of creating repeated copies, which reduces execution work. Bufferize represents inputs and results as arrays in memory, sharing arrays to avoid unnecessary copies, using existing MLIR tools. Then we choose the kernel for each operation and assign memory so temporary results reuse space. Emit C generates the call sequence plus the headers and memory image needed to compile and run the model.");
+  const steps = [
+    ["Normalize", "Transpose fixed weights ahead of time; read bias directly instead of copying it"],
+    ["Bufferize", "Inputs and results become arrays in memory, shared to avoid copies (standard MLIR passes)"],
+    ["Select kernels, plan storage", "Pick the kernel for each operation; temporaries reuse space"],
+    ["Emit C", "Kernel calls in order, plus headers and the memory image"],
+  ];
+  steps.forEach(([h, b], i) => {
+    const y = 1.15 + i * 0.88;
+    text(s, h, M, y, 4.9, 0.28, { fontSize: 14, bold: true, color: C.text2, name: `Step ${h}` });
+    text(s, b, M, y + 0.3, 4.9, 0.5, { fontSize: 12, name: `Step body ${h}` });
+  });
+  text(s, "Generated C for H = ReLU(XW + b)", 5.7, 1.15, 3.8, 0.3, { fontSize: 14, bold: true, color: C.text2, name: "C head" });
+  code(s, ["atalla_matmul(", "    arena, &x, &w, &h);", "atalla_bias_add(", "    arena, &h, &b, &h);", "atalla_relu(arena, &h, &h,", "    ATALLA_RELU_SELECT);"], 5.7, 1.5, 3.8, 2.0, { name: "C code", fontSize: 11 });
+}
+{
+  const s = content("MLIR Compiler: Results and Status", "VIHAAN, 1.25 min. All rows are real compiler output (atalla-graph --emit=c) linked into one program and run on atalla-sim, measured 2026-11-30: atalla-sim 42245aa, AtallaCC 4830deaa, atalla-kernels 760e389, one run each. Scalar kernels are the runtime's plain C loops (the 'naive kernels'); accelerator kernels means matmul calls the shared atalla-kernels, which use the systolic array (branch robert/accel-kernels on top of cleanup/atallac-backend). Outputs are bit-exact against the compiler's golden values for the two small MLPs and within tolerance of PyTorch for the 32-wide one. AlexNet: the generated schedule (46 kernel calls) compiles to Atalla assembly and the full binary matches the reference after every kernel call on the host (0 mismatches over 61 million elements); not yet run on a simulator. Known defect: the default runtime (scalar kernels plus the vector add) gives wrong results on atalla-sim (31 of 32 outputs on ReLU plus add) while passing on the functional simulator. 10 of 105 Linalg operations have a lowering route. Final kernels are to come from the compiler and kernel teams.");
   tag(s, "cycle");
   table(s, ["Model", "Exported from", "Scalar kernels", "Accelerator kernels", "Fewer cycles"], [
     ["MLP, 4-8-3", "PyTorch (Linalg)", "250,997", "30,499", { text: "8.2x", options: { bold: true } }],
@@ -388,32 +474,33 @@ sec("MLIR graph compiler");
     ["MLP, three 32x32 layers", "StableHLO", "5,101,821", "53,766", { text: "94.9x", options: { bold: true } }],
   ], { colW: [2.4, 1.9, 1.5, 1.9, 1.3], rowH: 0.38, fontSize: 13 });
   bullets(s, [
-    "Compiler output runs end to end and matches the reference on both simulators",
-    "AlexNet schedule checks out on the host; not yet on a simulator",
+    "Compiler output runs end to end and matches the reference",
+    "AlexNet: generated schedule compiles and matches after every kernel call (host); not yet on a simulator",
     "10 of 105 Linalg operations lowered so far",
-  ], { y: 3.35, h: 1.35, fontSize: 15, gap: 6 });
-  note(s, "Cycles on the cycle simulator, real compiler output, one run each.");
+  ], { y: 3.35, h: 1.35, fontSize: 14, gap: 6 });
+  note(s, "Cycles on atalla-sim, real compiler output, one run each.");
 }
 
 sec("Wrap-up");
 {
-  const s = content("Current Limitations", "Robert, 1 min. Be direct about these. Cycle counts: on the same AlexNetSmall program the integration team's RTL run takes about 30% more cycles than the simulator, and we have not reproduced the RTL run. Sizes: full-scale AlexNetSmall and a GPT-2 block at width 768 pass on the functional simulator; a cycle-simulator run at those sizes is estimated at hours to days. Schedules: the 39% and 14% are per matrix multiply; the whole-model effect is an estimate (about 34% of AlexNetSmall's matrix-multiply cycles). No energy or CPU/GPU comparison.");
+  const s = content("Current Limitations", "Robert, 45 s. Be direct. Cycles: atalla-sim undercounts the RTL by 10 to 30%; we found the cause and have a patch, but it is not upstream, and 4 to 7% remains on the models (store transfers and end-of-program flush on RTL). Integration's per-kernel table (3 to 4x) is from a different setup we have not reproduced. All RTL runs use a 1-cycle behavioural DDR model; real DDR adds time. Sizes: full-scale AlexNetSmall and a GPT-2 block at width 768 pass on the functional simulator only. Schedules: the 39% and 14% are per matrix multiply; whole models only in packets or as a sum of standalone programs.");
   bullets(s, [
-    "Cycle counts come from the simulator; RTL takes about 30% more cycles, cause unknown",
-    "Large models are verified on the functional simulator only",
-    "Schedule gains are measured per matrix multiply, not yet on whole models",
+    "Simulator undercounts RTL by 10-30%: cause found, fix not yet upstream",
+    "RTL runs use a 1-cycle memory model; real DDR not modelled",
+    "Large models verified on the functional simulator only",
+    "Schedule gains measured per matrix multiply, not as whole-model cycles",
     "Small configurations: one attention head, 32x32 images, random weights",
-    "MLIR compiler: small MLPs end to end; 10 of 105 operations lowered",
-  ], { fontSize: 18 });
+    "MLIR compiler: small models end to end; 10 of 105 operations lowered",
+  ], { fontSize: 17, gap: 8 });
 }
 {
-  const s = content("Future Work and Timeline", "Robert, 1 min. Spring plan is a proposal; confirm owners with Vihaan. Exit criteria: RTL gap explained to within 5%; AlexNetSmall whole-model cycles reduced by scheduling the patch unrolling; one whole model compiled by the MLIR path and run on atalla-sim. The first item depends on the RTL team for a Verilator setup or access to their CI logs. December: merge the wrap-up branch and upstream the transformer kernels.");
+  const s = content("Future Work and Timeline", "Robert, 45 s. Spring plan is a proposal; confirm owners with Vihaan. Exit criteria: atalla-sim within 5% of RTL on the seven model ELFs; AlexNetSmall whole-model cycles reduced by scheduling the patch unrolling; one whole model compiled by the MLIR path and run on atalla-sim. December: upstream the transformer kernels and offer the register-file patch to the simulator team.");
   const steps = [
     ["Sep-Oct", "Harness, baselines, schedules (Robert). MLIR backend (Vihaan).", "done"],
-    ["Nov", "Cycle study, 7 models with cycles, RTL cross-check.", "now"],
-    ["Jan-Feb", "Reproduce RTL cycles, explain the 30% gap (Robert).", "next"],
+    ["Nov-Dec", "Cycles for 7 models; RTL runs and gap cause; MLIR compiles models.", "now"],
+    ["Jan-Feb", "Simulator within 5% of RTL; re-rank schedules on it (Robert).", "next"],
     ["Feb-Mar", "Schedule whole models: cut the patch-unrolling cost (Robert).", "next"],
-    ["Mar-Apr", "Whole models through the MLIR compiler (Vihaan).", "next"],
+    ["Mar-Apr", "More models through the MLIR compiler (Vihaan).", "next"],
   ];
   const w = 1.6, gap = 0.25, y = 1.6;
   s.addShape(pres.ShapeType.line, { x: M, y: y + 0.2, w: W, h: 0, line: { color: HEX.edge, width: 1.5 }, objectName: "Timeline" });
@@ -427,13 +514,13 @@ sec("Wrap-up");
   note(s, "Filled = done. Open = proposed for spring.", 4.5);
 }
 {
-  const s = content("Conclusion", "Robert, 45 s. Measured against our proposal: the harness and model set are done; scheduling is partly done (per multiply, with the selector in the compiler); the MLIR redesign runs its first models; and cycle-accurate simulation, which the proposal listed as future work, is done for all seven models. Status doc: 14 of 24 detailed requirements delivered, 5 partial, 5 not, with the final integration branch merged. Table version is in the appendix.");
+  const s = content("Conclusion", "Robert, 30 s. Measured against our proposal: harness and model set done; scheduling partly done (per multiply, selector in the compiler); MLIR redesign runs its first models; cycle-accurate simulation, listed as future work, is done for all seven models, and we now run the RTL too.");
   bullets(s, [
-    "Harness: 7 models run end to end and match PyTorch, with one reproducible command",
-    "Cycle-accurate results for all 7 models, a semester ahead of our proposal",
-    "Scheduling: up to 39% fewer cycles per matrix multiply; the compiler now picks per shape",
+    "Harness: 7 models match PyTorch with one command; every run RTL-legal",
+    "Cycles for all 7 models, and RTL runs with the simulator gap explained",
+    "Scheduling: up to 39% fewer cycles per matrix multiply; compiler picks per shape",
     "Main finding: time goes to preparing data, not to the array",
-    "MLIR compiler runs its first models end to end, 8x faster with accelerator kernels",
+    "MLIR compiler runs small models end to end; accelerator kernels cut cycles 8-95x",
   ], { fontSize: 18 });
 }
 {
@@ -445,88 +532,114 @@ sec("Wrap-up");
 // ================================================================ APPENDIX
 sec("Appendix");
 {
-  const s = content("Progress against our proposal (appendix)", "Robert, 1 min. Rows are the three threads of our proposal plus its model set and its stated future work; the proposal named cycle-accurate simulation as future integration and we reached it this semester. Status doc: 14 of 24 detailed requirements delivered, 5 partial, 5 not, with the final integration branch merged. Limits: cycle counts come from the simulator and RTL takes about 30% more cycles; large models pass on the functional simulator only; schedule gains are measured per matrix multiply, not yet on whole-model cycles; one attention head, 32x32 images, random weights; no energy or CPU/GPU comparison.");
+  const s = content("RTL vs simulator, all 16 programs (appendix)", "RTL: FA26_integration_memory 40b7fcd9, Verilator 5.028 in Docker, behavioural DDR resized to 4 MB, +axi_lat=1. Sim: atalla-sim a7f2209 default (16 KB I$, per-row scratchpad order, fixed 6-cycle DRAM). 'With RF read' adds our opt-in model of the SRAM register-file read plus D$ read latency 2 and LSU depth 8. Kernels keep +5 to +12% after it: the RTL moves one whole 64-byte line per scratchpad row and waits for each write, and its end-of-program flush is about 65 cycles longer, which matters only on short programs. p7 softmax looked close only because two errors cancel: the sim over-charges vector reductions. Logs and scripts: sem-close/rtl-run.");
+  tag(s, "rtl");
+  table(s, ["Program", "RTL cycles", "atalla-sim", "RTL over sim", "Over sim with RF read", "Correct on RTL"],
+    RTL.map((r) => [r[0], n0(r[1]), n0(r[2]), pct(r[3]), pct(r[4]), r[5]]),
+    { y: 1.05, colW: [1.9, 1.15, 1.15, 1.05, 1.45, 2.3], rowH: 0.215, fontSize: 8.5 });
+}
+{
+  const s = content("How we ran the RTL (appendix)", "Commands are in sem-close/rtl-run/run_rtl.sh. The tip's new SYSTEM_TB_DEBUG trace include does not compile on Verilator 5.028 or 5.040, so the tip runs were built without it. The unmerged FA26_icache_sram branch (e3f83310) also gives identical counts on the kernels and small ELFs. The old-register-file rebuild needed only reg_file #(.USE_SRAM(0)) on the scalar file; the all-legacy variant is not a supported configuration and hangs on four programs, so only its finished runs are used.");
+  bullets(s, [
+    "RTL: SoCET atalla, FA26_integration_memory @ 40b7fcd9 (commit behind the AlexNet README); tip 5aa52527 and the icache-SRAM branch give identical counts",
+    "Flow: ELF, elf2mem.py (2-packet boot stub), .hex, run_system_verilator.sh, system_tb to 'Halted and flushed after N cycles', DRAM dump, Integration's checkers",
+    "Verilator 5.028 in Docker: the script says 5.020, but 5.020-5.026 reject default values on input ports",
+    "Behavioural DDR model resized 64 KB to 4 MB for compiler ELFs; kernel cycle counts unchanged",
+    "Wall time: about 2 s per kernel, 12-54 s per small model, 18-27 min per AlexNet",
+  ], { fontSize: 14, gap: 8 });
+}
+{
+  const s = content("Integration's kernel table vs ours (appendix)", "Integration's numbers are from their appendix slide; their simulator version and settings are not given. Our counts use the kernel images in the RTL repo (tb/elf). Their RTL column is 3.6 to 7.1x ours for the same names, so their runs used a different testbench, memory model or image; to be reconciled with Integration.");
+  tag(s, "rtl");
+  const INT = [["Add", 4340, 1112, 734, 619], ["Maxpool", 9333, 2552, 1756, 1433], ["Layernorm", 13633, 3552, 1607, 1586], ["Conv", 8216, 2031, 1317, 1113], ["GEMM", 24503, 7958, 7567, 6302], ["ReLU", 4700, 1227, 839, 709], ["Softmax", 6244, 1942, 1200, 1193], ["GELU", 8611, 2422, 1594, 1358]];
+  table(s, ["Kernel", "Integration RTL", "Integration sim", "Our RTL", "Our atalla-sim"], INT.map((r) => [r[0], n0(r[1]), n0(r[2]), n0(r[3]), n0(r[4])]), { colW: [1.8, 1.8, 1.8, 1.8, 1.8], rowH: 0.34, fontSize: 12 });
+}
+{
+  const s = content("Three places to run a program (appendix)", "The functional simulator executes instructions with no notion of time; the cycle simulator (atalla-sim, from the simulator team) models the pipeline, caches and memory latency; RTL is the hardware design itself, simulated in Verilator.");
+  const b = (t) => ({ text: t, options: { bold: true } });
+  table(s, ["", "Functional simulator", "atalla-sim", "RTL (Verilator)"], [
+    [b("Models"), "What each instruction does; no timing", "Pipeline, caches, memory latency", "The hardware design"],
+    [b("Gives"), "Correctness, packet counts, bytes", "Cycles, stalls, unit busy time", "Cycles, DRAM dump"],
+    [b("Speed"), "Seconds to minutes per model", "Minutes to hours", "Seconds to 27 min"],
+    [b("We use it for"), "Checking every layer of 7 models", "Schedules, whole-model cycles", "Ground truth for the simulator"],
+  ], { colW: [1.5, 2.6, 2.4, 2.5], rowH: 0.55, fontSize: 12 });
+}
+{
+  const s = content("What a model looks like to Atalla (appendix)", "Each box is one operation in the PyTorch graph; the compiler maps each to a kernel. Green runs on Atalla, orange falls back to host NumPy on the graph path (GELU by default), grey is layout only.");
+  const col = (x, title, nodes) => {
+    text(s, title, x, 1.1, 2.6, 0.28, { fontSize: 13, bold: true, color: C.text2, align: "center", name: `Graph ${title}` });
+    const bh = 0.235, pitch = 0.275;
+    nodes.forEach(([n, f], i) => {
+      const y = 1.42 + i * pitch;
+      s.addShape(pres.ShapeType.roundRect, { x, y, w: 2.6, h: bh, rectRadius: 0.03, fill: { color: f }, line: { color: HEX.edge, width: 0.5 }, objectName: `${title} ${i} ${n}` });
+      text(s, n, x, y, 2.6, bh, { fontSize: 9, align: "center", valign: "middle", color: HEX.ink, name: `${title} ${i} ${n} label` });
+      if (i < nodes.length - 1) varrow(s, x + 1.3, y + bh, pitch - bh);
+    });
+  };
+  const G = HEX.green, O = HEX.orange, L = HEX.lav, Y = HEX.grey;
+  col(M, "AlexNetSmall", [["Input image", L], ["Conv + ReLU", G], ["MaxPool", G], ["Conv + ReLU", G], ["MaxPool", G], ["Conv + ReLU (x3)", G], ["MaxPool", G], ["Flatten", Y], ["Linear (GEMM) + ReLU", G], ["Linear (GEMM) + ReLU", G], ["Linear (GEMM)", G], ["Output", L]]);
+  col(M + 2.95, "GPT-2 block", [["Input tokens", L], ["LayerNorm", G], ["Q, K, V projections (GEMM)", G], ["Attention scores Q K^T (GEMM)", G], ["Softmax", G], ["Weighted sum P V (GEMM)", G], ["Projection (GEMM) + Add", G], ["LayerNorm", G], ["Linear (GEMM)", G], ["GELU", O], ["Linear (GEMM) + Add", G], ["Output", L]]);
+  legend(s, 6.55, 1.5, [["on Atalla", G]], { fontSize: 10 });
+  legend(s, 6.55, 1.8, [["host fallback (graph path)", O]], { itemW: 2.0, fontSize: 10 });
+}
+{
+  const s = content("Where the instructions go (appendix)", "Each bar is 100% of the instructions the functional simulator executed for one model. The systolic array does most of the arithmetic (73 to 97% of floating-point operations are matrix multiply) with only 1 to 3% of the instructions.");
+  tag(s, "functional");
+  const labels = DATA.models.map((m) => m.label);
+  const defs = [["Scalar ALU", "scalar_alu", HEX.b1], ["Scalar memory", "memory_scalar", HEX.b2], ["Branch", "branch", HEX.b3], ["Vector", "vector", HEX.b5], ["Systolic array", "gemm", HEX.b4], ["Other", "other", HEX.b6]];
+  hbarStack(s, { x: M, y: TOP, w: 5.8, rowH: 0.4, labelW: 1.45, labels, series: defs.map(([name, k]) => ({ name, values: DATA.models.map((m) => m.mix[k]) })), colors: defs.map((d) => d[2]) });
+  legend(s, M + 0.3, TOP + 2.9, defs.slice(0, 3).map((d) => [d[0], d[2]]), { itemW: 1.3 });
+  legend(s, M + 0.3, TOP + 3.15, defs.slice(3).map((d) => [d[0], d[2]]), { itemW: 1.3 });
+  bullets(s, ["The systolic array is 1-3% of instructions", "It does 73-97% of the arithmetic", "So we optimise data movement, not the array"], { x: 6.6, w: 2.9, h: 2.8, fontSize: 16 });
+  note(s, "Share of executed instructions per model, functional simulator, graph path.");
+}
+{
+  const s = content("Progress against our proposal (appendix)", "Status doc: 14 of 24 detailed requirements delivered, 5 partial, 5 not, with the final integration branch merged.");
   table(s, ["What we proposed", "Status", "Main limit"], [
     ["Benchmarking harness with fixed baselines", "Done", "Per-layer numbers are simulator counts"],
     ["Model set: AlexNet, ViT Micro, GPT-2 blocks", "Done: 7 models match PyTorch", "Large sizes on one simulator only"],
-    ["Scheduling strategies vs the baseline", "Partial: up to 39% fewer cycles per multiply", "Not yet measured on whole models"],
-    ["Graph compiler redesigned around MLIR", "Partial: MLP end to end", "10 of 105 operations"],
-    ["Cycle-accurate simulation (listed as future work)", "Done early: 7 models", "RTL takes about 30% more cycles"],
+    ["Scheduling strategies vs the baseline", "Partial: up to 39% fewer cycles per multiply", "Not yet whole-model cycles"],
+    ["Graph compiler redesigned around MLIR", "Partial: small models end to end", "10 of 105 operations"],
+    ["Cycle-accurate simulation (listed as future work)", "Done early: 7 models, plus RTL runs", "Sim 10-30% under RTL; cause found"],
   ], { colW: [3.6, 2.8, 2.6], rowH: 0.5, fontSize: 13 });
 }
 {
-  const s = content("Harness: output of one run (appendix)", "Robert, 1 min. The right side is real output from one run of the GPT-2 block, trimmed. Strict thresholds: cosine at least 0.999, relative error at most 0.02 on the final output, and zero packets that break the RTL packet rules. Every result is stored with its seed, settings and git versions, so two runs can be compared fairly.");
-  bullets(s, [
-    "One command runs a model end to end",
-    "Every layer is checked against PyTorch",
-    "A run fails if the output misses strict accuracy thresholds",
-    "Seed, settings and code versions are saved with each result",
-  ], { w: 3.9, fontSize: 16 });
-  const lines = [
-    "$ run_benchmark.py --model gpt2_block",
-    " [matmul_7] -> emulator  cos=0.999977",
-    " [gelu]     -> NumPy     cos=0.999984",
-    " [add_2]    -> emulator  cos=0.999996",
-    " Nodes: 21 emulated, 1 numpy",
-    " Packets: 6524 rows, 0 violate RTL rules",
-    " cos=0.999996  rel_l2=0.002945",
-    " PASS (strict, legal packets)",
-  ];
-  s.addShape(pres.ShapeType.rect, { x: 4.6, y: TOP, w: 4.9, h: 2.3, fill: { color: "F3F3F3" }, line: { color: HEX.border, width: 0.75 }, objectName: "Terminal" });
-  s.addText(lines.map((t, i) => ({ text: t, options: { breakLine: i < lines.length - 1, bold: i === lines.length - 1 } })), { x: 4.7, y: TOP + 0.1, w: 4.7, h: 2.1, fontFace: "Courier New", fontSize: 10.5, color: HEX.ink, lineSpacingMultiple: 1.2, margin: 0, valign: "top", isTextBox: true, objectName: "Terminal text" });
-  text(s, "Output of one run (trimmed)", 4.6, TOP + 2.35, 4.9, 0.25, { fontSize: 10, color: HEX.muted, name: "Terminal caption" });
-}
-{
-  const s = content("Cross-check against RTL (appendix)", "RTL counts are from the integration team's README on FA26_integration_memory at 40b7fcd9 (Verilator); we did not reproduce them (no Verilator on our machine). Simulator: atalla-sim a7f2209 configured like that RTL (16 KB icache, per-row scratchpad order). The program files are byte-identical. Hypothesis for the gap: scalar pipeline timing, not memory; unconfirmed.");
-  table(s, ["Same program file", "RTL (Verilator)", "atalla-sim", "RTL slower by"], [
-    ["AlexNetSmall, random weights", "6,058,305", "4,651,265", { text: "30.3%", options: { bold: true } }],
-    ["AlexNetSmall, trained (triangle)", "9,703,180", "7,370,962", { text: "31.6%", options: { bold: true } }],
-  ], { colW: [3.3, 1.9, 1.9, 1.9], rowH: 0.5, fontSize: 13 });
-  bullets(s, [
-    "The gap is similar on both workloads (30.3%, 31.6%)",
-    "RTL takes about 30% more cycles than the simulator on the same program",
-    "Cause not yet identified; whether schedule rankings carry over to RTL is untested",
-  ], { y: 3.0, h: 1.6, fontSize: 14 });
-  note(s, "Cycles to run the same program. RTL counts from the integration team; simulator configured to match.");
+  const s = content("Harness: output of one run (appendix)", "Real output from one run of the GPT-2 block, trimmed. Strict thresholds: cosine at least 0.999, relative error at most 0.02 on the final output, and zero packets that break the RTL packet rules.");
+  bullets(s, ["One command runs a model end to end", "Every layer is checked against PyTorch", "A run fails if the output misses strict accuracy thresholds", "Seed, settings and code versions are saved with each result"], { w: 3.9, fontSize: 16 });
+  code(s, ["$ run_benchmark.py --model gpt2_block", " [matmul_7] -> emulator  cos=0.999977", " [gelu]     -> NumPy     cos=0.999984", " [add_2]    -> emulator  cos=0.999996", " Nodes: 21 emulated, 1 numpy", " Packets: 6524 rows, 0 violate RTL rules", " cos=0.999996  rel_l2=0.002945", " PASS (strict, legal packets)"], 4.6, TOP, 4.9, 2.3, { name: "Terminal" });
 }
 if (P.how_measured) {
-  const s = content("How we measured (appendix)", P.how_measured.notes || "");
+  const s = content("How we measured GEMMs (appendix)", P.how_measured.notes || "");
   bullets(s, P.how_measured.bullets, { fontSize: 15 });
 }
 if (P.shape_map) {
   const s = content("Where each GEMM shape appears (appendix)", P.shape_map.notes || "");
   table(s, P.shape_map.header, P.shape_map.rows, { colW: P.shape_map.colW, rowH: 0.36, fontSize: 12 });
-  if (P.shape_map.note) note(s, P.shape_map.note, 4.6);
+  if (P.shape_map.note) note(s, P.shape_map.note, 4.85);
 }
 {
   const s = content("Schedule results on whole models (appendix)", "Cosine is identical across schedules. Fewer packets is not a speedup claim: these are functional-simulator counts.");
+  tag(s, "functional");
   table(s, ["Model", "Dynamic packets, baseline", "With auto", "Packets", "Instructions"],
     DATA.whole_model.map((r) => [r.label, r.base, r.auto, { text: r.d_packets, options: { bold: true } }, r.d_bytes]),
     { colW: [2.2, 2.3, 1.5, 1.5, 1.5], rowH: 0.42, fontSize: 13 });
   s.addText("AlexNetSmall gains most because its convolutions reuse each weight tile many times.", { x: M, y: 3.55, w: W, h: 0.5, fontSize: 14, color: C.text1, margin: 0, isTextBox: true, objectName: "Takeaway" });
-  note(s, DATA.whole_model_note || "Functional-simulator counts, not cycles. Seed 42, compiler a9f5d529, simulator d3bff9d, AlexNetSmall at scale 0.01.");
+  note(s, DATA.whole_model_note || "Functional-simulator counts, not cycles.");
 }
 {
   const s = content("Cycles for all seven models (appendix)", "All built as one ELF per model through atalla-inference with atalla-kernels. The three attention models miss one intermediate layer, the raw attention scores, by 21 to 32 of 1,024 elements; the kernel is exact given the simulator's own inputs. Thresholds unchanged.");
+  tag(s, "cycle");
   table(s, ["Model", "Cycles", "Layers in tolerance"], DATA.elf_cycles, { colW: [2.4, 1.6, 1.8], w: 5.8, rowH: 0.36, fontSize: 12 });
   stat(s, 6.7, 1.15, 2.8, "7 of 7", "final outputs match PyTorch");
-  note(s, "atalla-sim 42245aa, 8 KB cold icache, fixed 6-cycle DRAM, -O2, seed 42. AlexNetSmall at scale 0.01. Transformer kernels are on local branches.", 4.55);
+  note(s, "atalla-sim 42245aa, 8 KB cold icache, fixed 6-cycle DRAM, -O2, seed 42. AlexNetSmall at scale 0.01. Transformer kernels are on our branch.", 4.55);
 }
 {
-  const s = content("Where our work sits in the stack (appendix)", "atalla-inference imported graph-compiler files from atalla-models on 11/04; atalla-kernels (11/22) imported the linalg-kernels branch (Rafael Pinheiro and Aman) and our GEMM schedules. Full repo, team and branch map: docs/atalla_repo_map_2026-11-29.md.");
-  const cw = 2.8, ch = 2.1, g = 0.3;
-  card(s, M, TOP, cw, ch, "atalla-models (ours)", "FX graph compiler and harness. Per-layer counts and schedule experiments on the functional simulator.", { bodySize: 13 });
-  card(s, M + cw + g, TOP, cw, ch, "ELF path (shared)", "atalla-inference + atalla-kernels. One ELF per model; runs on both simulators and RTL.", { bodySize: 13, headColor: C.text2 });
-  card(s, M + 2 * (cw + g), TOP, cw, ch, "atalla-graph (MLIR)", "Rebuild of the graph compiler. Not yet used by another repo.", { bodySize: 13 });
-  s.addText("Our harness now builds and benchmarks the ELF path too, so one tool reports both.", { x: M, y: 3.6, w: W, h: 0.4, fontSize: 14, bold: true, color: C.text2, margin: 0, isTextBox: true, objectName: "Alignment takeaway" });
-}
-{
-  const s = content("What verification caught (appendix)", "Max-pool: the stride 2048 was emitted as a signed 12-bit immediate and executed as -2048. All fixes are on the integration branch.");
-  table(s, ["Finding", "Effect", "State"], DATA.findings, { colW: [3.1, 3.3, 2.6], rowH: 0.62, fontSize: 12 });
-  note(s, "Fixes are on the local integration branch, not yet merged to main.", 4.6);
+  const s = content("What verification caught (appendix)", "Max-pool: the stride 2048 was emitted as a signed 12-bit immediate and executed as -2048.");
+  table(s, ["Finding", "Effect", "State"], [...DATA.findings, ["RTL register files run in SRAM; sim models the old ones", "Sim 10-30% under RTL", "Cause confirmed on RTL; sim patch drafted"], ["RTL testbench DDR model is 64 KB", "Compiler ELFs wrap memory", "Built with 4 MB; to report to Integration"]], { colW: [3.1, 3.0, 2.9], rowH: 0.5, fontSize: 11 });
 }
 if (P.packets) {
-  const s = content("RTL-legal packets (appendix)", P.packets.notes || "");
+  const s = content("RTL-legal packets, all models (appendix)", P.packets.notes || "");
+  tag(s, "functional");
   table(s, P.packets.header, P.packets.rows, { colW: P.packets.colW, rowH: 0.36, fontSize: 12 });
   if (P.packets.note) note(s, P.packets.note, 4.6);
 }
@@ -538,21 +651,21 @@ if (P.size) {
 {
   const s = content("Teamwork (appendix)", "From git history since 8/25. Edit before presenting.");
   table(s, ["Person", "Work"], [
-    ["Robert Zhang", "Benchmark harness, baselines, workbench UI, GEMM schedule study, GPT-2 blocks, transformer kernels on the ELF path, close-out fixes"],
+    ["Robert Zhang", "Benchmark harness, baselines, workbench UI, GEMM schedule study, GPT-2 blocks, transformer kernels on the ELF path, RTL runs and gap diagnosis"],
     ["Vihaan Chinthakindi", "MLIR graph compiler (ITaP atalla-graph): Linalg lowering, kernel selection, memory planner"],
     ["Other teams", "Rafael Pinheiro: linalg kernels. Peter KG: backprop in the graph compiler. Seth Baird: atalla-inference"],
   ], { colW: [2.3, 6.7], rowH: 0.7, fontSize: 13 });
 }
 {
-  const s = content("Verified compatible set (appendix)", "Checked on 2026-11-29 by building and running basic and alexnet_small. RTL itself was not simulated; the AlexNetSmall ELF checked into the RTL branch is byte-identical to a fresh atalla-inference build.");
+  const s = content("Verified compatible set (appendix)", "Checked 2026-11-29/30. The AlexNetSmall ELF checked into the RTL branch is byte-identical to a fresh atalla-inference build. The compiler's atalla-arch has since moved to 6606aaf8 (port-limit and scheduling changes); our ELFs predate it.");
   table(s, ["Repository", "Branch", "Commit"], [
     ["atalla-inference", "main", "0707ac4"],
     ["atalla-kernels", "main", "760e389"],
     ["aihw-ppci-compiler", "atalla-arch", "4830deaa"],
     ["atalla-functional-sim", "main", "d3bff9d"],
-    ["atalla-sim", "master", "42245aa"],
-    ["atalla (RTL)", "FA26_integration_memory", "40b7fcd9"],
-  ], { colW: [3.4, 3.4, 2.2], rowH: 0.38, fontSize: 13 });
+    ["atalla-sim", "master", "42245aa / a7f2209"],
+    ["atalla (RTL)", "FA26_integration_memory", "40b7fcd9 (tip 5aa52527 same counts)"],
+  ], { colW: [3.0, 3.0, 3.0], rowH: 0.38, fontSize: 13 });
   note(s, "Full repository, team and branch map: docs/atalla_repo_map_2026-11-29.md", 4.45);
 }
 
