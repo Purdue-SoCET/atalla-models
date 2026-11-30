@@ -1,0 +1,21 @@
+{
+ "M": 64,
+ "N": 48,
+ "K": 216,
+ "schedule": "baseline",
+ "k_stride": 224,
+ "ADDR_TABLE": 60,
+ "A_GMEM": 4096,
+ "W_GMEM": 36864,
+ "C_GMEM": 65536,
+ "Z_GMEM": 71680,
+ "seed": 42,
+ "lwvi_order": "last",
+ "traffic_model": {
+  "bytes_loaded": 173824,
+  "bytes_written": 57344,
+  "sdma": 140,
+  "lw_vi": 896
+ },
+ "resolved_schedule": "baseline"
+}

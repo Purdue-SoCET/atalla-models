@@ -1,0 +1,5 @@
+--input=params.npy@60:u32
+--input=a_pad.npy@0x1000:bf16
+--input=wt_pad.npy@0x3000:bf16
+--input=z.npy@0x5050:bf16
+--output=0x5000:1x40:bf16=C_cycle.npy

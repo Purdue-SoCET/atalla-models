@@ -1,0 +1,21 @@
+{
+ "M": 64,
+ "N": 12,
+ "K": 54,
+ "schedule": "double_buffer",
+ "k_stride": 64,
+ "ADDR_TABLE": 60,
+ "A_GMEM": 4096,
+ "W_GMEM": 16384,
+ "C_GMEM": 24576,
+ "Z_GMEM": 26112,
+ "seed": 42,
+ "lwvi_order": "last",
+ "traffic_model": {
+  "bytes_loaded": 13056,
+  "bytes_written": 1536,
+  "sdma": 16,
+  "lw_vi": 128
+ },
+ "resolved_schedule": "double_buffer"
+}

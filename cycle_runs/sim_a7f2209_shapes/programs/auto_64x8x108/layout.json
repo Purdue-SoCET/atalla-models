@@ -1,0 +1,21 @@
+{
+ "M": 64,
+ "N": 8,
+ "K": 108,
+ "schedule": "auto",
+ "k_stride": 128,
+ "ADDR_TABLE": 60,
+ "A_GMEM": 4096,
+ "W_GMEM": 24576,
+ "C_GMEM": 32768,
+ "Z_GMEM": 33792,
+ "seed": 42,
+ "lwvi_order": "last",
+ "traffic_model": {
+  "bytes_loaded": 22784,
+  "bytes_written": 4096,
+  "sdma": 32,
+  "lw_vi": 128
+ },
+ "resolved_schedule": "weight_stationary"
+}

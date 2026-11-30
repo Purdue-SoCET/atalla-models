@@ -1,0 +1,44 @@
+{
+ "program": "baseline_128x32x64",
+ "shape": "128x32x64",
+ "schedule": "baseline",
+ "legacy": {
+  "rc": 0,
+  "packet_rows": 269,
+  "violating_rows": 15,
+  "violation_kinds": {
+   "ALU.S slots 4 > 1": 1,
+   "ALU.S slots 2 > 1": 13,
+   "ALU.S slots 3 > 1": 1
+  },
+  "legal": false,
+  "dyn_packets": 12410,
+  "retired_instructions": 15092,
+  "bytes_loaded": 49664,
+  "bytes_written": 16384.0,
+  "cos_vs_numpy": 0.9999970199695284,
+  "maxabs_vs_numpy": 0.02658557891845703,
+  "output_correct": true
+ },
+ "compiler": {
+  "rc": 0,
+  "packet_rows": 440,
+  "violating_rows": 0,
+  "violation_kinds": {},
+  "legal": true,
+  "dyn_packets": 44886,
+  "retired_instructions": 15093,
+  "bytes_loaded": 49664,
+  "bytes_written": 16384.0,
+  "cos_vs_numpy": 0.9999970199695284,
+  "maxabs_vs_numpy": 0.02658557891845703,
+  "output_correct": true
+ },
+ "bit_identical_legacy_vs_compiler": true,
+ "atalla_sim_O0_image": {
+  "packet_rows": 440,
+  "violating_rows": 0,
+  "violation_kinds": {},
+  "legal": true
+ }
+}
