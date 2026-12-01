@@ -217,12 +217,12 @@ sec("Introduction");
   s.addText([
     { text: "AI Hardware Senior Design", options: { breakLine: true } },
     { text: "Robert Zhang, Vihaan Chinthakindi", options: { breakLine: true } },
-    { text: "12/2/2026" },
+    { text: "12/1/2026" },
   ], { placeholder: "body" });
-  s.addNotes("22 minutes total including questions. Planned talk: about 17 min (Robert slides 2-10 and 15-17, about 12.5 min; Vihaan slides 11-14, about 4.25 min), leaving about 5 min for questions. If a rehearsal runs past 18 min, fold slide 10 (What the Findings Change) into the Conclusion and merge Limitations with Future Work; that saves about 1.5 min. Integration and the compiler team present the same day: Integration shows the chip and AlexNet on RTL; the compiler team shows AtallaCC and its packetizer. We are the layer that runs whole models through both and measures them.");
+  s.addNotes("Tuesday 12/1, 5 pm EST. 22 minutes total including questions. Planned talk: about 17 min, split evenly with two handoffs. Vihaan: slides 2-3 (opening) and 11-17 (MLIR compiler, limitations, future work, conclusion), about 8.5 min. Robert: slides 4-10 (harness, packets, schedules, cycles, RTL), about 8.25 min. That leaves about 5 min for questions; either of us takes questions on our own slides. If a rehearsal runs past 18 min, fold slide 10 (What the Findings Change) into the Conclusion and merge Limitations with Future Work; that saves about 1.5 min. Integration and the compiler team also present this week: Integration shows the chip and AlexNet on RTL; the compiler team shows AtallaCC and its packetizer. We are the layer that runs whole models through both and measures them.");
 }
 {
-  const s = content("Introduction and Background", "Robert, 45 s. Integration has just shown the chip running AlexNetSmall on RTL; we measure what programs cost on it. Terms, once: the systolic array is Atalla's 32x32 grid of multiply-accumulate cells; scratchpads are small on-chip memories that feed it; a tile is one 32x32 block of a matrix. Our proposal had three threads: a benchmarking harness, scheduling strategies, and a graph compiler redesigned around MLIR.");
+  const s = content("Introduction and Background", "Vihaan, 45 s. If Integration has already presented, they showed the chip running AlexNetSmall on RTL; we measure what programs cost on it. Terms, once: the systolic array is Atalla's 32x32 grid of multiply-accumulate cells; scratchpads are small on-chip memories that feed it; a tile is one 32x32 block of a matrix. Our proposal had three threads: a benchmarking harness, scheduling strategies, and a graph compiler redesigned around MLIR.");
   bullets(s, [
     "Atalla's 32x32 systolic array only computes on data already moved on chip",
     "Software decides what moves from DRAM to the scratchpads, and when",
@@ -239,7 +239,7 @@ sec("Introduction");
 }
 {
   const s = content("System Overview: Files, Formats and Checks", [
-    "Robert, 1.5 min. Walk the three rows left to right; colour is the owner.",
+    "Vihaan, 1.5 min. Walk the three rows left to right; colour is the owner. Spend most of the time on the top two rows (Robert's results come from them); the bottom row is a preview of your section. Handoff at the end: 'Robert will show what we measured on the top two paths.'",
     "Graph path (ours, top): model.py is traced by torch.fx into a graph, one node per operation. For each node we pick a kernel and, for matrix multiplies, a tile schedule (auto: weight_stationary when the rows span more than one 32x32 tile, otherwise double_buffer). Our emitters write one AtallaC .c file per layer. The compiler team's AtallaCC turns it into assembly, packs it into VLIW packets and writes a packet image (.in). Check 1: every packet is audited against the RTL packet rules; any violation fails the run. The functional simulator executes it. Check 2: every layer is compared with PyTorch, and the run fails unless the final output has cosine at least 0.999 and relative L2 error at most 0.02. Results go to a JSON summary with seed, settings and commit hashes.",
     "ELF path (shared, middle): atalla-inference (Seth Baird) holds each model as C calls into atalla-kernels; we added the transformer kernels (layer norm, softmax, GELU, run-time matmul). AtallaCC links one .elf per model. That ELF runs on atalla-sim for cycles and stall breakdowns, and, after elf2mem.py adds a 2-packet boot stub and writes a .hex, on the RTL in Verilator, which prints 'Halted and flushed after N cycles' and dumps DRAM for Integration's checkers. The Training team loads ELFs a third way (elf_to_hex.py, meminit.hex, AHB host drivers); not used for our numbers.",
     "MLIR path (Vihaan, bottom): exports from PyTorch, JAX or TensorFlow come in as Linalg IR; atalla-graph normalises, bufferises, selects kernels and plans memory, and emits a C schedule of kernel calls, which AtallaCC compiles like everything else.",
@@ -414,7 +414,7 @@ sec("Whole models");
   note(s, "RTL FA26_integration_memory 40b7fcd9 (tip 5aa52527 identical), Verilator 5.028, 1-cycle behavioural DDR. atalla-sim a7f2209 default. All 16 programs in the appendix.", 4.85);
 }
 {
-  const s = content("What the Findings Change in Our Design", "Robert, 45 s. Each finding changed, or will change, what the compiler or the tools do. The selector is in the graph compiler now and is the first pass we want the MLIR compiler to host. Patch unrolling runs on the scalar core today; moving it to the vector core and memory engine, or scheduling it with the multiply, is the biggest available win for convolutional models. The RTL finding means simulator cycles undercount by about one cycle per packet; we have a small atalla-sim patch that models it and will offer it to the simulator team. It also backs the compiler team's plan for bank-aware register allocation (James): reggie.sv grants one read per bank per cycle, so same-bank operands cost extra cycles on RTL too. Stall rows: supports the compiler team's no-NOP work.");
+  const s = content("What the Findings Change in Our Design", "Robert, 45 s. Handoff at the end: 'Vihaan will show the compiler we are moving these passes into.' Each finding changed, or will change, what the compiler or the tools do. The selector is in the graph compiler now and is the first pass we want the MLIR compiler to host. Patch unrolling runs on the scalar core today; moving it to the vector core and memory engine, or scheduling it with the multiply, is the biggest available win for convolutional models. The RTL finding means simulator cycles undercount by about one cycle per packet; we have a small atalla-sim patch that models it and will offer it to the simulator team. It also backs the compiler team's plan for bank-aware register allocation (James): reggie.sv grants one read per bank per cycle, so same-bank operands cost extra cycles on RTL too. Stall rows: supports the compiler team's no-NOP work.");
   table(s, ["Finding", "What it changes", "State"], [
     ["Best schedule depends on the shape", "Compiler picks the schedule for each matrix multiply from its shape", "Done"],
     ["Patch unrolling is 68% of AlexNetSmall cycles", "Move unrolling off the scalar core; schedule it with the multiply", "Spring"],
@@ -483,7 +483,7 @@ sec("MLIR graph compiler");
 
 sec("Wrap-up");
 {
-  const s = content("Current Limitations", "Robert, 45 s. Be direct. Cycles: atalla-sim undercounts the RTL by 10 to 30%; we found the cause and have a patch, but it is not upstream, and 4 to 7% remains on the models (store transfers and end-of-program flush on RTL). Our RTL numbers use a 1-cycle DDR model; with real DDR4 timing, memory dominates kernel cycles (appendix). All RTL runs use a 1-cycle behavioural DDR model; real DDR adds time. Sizes: full-scale AlexNetSmall and a GPT-2 block at width 768 pass on the functional simulator only. Schedules: the 39% and 14% are per matrix multiply; whole models only in packets or as a sum of standalone programs.");
+  const s = content("Current Limitations", "Vihaan, 45 s. Be direct; Robert takes follow-up questions on the cycle and RTL lines. Cycles: atalla-sim undercounts the RTL by 10 to 30%; we found the cause and have a patch, but it is not upstream, and 4 to 7% remains on the models (store transfers and end-of-program flush on RTL). Our RTL numbers use a 1-cycle DDR model; with real DDR4 timing, memory dominates kernel cycles (appendix). Sizes: full-scale AlexNetSmall and a GPT-2 block at width 768 pass on the functional simulator only. Schedules: the 39% and 14% are per matrix multiply; whole models only in packets or as a sum of standalone programs.");
   bullets(s, [
     "Simulator undercounts RTL by 10-30%: cause found, fix not yet upstream",
     "RTL runs use a 1-cycle memory model; real DDR not modelled",
@@ -494,7 +494,7 @@ sec("Wrap-up");
   ], { fontSize: 17, gap: 8 });
 }
 {
-  const s = content("Future Work and Timeline", "Robert, 45 s. Spring plan is a proposal; confirm owners with Vihaan. Exit criteria: atalla-sim within 5% of RTL on the seven model ELFs; AlexNetSmall whole-model cycles reduced by scheduling the patch unrolling; one whole model compiled by the MLIR path and run on atalla-sim. December: upstream the transformer kernels and offer the register-file patch to the simulator team.");
+  const s = content("Future Work and Timeline", "Vihaan, 45 s. Spring plan is a proposal; owners are on the slide. Exit criteria: atalla-sim within 5% of RTL on the seven model ELFs; AlexNetSmall whole-model cycles reduced by scheduling the patch unrolling; one whole model compiled by the MLIR path and run on atalla-sim. December: upstream the transformer kernels and offer the register-file patch to the simulator team.");
   const steps = [
     ["Sep-Oct", "Harness, baselines, schedules (Robert). MLIR backend (Vihaan).", "done"],
     ["Nov-Dec", "Cycles for 7 models; RTL runs and gap cause; MLIR compiles models.", "now"],
@@ -514,7 +514,7 @@ sec("Wrap-up");
   note(s, "Filled = done. Open = proposed for spring.", 4.5);
 }
 {
-  const s = content("Conclusion", "Robert, 30 s. Measured against our proposal: harness and model set done; scheduling partly done (per multiply, selector in the compiler); MLIR redesign runs its first models; cycle-accurate simulation, listed as future work, is done for all seven models, and we now run the RTL too.");
+  const s = content("Conclusion", "Vihaan, 30 s. Measured against our proposal: harness and model set done; scheduling partly done (per multiply, selector in the compiler); MLIR redesign runs its first models; cycle-accurate simulation, listed as future work, is done for all seven models, and we now run the RTL too.");
   bullets(s, [
     "Harness: 7 models match PyTorch with one command; every run RTL-legal",
     "Cycles for all 7 models, and RTL runs with the simulator gap explained",
