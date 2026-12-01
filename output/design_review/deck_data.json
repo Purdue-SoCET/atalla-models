@@ -1,684 +1,685 @@
 {
-  "models": [
-    {
-      "label": "basic (MLP)",
-      "emulated": 10,
-      "numpy": 0,
-      "cos": "1.000000",
-      "rel_l2": "0.0000",
-      "mix": {
-        "scalar_alu": 34.62,
-        "memory_scalar": 38.56,
-        "branch": 9.77,
-        "vector": 12.47,
-        "gemm": 3.04,
-        "other": 1.54
-      }
-    },
-    {
-      "label": "LayerNorm smoke",
-      "emulated": 3,
-      "numpy": 0,
-      "cos": "0.999994",
-      "rel_l2": "0.0039",
-      "mix": {
-        "scalar_alu": 36.37,
-        "memory_scalar": 36.86,
-        "branch": 9.03,
-        "vector": 12.94,
-        "gemm": 2.69,
-        "other": 2.12
-      }
-    },
-    {
-      "label": "AlexNetSmall",
-      "emulated": 21,
-      "numpy": 0,
-      "cos": "0.999999",
-      "rel_l2": "0.0013",
-      "mix": {
-        "scalar_alu": 32.72,
-        "memory_scalar": 33.35,
-        "branch": 8.91,
-        "vector": 20.54,
-        "gemm": 2.73,
-        "other": 1.76
-      }
-    },
-    {
-      "label": "ViT Micro",
-      "emulated": 19,
-      "numpy": 2,
-      "cos": "0.999995",
-      "rel_l2": "0.0031",
-      "mix": {
-        "scalar_alu": 39.39,
-        "memory_scalar": 27.99,
-        "branch": 6.4,
-        "vector": 21.24,
-        "gemm": 1.24,
-        "other": 3.74
-      }
-    },
-    {
-      "label": "GPT-2 MLP",
-      "emulated": 6,
-      "numpy": 1,
-      "cos": "0.999998",
-      "rel_l2": "0.0020",
-      "mix": {
-        "scalar_alu": 38.35,
-        "memory_scalar": 28.17,
-        "branch": 6.6,
-        "vector": 21.81,
-        "gemm": 1.7,
-        "other": 3.38
-      }
-    },
-    {
-      "label": "GPT-2 attention",
-      "emulated": 15,
-      "numpy": 0,
-      "cos": "0.999999",
-      "rel_l2": "0.0017",
-      "mix": {
-        "scalar_alu": 38.99,
-        "memory_scalar": 28.12,
-        "branch": 6.09,
-        "vector": 21.6,
-        "gemm": 1.23,
-        "other": 3.96
-      }
-    },
-    {
-      "label": "GPT-2 block",
-      "emulated": 21,
-      "numpy": 1,
-      "cos": "0.999996",
-      "rel_l2": "0.0029",
-      "mix": {
-        "scalar_alu": 38.67,
-        "memory_scalar": 28.15,
-        "branch": 6.34,
-        "vector": 21.7,
-        "gemm": 1.46,
-        "other": 3.67
-      }
-    }
-  ],
-  "whole_model": [
-    {
-      "label": "AlexNetSmall",
-      "base": "319,364",
-      "auto": "226,124",
-      "d_packets": "-29.2%",
-      "d_bytes": "-36.8%"
-    },
-    {
-      "label": "basic (MLP)",
-      "base": "6,342",
-      "auto": "6,171",
-      "d_packets": "-2.7%",
-      "d_bytes": "-5.3%"
-    },
-    {
-      "label": "GPT-2 block",
-      "base": "154,515",
-      "auto": "153,492",
-      "d_packets": "-0.7%",
-      "d_bytes": "-1.6%"
-    },
-    {
-      "label": "GPT-2 attention",
-      "base": "77,043",
-      "auto": "76,701",
-      "d_packets": "-0.4%",
-      "d_bytes": "-1.1%"
-    }
-  ],
-  "gemm_cycles": {
-    "title": "Schedule results: cycles saved on atalla-sim",
-    "schedules": [
-      "double_buffer",
-      "weight_stationary"
-    ],
-    "colors": [
-      "C9A227",
-      "0E2841"
-    ],
-    "fmt": "0\"%\"",
-    "axis": "Cycles saved vs baseline (%)",
-    "shapes": [
-      "Linear 1x512x512",
-      "MLP 32x32x128",
-      "Attention 32x32x32",
-      "Conv 64x32x288",
-      "128x32x32",
-      "Conv 256x24x72",
-      "Conv 1024x1x27"
-    ],
-    "values": [
-      [
-        13.7,
-        9.4
-      ],
-      [
-        8.3,
-        3.5
-      ],
-      [
-        0.8,
-        0.9
-      ],
-      [
-        10.0,
-        17.6
-      ],
-      [
-        1.5,
-        22.8
-      ],
-      [
-        5.2,
-        28.0
-      ],
-      [
-        0.2,
-        39.1
-      ]
-    ],
-    "stats": [
-      [
-        "-39%",
-        "weight_stationary on tall shapes (convolutions)"
-      ],
-      [
-        "-14%",
-        "double_buffer on wide shapes (linear layers)"
-      ]
-    ],
-    "note": "46 shapes x 3 schedules on atalla-sim, unoptimised build, every output checked. Labels are rows x outputs x inputs. Not RTL-validated.",
-    "cats": [
-      [
-        "Linear",
-        "1x512x512"
-      ],
-      [
-        "MLP",
-        "32x32x128"
-      ],
-      [
-        "Attention",
-        "32x32x32"
-      ],
-      [
-        "Conv",
-        "64x32x288"
-      ],
-      [
-        "Sweep",
-        "128x32x32"
-      ],
-      [
-        "Conv",
-        "256x24x72"
-      ],
-      [
-        "Conv",
-        "1024x1x27"
-      ]
-    ]
+ "models": [
+  {
+   "label": "basic (MLP)",
+   "emulated": 10,
+   "numpy": 0,
+   "cos": "1.000000",
+   "rel_l2": "0.0000",
+   "mix": {
+    "scalar_alu": 34.62,
+    "memory_scalar": 38.56,
+    "branch": 9.77,
+    "vector": 12.47,
+    "gemm": 3.04,
+    "other": 1.54
+   }
   },
-  "findings": [
-    [
-      "Max-pool stride overflowed a signed 12-bit immediate",
-      "Multi-channel pools wrong; AlexNetSmall failed above scale 0.02",
-      "Fixed; strict pass to scale 1.0 (with the GEMM layout fixes)"
-    ],
-    [
-      "Upstream simulator reversed weight-load order",
-      "Models fail on the current simulator (basic cosine 0.42)",
-      "Fixed with pin bump"
-    ],
-    [
-      "Default verdict allowed a relaxed pass",
-      "Runs missing strict thresholds exited 0",
-      "Strict is now the default"
-    ],
-    [
-      "Graph path used the legacy packetizer",
-      "Packets the RTL would reject (95 of 1,531 rows, basic)",
-      "Compiler packetizer is now the default; 0 violating rows; strict gate fails on any"
-    ]
-  ],
-  "cycles": {
-    "basic": "36,940",
-    "alexnet": "4,772,253",
-    "bullets": [
-      "Built with atalla-inference and atalla-kernels: one ELF per model",
-      "Same ELF path the integration team runs on RTL"
-    ],
-    "conditions": "atalla-sim 42245aa, atalla-inference 0707ac4, atalla-kernels 760e389, compiler 4830deaa. Cycle-accurate simulator, not RTL.",
-    "notes": "Measured 2026-11-29 during the repo audit with verify_model.py. RTL itself was not simulated by us."
+  {
+   "label": "LayerNorm smoke",
+   "emulated": 3,
+   "numpy": 0,
+   "cos": "0.999994",
+   "rel_l2": "0.0039",
+   "mix": {
+    "scalar_alu": 36.37,
+    "memory_scalar": 36.86,
+    "branch": 9.03,
+    "vector": 12.94,
+    "gemm": 2.69,
+    "other": 2.12
+   }
   },
-  "elf_cycles": [
-    [
-      "basic (MLP)",
-      "36,940",
-      "9 of 9"
-    ],
-    [
-      "LayerNorm smoke",
-      "12,668",
-      "3 of 3"
-    ],
-    [
-      "GPT-2 MLP",
-      "93,953",
-      "7 of 7"
-    ],
-    [
-      "GPT-2 attention",
-      "75,775",
-      "13 of 14"
-    ],
-    [
-      "ViT Micro",
-      "145,960",
-      "23 of 24"
-    ],
-    [
-      "GPT-2 block",
-      "169,993",
-      "20 of 21"
-    ],
-    [
-      "AlexNetSmall",
-      "4,772,253",
-      "22 of 22"
-    ]
-  ],
-  "pending": {
-    "limit_packets": "Legal packet counts include the compiler's all-NOP stall rows (52-65% of packets)",
-    "packets": {
-      "notes": "Default packetizer is now the compiler's, the same one the ELF path, atalla-sim and the RTL flow use; legacy is opt-in and stamped not RTL-legal. Every emitted image is audited against the RTL packet rules and a violating row fails the strict gate. Legacy images had 6.0-6.6% violating rows, all several scalar-ALU instructions in one packet. Removing stall rows saves 11.8-13.2% of cycles on six GEMM programs on atalla-sim with identical outputs; written up as a patch proposal for the compiler team; not yet submitted.",
-      "header": [
-        "Model",
-        "Legacy (not legal)",
-        "Legal, default",
-        "Ratio",
-        "Legal, no stall rows",
-        "Ratio"
-      ],
-      "rows": [
-        [
-          "basic (MLP)",
-          "2,783",
-          "6,342",
-          "2.28x",
-          "3,025",
-          "1.09x"
-        ],
-        [
-          "LayerNorm smoke",
-          "1,046",
-          "2,429",
-          "2.32x",
-          "1,123",
-          "1.07x"
-        ],
-        [
-          "AlexNetSmall",
-          "98,980",
-          "319,364",
-          "3.23x",
-          "113,360",
-          "1.15x"
-        ],
-        [
-          "ViT Micro",
-          "37,699",
-          "113,516",
-          "3.01x",
-          "41,831",
-          "1.11x"
-        ],
-        [
-          "GPT-2 MLP",
-          "24,444",
-          "77,472",
-          "3.17x",
-          "27,476",
-          "1.12x"
-        ],
-        [
-          "GPT-2 attention",
-          "25,152",
-          "77,043",
-          "3.06x",
-          "28,206",
-          "1.12x"
-        ],
-        [
-          "GPT-2 block",
-          "49,596",
-          "154,515",
-          "3.12x",
-          "55,682",
-          "1.12x"
-        ]
-      ],
-      "colW": [
-        2.0,
-        1.6,
-        1.5,
-        0.9,
-        1.9,
-        1.1
-      ],
-      "note": "Dynamic packets, functional simulator, seed 42. 0 violating rows in the 33 legal-packetizer runs. The packet rules themselves cost 7-15%; the rest is latency rows."
-    },
-    "size_note": "Functional simulator, seed 42, compiler a9f5d529, simulator d3bff9d. Shown at the baseline sizes (AlexNetSmall scale 0.01; 32 tokens, width 32). Larger sizes also pass strict: AlexNetSmall at scale 1.0, GPT-2 block at width 768 (appendix).",
-    "limit_size": "Large models pass on the functional simulator only; one attention head, 32x32 images, random weights",
-    "size": {
-      "notes": "Two layout defects capped size, both fixed with regression tests: partial GEMM tiles read past their operand (the GEMM NaN, and a garbage result at scale 0.75), and operands overlapping the compiler's fixed vector-spill address 2,000,000 (the scale-1.0 conv2d_3 failure). All 35 swept configurations (33 sizes plus two two-block stacks) pass the unchanged strict gate; a verifier reran 9 of them (plus packetizer variants) with identical results. Remaining error is BF16 accumulation: 0.013-0.018 relative L2 in isolation at the 4096-wide layers; chained intermediates reach 0.021-0.024 on two layers at scale 1.0, and the final output passes at 0.0085. ViT attention runs on host NumPy at every size by default (the opt-in fused kernel covers 32x32 only). Nothing at these sizes has run on atalla-sim or RTL.",
-      "header": [
-        "Model",
-        "Old size",
-        "Largest strict-passing size",
-        "FLOPs",
-        "Cosine",
-        "What stops the next step"
-      ],
-      "rows": [
-        [
-          "AlexNetSmall",
-          "scale 0.01",
-          "scale 1.0",
-          "419 M",
-          "0.999965",
-          "32x32 input; BF16 accumulation in 4096-wide layers"
-        ],
-        [
-          "GPT-2 block",
-          "32 tokens, width 32",
-          "128 tokens, width 768",
-          "1,914 M",
-          "0.999992",
-          "Single head; simulator speed"
-        ],
-        [
-          "GPT-2 block",
-          "32 tokens, width 32",
-          "1024 tokens, width 32",
-          "177 M",
-          "0.999997",
-          "Simulator speed"
-        ],
-        [
-          "ViT Micro",
-          "32 tokens, width 32",
-          "128 tokens, width 256",
-          "156 M",
-          "0.999982",
-          "Attention on host at every size"
-        ]
-      ],
-      "colW": [
-        1.3,
-        1.5,
-        1.9,
-        0.9,
-        0.9,
-        2.5
-      ],
-      "note": "Functional simulator d3bff9d, compiler a9f5d529, seed 42, strict gate unchanged (cosine >= 0.999, relative L2 <= 0.02). Sizes are where the sweep stopped, not where it failed."
-    },
-    "auto_line": "auto: weight_stationary when the rows span more than one tile, otherwise double_buffer.",
-    "auto_note": "After the 46-shape study the selector was refitted to measured cycles: the old rule (fewest DMA bytes) picked a slower schedule on 18 of 46 shapes, by 8.8% to 31.8%; the new rule is within 1% of the fastest on all 46 (default machine config).",
-    "how_measured": {
-      "notes": "Machine configs: default (16 KB icache, fixed 6-cycle DRAM, matches the current RTL core settings), an 8 KB per-pad config (the pre-11/25 RTL), and warm. The headline numbers use default. Six programs (two shapes) differ from the functional simulator in the low bits of one intermediate lane with correct final output; cause not investigated. -O2 results are reported separately because stock -O2 gives wrong output for two schedules. Counts do not depend on host load: a rerun under full CPU load gave identical metrics, and the verifier's rerun gave identical cycle counts.",
-      "bullets": [
-        "One GEMM per program, generated by our kernel emitter, compiled with AtallaCC",
-        "Run on atalla-sim a7f2209 (cycle-accurate simulator, v1.4.0), cold instruction cache",
-        "46 shapes: 552 timed runs across the schedules and three machine configurations, plus 276 correctness and -O2 check runs",
-        "Every output checked against NumPy; register writes compared with the functional simulator (132 of 138 programs match exactly)",
-        "Shapes come from a census of every GEMM in our 7 models and the ELF models, plus a systematic sweep",
-        "Not modelled: the RTL's SRAM register-file read (RTL takes 10-30% more cycles; see RTL slides), real DDR, energy"
-      ]
-    },
-    "shape_map": {
-      "notes": "Census of every GEMM call in each model at its baseline size. Estimated whole-model GEMM-cycle saving with auto (sum of standalone programs, not a model run): AlexNetSmall -33.6%, GPT-2 MLP -4.9%, GPT-2 block -3.0%, ViT Micro -1.9%, GPT-2 attention -0.8%.",
-      "header": [
-        "Shape (MxNxK)",
-        "Where it appears",
-        "Best schedule",
-        "Cycles saved"
-      ],
-      "rows": [
-        [
-          "1024x1x27",
-          "AlexNetSmall conv1",
-          "weight_stationary",
-          "39.1%"
-        ],
-        [
-          "256x1x9",
-          "AlexNetSmall conv2",
-          "weight_stationary",
-          "35.1%"
-        ],
-        [
-          "64x2x27",
-          "AlexNetSmall conv4",
-          "weight_stationary",
-          "17.8%"
-        ],
-        [
-          "1x40x40",
-          "AlexNetSmall fc2",
-          "double_buffer",
-          "9.1%"
-        ],
-        [
-          "32x32x128",
-          "GPT-2 MLP and block, c_proj",
-          "double_buffer",
-          "8.3%"
-        ],
-        [
-          "1x32x32",
-          "basic and LayerNorm smoke, linear",
-          "double_buffer",
-          "3.5%"
-        ],
-        [
-          "32x128x32",
-          "GPT-2 MLP and block, c_fc",
-          "tie (within 1%)",
-          "2.2%"
-        ],
-        [
-          "32x32x32",
-          "Attention projections, QK^T, PV (GPT-2); ViT projections",
-          "tie (within 1%)",
-          "0.9%"
-        ]
-      ],
-      "colW": [
-        1.6,
-        4.0,
-        1.9,
-        1.5
-      ],
-      "note": "atalla-sim a7f2209, unoptimised build, default machine config. AlexNetSmall at scale 0.01. Convolutions become tall GEMMs after im2col, which is where weight_stationary wins."
-    }
+  {
+   "label": "AlexNetSmall",
+   "emulated": 21,
+   "numpy": 0,
+   "cos": "0.999999",
+   "rel_l2": "0.0013",
+   "mix": {
+    "scalar_alu": 32.72,
+    "memory_scalar": 33.35,
+    "branch": 8.91,
+    "vector": 20.54,
+    "gemm": 2.73,
+    "other": 1.76
+   }
   },
-  "gemm_cycles_two_shape": {
-    "schedules": [
-      "baseline",
-      "double_buffer",
-      "weight_stationary"
-    ],
-    "shapes": [
-      "32x32x128",
-      "128x32x32"
-    ],
-    "values": [
-      [
-        38411,
-        35231,
-        37050
-      ],
-      [
-        38411,
-        37840,
-        29646
-      ]
-    ]
+  {
+   "label": "ViT Micro",
+   "emulated": 19,
+   "numpy": 2,
+   "cos": "0.999995",
+   "rel_l2": "0.0031",
+   "mix": {
+    "scalar_alu": 39.39,
+    "memory_scalar": 27.99,
+    "branch": 6.4,
+    "vector": 21.24,
+    "gemm": 1.24,
+    "other": 3.74
+   }
   },
-  "whole_model_note": "Functional-simulator counts with RTL-legal packets, not cycles. Seed 42, AlexNetSmall at scale 0.01. Rerun on the merged tree with the refitted selector: identical.",
-  "per_model": {
-    "models": [
-      {
-        "label": "basic (MLP)",
-        "shares": {
-          "mm": 48.79,
-          "conv": 0.0,
-          "pool": 0.0,
-          "ln": 0.0,
-          "sm": 0.0,
-          "gelu": 0.0,
-          "add": 34.14,
-          "other": 17.07
-        }
-      },
-      {
-        "label": "LayerNorm smoke",
-        "shares": {
-          "mm": 49.08,
-          "conv": 0.0,
-          "pool": 0.0,
-          "ln": 19.21,
-          "sm": 0.0,
-          "gelu": 0.0,
-          "add": 26.26,
-          "other": 5.45
-        }
-      },
-      {
-        "label": "GPT-2 MLP",
-        "shares": {
-          "mm": 42.74,
-          "conv": 0.0,
-          "pool": 0.0,
-          "ln": 8.46,
-          "sm": 0.0,
-          "gelu": 28.86,
-          "add": 18.89,
-          "other": 1.05
-        }
-      },
-      {
-        "label": "GPT-2 attention",
-        "shares": {
-          "mm": 53.67,
-          "conv": 0.0,
-          "pool": 0.0,
-          "ln": 10.52,
-          "sm": 8.33,
-          "gelu": 0.0,
-          "add": 25.05,
-          "other": 2.43
-        }
-      },
-      {
-        "label": "GPT-2 block",
-        "shares": {
-          "mm": 47.62,
-          "conv": 0.0,
-          "pool": 0.0,
-          "ln": 9.28,
-          "sm": 3.73,
-          "gelu": 15.95,
-          "add": 21.93,
-          "other": 1.49
-        }
-      },
-      {
-        "label": "ViT Micro",
-        "shares": {
-          "mm": 46.84,
-          "conv": 0.0,
-          "pool": 0.0,
-          "ln": 10.91,
-          "sm": 4.36,
-          "gelu": 9.74,
-          "add": 26.13,
-          "other": 2.02
-        }
-      },
-      {
-        "label": "AlexNetSmall",
-        "shares": {
-          "mm": 0.86,
-          "conv": 86.86,
-          "pool": 11.06,
-          "ln": 0.0,
-          "sm": 0.0,
-          "gelu": 0.0,
-          "add": 0.32,
-          "other": 0.9
-        }
-      }
-    ],
-    "kinds": [
-      [
-        "Matrix multiply",
-        "mm",
-        "2F6DB5"
-      ],
-      [
-        "Convolution",
-        "conv",
-        "D0661A"
-      ],
-      [
-        "Max-pool",
-        "pool",
-        "7A7A7A"
-      ],
-      [
-        "Layer norm",
-        "ln",
-        "8E63B0"
-      ],
-      [
-        "Softmax",
-        "sm",
-        "6AA84F"
-      ],
-      [
-        "GELU",
-        "gelu",
-        "C9A227"
-      ],
-      [
-        "Add / bias",
-        "add",
-        "76A5AF"
-      ],
-      [
-        "Other",
-        "other",
-        "BDBDBD"
-      ]
-    ],
-    "bullets": [
-      "Transformer models: matrix multiply is 43-54% of cycles",
-      "AlexNetSmall: 87% is convolution, and 68% is unrolling patches into rows",
-      "The array itself is busy only 1-9% of cycles"
-    ],
-    "note": "Share of cycles by kind of operation, one program per model on the cycle simulator. Baseline sizes, seed 42."
+  {
+   "label": "GPT-2 MLP",
+   "emulated": 6,
+   "numpy": 1,
+   "cos": "0.999998",
+   "rel_l2": "0.0020",
+   "mix": {
+    "scalar_alu": 38.35,
+    "memory_scalar": 28.17,
+    "branch": 6.6,
+    "vector": 21.81,
+    "gemm": 1.7,
+    "other": 3.38
+   }
+  },
+  {
+   "label": "GPT-2 attention",
+   "emulated": 15,
+   "numpy": 0,
+   "cos": "0.999999",
+   "rel_l2": "0.0017",
+   "mix": {
+    "scalar_alu": 38.99,
+    "memory_scalar": 28.12,
+    "branch": 6.09,
+    "vector": 21.6,
+    "gemm": 1.23,
+    "other": 3.96
+   }
+  },
+  {
+   "label": "GPT-2 block",
+   "emulated": 21,
+   "numpy": 1,
+   "cos": "0.999996",
+   "rel_l2": "0.0029",
+   "mix": {
+    "scalar_alu": 38.67,
+    "memory_scalar": 28.15,
+    "branch": 6.34,
+    "vector": 21.7,
+    "gemm": 1.46,
+    "other": 3.67
+   }
   }
+ ],
+ "whole_model": [
+  {
+   "label": "AlexNetSmall",
+   "base": "319,364",
+   "auto": "226,124",
+   "d_packets": "-29.2%",
+   "d_bytes": "-36.8%"
+  },
+  {
+   "label": "basic (MLP)",
+   "base": "6,342",
+   "auto": "6,171",
+   "d_packets": "-2.7%",
+   "d_bytes": "-5.3%"
+  },
+  {
+   "label": "GPT-2 block",
+   "base": "154,515",
+   "auto": "153,492",
+   "d_packets": "-0.7%",
+   "d_bytes": "-1.6%"
+  },
+  {
+   "label": "GPT-2 attention",
+   "base": "77,043",
+   "auto": "76,701",
+   "d_packets": "-0.4%",
+   "d_bytes": "-1.1%"
+  }
+ ],
+ "gemm_cycles": {
+  "title": "Schedule results: cycles saved on atalla-sim",
+  "schedules": [
+   "double_buffer",
+   "weight_stationary"
+  ],
+  "colors": [
+   "C9A227",
+   "0E2841"
+  ],
+  "fmt": "0\"%\"",
+  "axis": "Cycles saved vs baseline (%)",
+  "shapes": [
+   "Linear 1x512x512",
+   "MLP 32x32x128",
+   "Attention 32x32x32",
+   "Conv 64x32x288",
+   "128x32x32",
+   "Conv 256x24x72",
+   "Conv 1024x1x27"
+  ],
+  "values": [
+   [
+    13.7,
+    9.4
+   ],
+   [
+    8.3,
+    3.5
+   ],
+   [
+    0.8,
+    0.9
+   ],
+   [
+    10.0,
+    17.6
+   ],
+   [
+    1.5,
+    22.8
+   ],
+   [
+    5.2,
+    28.0
+   ],
+   [
+    0.2,
+    39.1
+   ]
+  ],
+  "stats": [
+   [
+    "-39%",
+    "weight_stationary on tall shapes (convolutions)"
+   ],
+   [
+    "-14%",
+    "double_buffer on wide shapes (linear layers)"
+   ]
+  ],
+  "note": "46 shapes x 3 schedules on atalla-sim, unoptimised build, every output checked. Labels are rows x outputs x inputs. Not RTL-validated.",
+  "cats": [
+   [
+    "Linear",
+    "1x512x512"
+   ],
+   [
+    "MLP",
+    "32x32x128"
+   ],
+   [
+    "Attention",
+    "32x32x32"
+   ],
+   [
+    "Conv",
+    "64x32x288"
+   ],
+   [
+    "Sweep",
+    "128x32x32"
+   ],
+   [
+    "Conv",
+    "256x24x72"
+   ],
+   [
+    "Conv",
+    "1024x1x27"
+   ]
+  ]
+ },
+ "findings": [
+  [
+   "Max-pool stride overflowed a signed 12-bit immediate",
+   "Multi-channel pools wrong; AlexNetSmall failed above scale 0.02",
+   "Fixed; strict pass to scale 1.0 (with the GEMM layout fixes)"
+  ],
+  [
+   "Upstream simulator reversed weight-load order",
+   "Models fail on the current simulator (basic cosine 0.42)",
+   "Fixed with pin bump"
+  ],
+  [
+   "Default verdict allowed a relaxed pass",
+   "Runs missing strict thresholds exited 0",
+   "Strict is now the default"
+  ],
+  [
+   "Graph path used the legacy packetizer",
+   "Packets the RTL would reject (95 of 1,531 rows, basic)",
+   "Compiler packetizer is now the default; 0 violating rows; strict gate fails on any"
+  ]
+ ],
+ "cycles": {
+  "basic": "36,940",
+  "alexnet": "4,772,253",
+  "bullets": [
+   "Built with atalla-inference and atalla-kernels: one ELF per model",
+   "Same ELF path the integration team runs on RTL"
+  ],
+  "conditions": "atalla-sim 42245aa, atalla-inference 0707ac4, atalla-kernels 760e389, compiler 4830deaa. Cycle-accurate simulator, not RTL.",
+  "notes": "Measured 2026-11-29 during the repo audit with verify_model.py. RTL itself was not simulated by us."
+ },
+ "elf_cycles": [
+  [
+   "basic (MLP)",
+   "36,940",
+   "9 of 9"
+  ],
+  [
+   "LayerNorm smoke",
+   "12,668",
+   "3 of 3"
+  ],
+  [
+   "GPT-2 MLP",
+   "93,953",
+   "7 of 7"
+  ],
+  [
+   "GPT-2 attention",
+   "75,775",
+   "13 of 14"
+  ],
+  [
+   "ViT Micro",
+   "145,960",
+   "23 of 24"
+  ],
+  [
+   "GPT-2 block",
+   "169,993",
+   "20 of 21"
+  ],
+  [
+   "AlexNetSmall",
+   "4,772,253",
+   "22 of 22"
+  ]
+ ],
+ "pending": {
+  "limit_packets": "Legal packet counts include the compiler's all-NOP stall rows (52-65% of packets)",
+  "packets": {
+   "notes": "Default packetizer is now the compiler's, the same one the ELF path, atalla-sim and the RTL flow use; legacy is opt-in and stamped not RTL-legal. Every emitted image is audited against the RTL packet rules and a violating row fails the strict gate. Legacy images had 6.0-6.6% violating rows, all several scalar-ALU instructions in one packet. Removing stall rows saves 11.8-13.2% of cycles on six GEMM programs on atalla-sim with identical outputs; written up as a patch proposal for the compiler team; not yet submitted.",
+   "header": [
+    "Model",
+    "Legacy (not legal)",
+    "Legal, default",
+    "Ratio",
+    "Legal, no stall rows",
+    "Ratio"
+   ],
+   "rows": [
+    [
+     "basic (MLP)",
+     "2,783",
+     "6,342",
+     "2.28x",
+     "3,025",
+     "1.09x"
+    ],
+    [
+     "LayerNorm smoke",
+     "1,046",
+     "2,429",
+     "2.32x",
+     "1,123",
+     "1.07x"
+    ],
+    [
+     "AlexNetSmall",
+     "98,980",
+     "319,364",
+     "3.23x",
+     "113,360",
+     "1.15x"
+    ],
+    [
+     "ViT Micro",
+     "37,699",
+     "113,516",
+     "3.01x",
+     "41,831",
+     "1.11x"
+    ],
+    [
+     "GPT-2 MLP",
+     "24,444",
+     "77,472",
+     "3.17x",
+     "27,476",
+     "1.12x"
+    ],
+    [
+     "GPT-2 attention",
+     "25,152",
+     "77,043",
+     "3.06x",
+     "28,206",
+     "1.12x"
+    ],
+    [
+     "GPT-2 block",
+     "49,596",
+     "154,515",
+     "3.12x",
+     "55,682",
+     "1.12x"
+    ]
+   ],
+   "colW": [
+    2.0,
+    1.6,
+    1.5,
+    0.9,
+    1.9,
+    1.1
+   ],
+   "note": "Dynamic packets, functional simulator, seed 42. 0 violating rows in the 33 legal-packetizer runs. The packet rules themselves cost 7-15%; the rest is latency rows."
+  },
+  "size_note": "Functional simulator, seed 42, compiler a9f5d529, simulator d3bff9d. Shown at the baseline sizes (AlexNetSmall scale 0.01; 32 tokens, width 32). Larger sizes also pass strict: AlexNetSmall at scale 1.0, GPT-2 block at width 768 (appendix).",
+  "limit_size": "Large models pass on the functional simulator only; one attention head, 32x32 images, random weights",
+  "size": {
+   "notes": "Two layout defects capped size, both fixed with regression tests: partial GEMM tiles read past their operand (the GEMM NaN, and a garbage result at scale 0.75), and operands overlapping the compiler's fixed vector-spill address 2,000,000 (the scale-1.0 conv2d_3 failure). All 35 swept configurations (33 sizes plus two two-block stacks) pass the unchanged strict gate; a verifier reran 9 of them (plus packetizer variants) with identical results. Remaining error is BF16 accumulation: 0.013-0.018 relative L2 in isolation at the 4096-wide layers; chained intermediates reach 0.021-0.024 on two layers at scale 1.0, and the final output passes at 0.0085. ViT attention runs on host NumPy at every size by default (the opt-in fused kernel covers 32x32 only). Nothing at these sizes has run on atalla-sim or RTL.",
+   "header": [
+    "Model",
+    "Old size",
+    "Largest strict-passing size",
+    "FLOPs",
+    "Cosine",
+    "What stops the next step"
+   ],
+   "rows": [
+    [
+     "AlexNetSmall",
+     "scale 0.01",
+     "scale 1.0",
+     "419 M",
+     "0.999965",
+     "32x32 input; BF16 accumulation in 4096-wide layers"
+    ],
+    [
+     "GPT-2 block",
+     "32 tokens, width 32",
+     "128 tokens, width 768",
+     "1,914 M",
+     "0.999992",
+     "Single head; simulator speed"
+    ],
+    [
+     "GPT-2 block",
+     "32 tokens, width 32",
+     "1024 tokens, width 32",
+     "177 M",
+     "0.999997",
+     "Simulator speed"
+    ],
+    [
+     "ViT Micro",
+     "32 tokens, width 32",
+     "128 tokens, width 256",
+     "156 M",
+     "0.999982",
+     "Attention on host at every size"
+    ]
+   ],
+   "colW": [
+    1.3,
+    1.5,
+    1.9,
+    0.9,
+    0.9,
+    2.5
+   ],
+   "note": "Functional simulator d3bff9d, compiler a9f5d529, seed 42, strict gate unchanged (cosine >= 0.999, relative L2 <= 0.02). Sizes are where the sweep stopped, not where it failed."
+  },
+  "auto_line": "auto: weight_stationary when the rows span more than one tile, otherwise double_buffer.",
+  "auto_note": "After the 46-shape study the selector was refitted to measured cycles: the old rule (fewest DMA bytes) picked a slower schedule on 18 of 46 shapes, by 8.8% to 31.8%; the new rule is within 1% of the fastest on all 46 (default machine config).",
+  "how_measured": {
+   "notes": "Machine configs: default (16 KB icache, fixed 6-cycle DRAM, matches the current RTL core settings), an 8 KB per-pad config (the pre-11/25 RTL), and warm. The headline numbers use default. Six programs (two shapes) differ from the functional simulator in the low bits of one intermediate lane with correct final output; cause not investigated. -O2 results are reported separately because stock -O2 gives wrong output for two schedules. Counts do not depend on host load: a rerun under full CPU load gave identical metrics, and the verifier's rerun gave identical cycle counts.",
+   "bullets": [
+    "One GEMM per program, generated by our kernel emitter, compiled with AtallaCC",
+    "Run on atalla-sim a7f2209 (cycle-accurate simulator, v1.4.0), cold instruction cache",
+    "46 shapes: 552 timed runs across the schedules and three machine configurations, plus 276 correctness and -O2 check runs",
+    "Every output checked against NumPy; register writes compared with the functional simulator (132 of 138 programs match exactly)",
+    "Shapes come from a census of every GEMM in our 7 models and the ELF models, plus a systematic sweep",
+    "Not modelled: the RTL's SRAM register-file read (RTL takes 10-30% more cycles; see RTL slides), real DDR, energy"
+   ]
+  },
+  "shape_map": {
+   "notes": "Census of every GEMM call in each model at its baseline size. Estimated whole-model GEMM-cycle saving with auto (sum of standalone programs, not a model run): AlexNetSmall -33.6%, GPT-2 MLP -4.9%, GPT-2 block -3.0%, ViT Micro -1.9%, GPT-2 attention -0.8%.",
+   "header": [
+    "Shape (MxNxK)",
+    "Where it appears",
+    "Best schedule",
+    "Cycles saved"
+   ],
+   "rows": [
+    [
+     "1024x1x27",
+     "AlexNetSmall conv1",
+     "weight_stationary",
+     "39.1%"
+    ],
+    [
+     "256x1x9",
+     "AlexNetSmall conv2",
+     "weight_stationary",
+     "35.1%"
+    ],
+    [
+     "64x2x27",
+     "AlexNetSmall conv4",
+     "weight_stationary",
+     "17.8%"
+    ],
+    [
+     "1x40x40",
+     "AlexNetSmall fc2",
+     "double_buffer",
+     "9.1%"
+    ],
+    [
+     "32x32x128",
+     "GPT-2 MLP and block, c_proj",
+     "double_buffer",
+     "8.3%"
+    ],
+    [
+     "1x32x32",
+     "basic and LayerNorm smoke, linear",
+     "double_buffer",
+     "3.5%"
+    ],
+    [
+     "32x128x32",
+     "GPT-2 MLP and block, c_fc",
+     "tie (within 1%)",
+     "2.2%"
+    ],
+    [
+     "32x32x32",
+     "Attention projections, QK^T, PV (GPT-2); ViT projections",
+     "tie (within 1%)",
+     "0.9%"
+    ]
+   ],
+   "colW": [
+    1.6,
+    4.0,
+    1.9,
+    1.5
+   ],
+   "note": "atalla-sim a7f2209, unoptimised build, default machine config. AlexNetSmall at scale 0.01. Convolutions become tall GEMMs after im2col, which is where weight_stationary wins."
+  }
+ },
+ "gemm_cycles_two_shape": {
+  "schedules": [
+   "baseline",
+   "double_buffer",
+   "weight_stationary"
+  ],
+  "shapes": [
+   "32x32x128",
+   "128x32x32"
+  ],
+  "values": [
+   [
+    38411,
+    35231,
+    37050
+   ],
+   [
+    38411,
+    37840,
+    29646
+   ]
+  ]
+ },
+ "whole_model_note": "Functional-simulator counts with RTL-legal packets, not cycles. Seed 42, AlexNetSmall at scale 0.01. Rerun on the merged tree with the refitted selector: identical.",
+ "per_model": {
+  "models": [
+   {
+    "label": "basic (MLP)",
+    "shares": {
+     "mm": 48.79,
+     "conv": 0.0,
+     "pool": 0.0,
+     "ln": 0.0,
+     "sm": 0.0,
+     "gelu": 0.0,
+     "add": 34.14,
+     "other": 17.07
+    }
+   },
+   {
+    "label": "LayerNorm smoke",
+    "shares": {
+     "mm": 49.08,
+     "conv": 0.0,
+     "pool": 0.0,
+     "ln": 19.21,
+     "sm": 0.0,
+     "gelu": 0.0,
+     "add": 26.26,
+     "other": 5.45
+    }
+   },
+   {
+    "label": "GPT-2 MLP",
+    "shares": {
+     "mm": 42.74,
+     "conv": 0.0,
+     "pool": 0.0,
+     "ln": 8.46,
+     "sm": 0.0,
+     "gelu": 28.86,
+     "add": 18.89,
+     "other": 1.05
+    }
+   },
+   {
+    "label": "GPT-2 attention",
+    "shares": {
+     "mm": 53.67,
+     "conv": 0.0,
+     "pool": 0.0,
+     "ln": 10.52,
+     "sm": 8.33,
+     "gelu": 0.0,
+     "add": 25.05,
+     "other": 2.43
+    }
+   },
+   {
+    "label": "GPT-2 block",
+    "shares": {
+     "mm": 47.62,
+     "conv": 0.0,
+     "pool": 0.0,
+     "ln": 9.28,
+     "sm": 3.73,
+     "gelu": 15.95,
+     "add": 21.93,
+     "other": 1.49
+    }
+   },
+   {
+    "label": "ViT Micro",
+    "shares": {
+     "mm": 46.84,
+     "conv": 0.0,
+     "pool": 0.0,
+     "ln": 10.91,
+     "sm": 4.36,
+     "gelu": 9.74,
+     "add": 26.13,
+     "other": 2.02
+    }
+   },
+   {
+    "label": "AlexNetSmall",
+    "shares": {
+     "mm": 0.86,
+     "conv": 86.86,
+     "pool": 11.06,
+     "ln": 0.0,
+     "sm": 0.0,
+     "gelu": 0.0,
+     "add": 0.32,
+     "other": 0.9
+    }
+   }
+  ],
+  "kinds": [
+   [
+    "Matrix multiply",
+    "mm",
+    "2F6DB5"
+   ],
+   [
+    "Convolution",
+    "conv",
+    "D0661A"
+   ],
+   [
+    "Max-pool",
+    "pool",
+    "7A7A7A"
+   ],
+   [
+    "Layer norm",
+    "ln",
+    "8E63B0"
+   ],
+   [
+    "Softmax",
+    "sm",
+    "6AA84F"
+   ],
+   [
+    "GELU",
+    "gelu",
+    "C9A227"
+   ],
+   [
+    "Add / bias",
+    "add",
+    "76A5AF"
+   ],
+   [
+    "Other",
+    "other",
+    "BDBDBD"
+   ]
+  ],
+  "bullets": [
+   "We wrote 4 transformer kernels so all 7 models run as one program each",
+   "Transformers: matrix multiply is 43-54% of cycles",
+   "AlexNetSmall: 68% of cycles unroll patches into rows",
+   "The array is busy only 1-9% of cycles"
+  ],
+  "note": "Share of cycles by kind of operation, one program per model on the cycle simulator. Baseline sizes, seed 42."
+ }
 }

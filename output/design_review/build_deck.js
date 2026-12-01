@@ -219,7 +219,7 @@ sec("Introduction");
     { text: "Robert Zhang, Vihaan Chinthakindi", options: { breakLine: true } },
     { text: "12/1/2026" },
   ], { placeholder: "body" });
-  s.addNotes("Tuesday 12/1, 5 pm EST. 22 minutes total including questions. Planned talk: about 17 min, split evenly with two handoffs. Vihaan: slides 2-3 (opening) and 11-17 (MLIR compiler, limitations, future work, conclusion), about 8.5 min. Robert: slides 4-10 (harness, packets, schedules, cycles, RTL), about 8.25 min. That leaves about 5 min for questions; either of us takes questions on our own slides. If a rehearsal runs past 18 min, fold slide 10 (What the Findings Change) into the Conclusion and merge Limitations with Future Work; that saves about 1.5 min. Integration and the compiler team also present this week: Integration shows the chip and AlexNet on RTL; the compiler team shows AtallaCC and its packetizer. We are the layer that runs whole models through both and measures them.");
+  s.addNotes("Tuesday 12/1, 5 pm EST. 22 minutes total including questions. Rubric: 15-17 min talk, then 3-5 min questions. Planned talk: about 16.5 min with two handoffs. Vihaan: slides 2-3 (opening) and 11-17 (MLIR compiler, limitations, future work, conclusion), about 8.5 min. Robert: slides 4-10 (harness, packets, schedules, kernels and cycles, RTL), about 8 min. Read only the SAY lines in the notes; the rest is backup for questions. That leaves about 5 min for questions; either of us takes questions on our own slides. If a rehearsal runs past 17 min, merge slides 12 and 13 into one Linalg-to-C walk-through and merge Limitations with Future Work; that saves about 1.5 min. Keep slide 10: it is the clearest what-we-did slide. Integration and the compiler team also present this week: Integration shows the chip and AlexNet on RTL; the compiler team shows AtallaCC and its packetizer. We are the layer that runs whole models through both and measures them.");
 }
 {
   const s = content("Introduction and Background", "Vihaan, 45 s. If Integration has already presented, they showed the chip running AlexNetSmall on RTL; we measure what programs cost on it. Terms, once: the systolic array is Atalla's 32x32 grid of multiply-accumulate cells; scratchpads are small on-chip memories that feed it; a tile is one 32x32 block of a matrix. Our proposal had three threads: a benchmarking harness, scheduling strategies, and a graph compiler redesigned around MLIR.");
@@ -238,12 +238,13 @@ sec("Introduction");
   text(s, "software schedules every move", 3.0, y + h + 0.05, 4.4, 0.25, { fontSize: 11, italic: true, color: HEX.muted, align: "center", name: "Move caption" });
 }
 {
-  const s = content("System Overview: Files, Formats and Checks", [
-    "Vihaan, 1.5 min. Walk the three rows left to right; colour is the owner. Spend most of the time on the top two rows (Robert's results come from them); the bottom row is a preview of your section. Handoff at the end: 'Robert will show what we measured on the top two paths.'",
+  const s = content("System Overview: Three Paths to Atalla", [
+    "Vihaan, 1.25 min. SAY: 'A model reaches Atalla three ways. Top: our graph compiler turns a PyTorch model into one program per layer, and every layer is checked against PyTorch. Middle: the shared path other teams use, one program per model, which runs on the cycle simulator and the RTL. Bottom: my MLIR compiler, which I will show later. Colour shows who owns each box.' Handoff: 'Robert will show what we built and fixed on the top two paths, and what it bought us.' The schedule names in the top row are explained by Robert on slide 6.",
+    "BACKUP IF ASKED (do not read):",
     "Graph path (ours, top): model.py is traced by torch.fx into a graph, one node per operation. For each node we pick a kernel and, for matrix multiplies, a tile schedule (auto: weight_stationary when the rows span more than one 32x32 tile, otherwise double_buffer). Our emitters write one AtallaC .c file per layer. The compiler team's AtallaCC turns it into assembly, packs it into VLIW packets and writes a packet image (.in). Check 1: every packet is audited against the RTL packet rules; any violation fails the run. The functional simulator executes it. Check 2: every layer is compared with PyTorch, and the run fails unless the final output has cosine at least 0.999 and relative L2 error at most 0.02. Results go to a JSON summary with seed, settings and commit hashes.",
     "ELF path (shared, middle): atalla-inference (Seth Baird) holds each model as C calls into atalla-kernels; we added the transformer kernels (layer norm, softmax, GELU, run-time matmul). AtallaCC links one .elf per model. That ELF runs on atalla-sim for cycles and stall breakdowns, and, after elf2mem.py adds a 2-packet boot stub and writes a .hex, on the RTL in Verilator, which prints 'Halted and flushed after N cycles' and dumps DRAM for Integration's checkers. The Training team loads ELFs a third way (elf_to_hex.py, meminit.hex, AHB host drivers); not used for our numbers.",
     "MLIR path (Vihaan, bottom): exports from PyTorch, JAX or TensorFlow come in as Linalg IR; atalla-graph normalises, bufferises, selects kernels and plans memory, and emits a C schedule of kernel calls, which AtallaCC compiles like everything else.",
-    "Result slides carry a corner tag for where the numbers come from: blue is the functional simulator (instruction and packet counts, no time), orange is atalla-sim (cycles), pink is RTL.",
+    "Slides 4-9 and 14 carry a corner tag for where the numbers come from: blue is the functional simulator (instruction and packet counts, no time), orange is atalla-sim (cycles), pink is RTL.",
   ].join("\n\n"));
   const w = 1.33, g = 0.2, X = (i) => M + i * (w + g);
   const rowTitle = (t, y) => text(s, t, M, y, W, 0.22, { fontSize: 11, bold: true, color: C.text2, name: `Row ${t}` });
@@ -280,13 +281,13 @@ sec("Introduction");
   legend(s, X(3) + 0.3, 4.38, [["simulator and RTL teams", HEX.pink], ["shared", HEX.blue]], { itemW: 1.6, fontSize: 10 });
 }
 {
-  const s = content("Harness: Seven Models Match PyTorch", "Robert, 45 s. One command builds a model, runs it and compares every layer with PyTorch; the run fails if the final output misses strict thresholds (cosine at least 0.999, relative error at most 0.02) or any packet breaks the RTL packet rules. Seed, settings and code versions are saved with each result. Table: graph path at baseline sizes (AlexNetSmall at scale 0.01; transformer blocks at 32 tokens, width 32), seed 42, functional simulator. Host fallback: ViT attention and GELU, GPT-2 GELU on the graph path only; on the ELF path GELU runs on Atalla. Larger sizes also pass: AlexNetSmall at full scale and a GPT-2 block at GPT-2 Small width (768); appendix. The same seven models also run as single ELFs on atalla-sim and on RTL (later slides).");
+  const s = content("Built: Harness Checks 7 Models vs PyTorch", "Robert, 45 s. One command builds a model, runs it and compares every layer with PyTorch; the run fails if the final output misses strict thresholds (cosine at least 0.999, relative error at most 0.02) or any packet breaks the RTL packet rules. Seed, settings and code versions are saved with each result. Fixes: a max-pool stride overflowed a 12-bit immediate and two GEMM layout bugs capped model size; with them fixed, AlexNetSmall passes at full size (scale 0.01 to 1.0). Backup slides: 26 (one run) and 33 (sizes). Table: graph path at baseline sizes (AlexNetSmall at scale 0.01; transformer blocks at 32 tokens, width 32), seed 42, functional simulator. Host fallback: ViT attention and GELU, GPT-2 GELU on the graph path only; on the ELF path GELU runs on Atalla. Larger sizes also pass: AlexNetSmall at full scale and a GPT-2 block at GPT-2 Small width (768); appendix. The same seven models also run as single ELFs on atalla-sim and on RTL (later slides).");
   tag(s, "functional");
   bullets(s, [
     "One command runs a model end to end",
     "Every layer is checked against PyTorch",
     "A run fails if the output misses strict thresholds or any packet breaks RTL rules",
-    "Settings and code versions saved with each result",
+    "Fixed max-pool and GEMM layout bugs: AlexNetSmall passes at full size",
   ], { w: 3.7, fontSize: 15 });
   table(s, ["Model", "Layers on Atalla", "Host", "Output cosine"],
     DATA.models.map((m) => [m.label, m.emulated, m.numpy, m.cos]),
@@ -294,8 +295,9 @@ sec("Introduction");
   note(s, "Graph path, seed 42, baseline sizes. Larger sizes also pass: AlexNetSmall at full scale, GPT-2 block at width 768 (appendix).", 4.6);
 }
 {
-  const s = content("RTL-Legal Packets: Legacy vs Legal", [
-    "Robert, 1.25 min. A packet is one VLIW bundle: the instructions issued together in one cycle, one per execution slot. The RTL has one scalar ALU, so a packet may hold at most one scalar-ALU instruction. Our graph path used to pack its own programs with a legacy packer that ignored this: 6.0 to 6.6% of its rows held two or more scalar-ALU instructions (95 of 1,531 rows in basic). Those programs ran on the functional simulator but the RTL would reject them, so the packet counts we reported were too low.",
+  const s = content("Fixed: Our Packets Now Obey RTL Rules", [
+    "Robert, 1.25 min. SAY: 'The RTL can issue only one scalar-ALU instruction per packet. Our old packer broke that rule in about 6% of packets, so the RTL would have rejected our programs. We switched to the compiler team\'s packetizer and now audit every packet: zero violations. Legal programs run 2 to 3 times as many packets, but most of the extra are empty wait packets; removing them saves 12 to 13% of GEMM cycles, which supports the compiler team\'s no-NOP work.'",
+    "BACKUP IF ASKED (do not read): A packet is one VLIW bundle: the instructions issued together in one cycle, one per execution slot. The RTL has one scalar ALU, so a packet may hold at most one scalar-ALU instruction. Our graph path used to pack its own programs with a legacy packer that ignored this: 6.0 to 6.6% of its rows held two or more scalar-ALU instructions (95 of 1,531 rows in basic). Those programs ran on the functional simulator but the RTL would reject them, so the packet counts we reported were too low.",
     "Fix: the graph path now uses the compiler team's packetizer, the same one the ELF path, atalla-sim and the RTL flow use; the legacy packer is opt-in and stamped not RTL-legal. Every image is audited and a violating row fails the strict gate: 0 violations in 33 runs.",
     "Bars: dynamic packets relative to the legacy program (the line at 1x). Legal programs execute 2.3 to 3.2x as many packets, but most of the difference is all-NOP stall rows, packets that only wait for an earlier result. Without them legal is 1.07 to 1.15x legacy, which is the real cost of the packing rule. On six GEMM programs on atalla-sim, removing stall rows cut cycles 11.8 to 13.2% with identical outputs. This is an independent measurement of what the compiler team's open PR #41 (no NOP packets) targets; our patch proposal has not been sent.",
     "The drawing is illustrative: slot names show the rule, not the exact slot layout.",
@@ -334,7 +336,7 @@ sec("Introduction");
 
 sec("Scheduling");
 {
-  const s = content("Tiles, and Three Ways to Schedule Them", "Robert, 1.25 min. We write a matrix multiply as rows x outputs x inputs. A linear layer on one input is one row and many columns: 1 x 512 x 512 is 16 tiles across, and each tile needs a different weight tile. A convolution is first unrolled so each output pixel is one row of its input patch (im2col): AlexNetSmall's first convolution becomes 1024 rows by 27 inputs, 32 tiles tall, all using the same weight tile. Three schedules: baseline reloads weights and input for every tile; double_buffer loads the next tile while the array computes the current one; weight_stationary loads a weight tile once and sweeps the input rows past it. These are tile-level orderings of DMA and compute across 32x32 tiles, not the compiler team's instruction-level software pipelining inside one kernel.");
+  const s = content("Built: Three Tile Schedules for GEMMs", "Robert, 1.25 min. We write a matrix multiply as rows x outputs x inputs. A linear layer on one input is one row and many columns: 1 x 512 x 512 is 16 tiles across, and each tile needs a different weight tile. A convolution is first unrolled so each output pixel is one row of its input patch (im2col): AlexNetSmall's first convolution becomes 1024 rows by 27 inputs, 32 tiles tall, all using the same weight tile. Three schedules: baseline reloads weights and input for every tile; double_buffer loads the next tile while the array computes the current one; weight_stationary loads a weight tile once and sweeps the input rows past it. These are tile-level orderings of DMA and compute across 32x32 tiles, not the compiler team's instruction-level software pipelining inside one kernel.");
   text(s, "Linear 1x512x512: wide, 16 tiles, new weights each", M, 1.1, 4.4, 0.25, { fontSize: 12, bold: true, color: C.text2, name: "Linear head" });
   for (let i = 0; i < 16; i++) s.addShape(pres.ShapeType.rect, { x: M + i * 0.2, y: 1.42, w: 0.2, h: 0.2, fill: { color: i === 0 ? HEX.green : HEX.blue }, line: { color: HEX.edge, width: 0.5 }, objectName: `Linear tile ${i}` });
   const cx = 5.2;
@@ -363,7 +365,7 @@ sec("Scheduling");
   legend(s, M, 4.85, [["load weights", HEX.orange], ["load input", HEX.blue], ["array computes", HEX.green], ["store output", HEX.grey]]);
 }
 {
-  const s = content("Result: Best Schedule Depends on Shape", "Robert, 1.5 min. Each pair of bars is one matrix-multiply program on atalla-sim, output checked against NumPy; 7 of 46 measured shapes, labelled with the model layer they come from (rows x outputs x inputs). Starred shapes are AlexNetSmall at scale 0.125; conv1 is at the baseline scale 0.01; 128x32x32 is from a systematic sweep. Weight_stationary wins whenever the rows span more than one tile (15 to 39%); double_buffer wins on single-row-tile shapes (up to 13.7%). The selector we fitted to these runs is within 1% of the best on all 46 shapes; the rule it replaced (fewest bytes moved) was 8.8 to 31.8% slower on 18 of them. Right panel, whole models with the selector: on the functional simulator AlexNetSmall runs 29% fewer packets; summing the standalone GEMM programs estimates 34% fewer GEMM cycles; transformers change by 3% or less, because their GEMMs are one tile tall. Not yet a whole-model cycle run. atalla-sim a7f2209, unoptimised build, default machine config.");
+  const s = content("Improved: Up to 39% Fewer GEMM Cycles", "Robert, 1.5 min. Each pair of bars is one matrix-multiply program on atalla-sim, output checked against NumPy; 7 of 46 measured shapes, labelled with the model layer they come from (rows x outputs x inputs). Starred shapes are AlexNetSmall at scale 0.125; conv1 is at the baseline scale 0.01; 128x32x32 is from a systematic sweep. Weight_stationary wins whenever the rows span more than one tile (15 to 39%); double_buffer wins on single-row-tile shapes (up to 13.7%). The selector we fitted to these runs is within 1% of the best on all 46 shapes; the rule it replaced (fewest bytes moved) was 8.8 to 31.8% slower on 18 of them. Right panel, whole models with the selector: on the functional simulator AlexNetSmall runs 29% fewer packets; summing the standalone GEMM programs estimates 34% fewer GEMM cycles; transformers change by 3% or less, because their GEMMs are one tile tall. Not yet a whole-model cycle run. atalla-sim a7f2209, unoptimised build, default machine config.");
   tag(s, "cycle");
   const g = DATA.gemm_cycles;
   const cats = [["AlexNet fc1*", "1x512x512"], ["GPT-2 c_proj", "32x32x128"], ["GPT-2 attention", "32x32x32"], ["AlexNet conv4*", "64x32x288"], ["Sweep", "128x32x32"], ["AlexNet conv2*", "256x24x72"], ["AlexNet conv1", "1024x1x27"]];
@@ -372,7 +374,7 @@ sec("Scheduling");
   bullets(s, [
     "Tall (convolutions): up to 39% with weight_stationary",
     "Wide (linear): up to 14% with double_buffer",
-    "Compiler now picks per shape: within 1% of best on all 46",
+    "Opt-in selector picks per shape: within 1% of best on 46 shapes",
   ], { x: 6.6, y: TOP - 0.05, w: 2.9, h: 1.9, fontSize: 13, gap: 6 });
   text(s, "Whole models, with the selector", 6.6, 3.0, 2.9, 0.25, { fontSize: 12, bold: true, color: C.text2, name: "Whole head" });
   table(s, ["Model", "Packets", "GEMM cycles (est.)"], [["AlexNetSmall", "-29%", "-34%"], ["GPT-2 block", "-0.7%", "-3%"], ["GPT-2 attention", "-0.4%", "-0.8%"]], { x: 6.6, y: 3.28, w: 2.9, colW: [1.2, 0.7, 1.0], rowH: 0.27, fontSize: 9.5 });
@@ -381,7 +383,7 @@ sec("Scheduling");
 
 sec("Whole models");
 {
-  const s = content("Where the Cycles Go, Model by Model", "Robert, 1.25 min. All seven models run as one ELF each on atalla-sim (we ported layer norm, softmax, GELU and run-time matmul kernels to the shared path to do it). Each bar is 100% of one model's cycles, split by operation. Convolution dominates only AlexNetSmall, the only convolutional model: 87% of its cycles are convolution layers, and 68% of all its cycles unroll input patches into rows on the scalar core (im2col) before each multiply. The systolic array is busy 1.2% of the time there. In the transformer models matrix multiply leads at 43 to 54%, then adds (19 to 26%, mostly bias adds), GELU where present (10 to 29%), layer norm (8 to 11%) and softmax (4 to 8%); the array is busy 8 to 9.5%. On the functional simulator the array instruction is only 1 to 3% of instructions while doing 73 to 97% of the arithmetic (appendix). atalla-sim 42245aa, 8 KB cold instruction cache, seed 42; transformer kernels on our branch feat/transformer-blocks.");
+  const s = content("Added Kernels: 7 Models Now Run on Sim", "Robert, 1.25 min. All seven models run as one ELF each on atalla-sim (we ported layer norm, softmax, GELU and run-time matmul kernels to the shared path to do it). Each bar is 100% of one model's cycles, split by operation. Convolution dominates only AlexNetSmall, the only convolutional model: 87% of its cycles are convolution layers, and 68% of all its cycles unroll input patches into rows on the scalar core (im2col) before each multiply. The systolic array is busy 1.2% of the time there. In the transformer models matrix multiply leads at 43 to 54%, then adds (19 to 26%, mostly bias adds), GELU where present (10 to 29%), layer norm (8 to 11%) and softmax (4 to 8%); the array is busy 8 to 9.5%. On the functional simulator the array instruction is only 1 to 3% of instructions while doing 73 to 97% of the arithmetic (appendix). atalla-sim 42245aa, 8 KB cold instruction cache, seed 42; transformer kernels on our branch feat/transformer-blocks.");
   tag(s, "cycle");
   const pm = DATA.per_model;
   hbarStack(s, { x: M, y: TOP, w: 5.9, rowH: 0.4, labelW: 1.45, labels: pm.models.map((m) => m.label), series: pm.kinds.map(([name, k]) => ({ name, values: pm.models.map((m) => m.shares[k] || 0) })), colors: pm.kinds.map((k) => k[2]) });
@@ -391,11 +393,12 @@ sec("Whole models");
   note(s, pm.note);
 }
 {
-  const s = content("Simulator vs RTL: Why RTL Takes More Cycles", [
-    "Robert, 1.5 min. Integration listed 'characterise the cycle discrepancies between the simulator and the RTL' as open; this is that.",
+  const s = content("Ran RTL Ourselves; Explained the Sim Gap", [
+    "Robert, 1.25 min. SAY: 'We set up RTL runs ourselves and reproduced Integration\'s AlexNet cycle counts exactly. The RTL takes 10 to 30% more cycles than the simulator on every model, about one extra cycle per packet. The cause: the RTL register files moved to SRAM in October, and the simulator still models the old ones. We confirmed it on the RTL itself, and our simulator patch brings the gap to 7% or less.'",
+    "BACKUP IF ASKED (do not read): Integration listed 'characterise the cycle discrepancies between the simulator and the RTL' as open; this is that.",
     "How we ran it: the RTL is FA26_integration_memory at 40b7fcd9, the commit behind Integration's AlexNet README; the branch tip 5aa52527 (11/29) only adds include guards and debug hooks and gives identical counts. Flow: ELF, then elf2mem.py (adds the 2-packet boot stub), .hex, then the repo's run_system_verilator.sh builds system_tb in Verilator, which runs to 'Halted and flushed after N cycles' and dumps DRAM. Two notes: the script says Verilator 5.020 but this RTL needs 5.028 or later (default values on input ports); and the committed behavioural DDR model is 64 KB, too small for compiler ELFs, so we built with 4 MB (timing unchanged on the kernels). We reproduced the README counts exactly (6,058,305 and 9,703,180) and ran 14 more programs.",
-    "Result (grey bars): RTL is slower on every program: 10 to 22% on the transformer ELFs, 30% on AlexNetSmall, about one extra cycle per issued packet. Memory traffic matches line for line, so it is core timing.",
-    "Cause: since 10/29 the RTL register files are SRAM (USE_SRAM=1 in reggie.sv); each packet that reads registers waits one SRAM read after its operands are ready. atalla-sim still models the old flip-flop register file. Confirmed on RTL: rebuilding with the old register file gives byte-identical outputs and cuts the GPT-2 attention gap from 9.7% to 0.4% and AlexNetSmall's by 68%. Adding the same read to atalla-sim (our patch, not upstream; blue bars) leaves 4 to 7% on the models. AlexNet is worst because it is 95% scalar work and almost never waits on memory.",
+    "What we found (grey bars): RTL is slower on every program: 10 to 22% on the transformer ELFs, 30% on AlexNetSmall, about one extra cycle per issued packet. Memory traffic matches line for line, so it is core timing.",
+    "Cause: since 10/29 the RTL register files are SRAM (USE_SRAM=1 in reggie.sv); each packet that reads registers waits one SRAM read after its operands are ready. atalla-sim still models the old flip-flop register file. Confirmed on RTL: rebuilding with the old register file gives byte-identical outputs and cuts the GPT-2 attention gap from 9.7% to 0.4% and AlexNetSmall's by 68%. Adding the same read to atalla-sim (our patch, not upstream; blue bars) leaves 7% or less on the models (-0.5 to +7.0%; this column also uses the RTL's D$ latency 2 and LSU depth 8). AlexNet is worst because it is 95% scalar work and almost never waits on memory.",
     "Consistency, which Hassan asked about: the RTL-to-sim ratio is 1.17 to 1.23 on six of the eight kernels; softmax and layernorm are near 1.0 because atalla-sim over-charges some vector packets, which offsets the register-file cost. These numbers use near-free memory on both sides, so they are core timing; with the Micron DDR4 model that Integration's Questa runs use, memory dominates kernel cycles (appendix table), and Integration's earlier kernel table recorded end timestamps, not durations. Their 1% layer-norm miss shows up here too: p3_layernorm fails its golden check on RTL and every model with a layer norm stops being bit-exact at that layer.",
   ].join("\n\n"));
   tag(s, "rtl");
@@ -406,22 +409,23 @@ sec("Whole models");
   legend(s, M + 0.4, TOP + 3.2, [["atalla-sim as is", HEX.b3]], { itemW: 1.3 });
   legend(s, M + 2.0, TOP + 3.2, [["atalla-sim + SRAM register-file read (our patch)", HEX.b1]], { itemW: 3.6 });
   bullets(s, [
-    "We now run the RTL ourselves: 16 programs, Integration's counts reproduced exactly",
-    "RTL is 10-30% slower on every model, about 1 cycle per packet",
-    "Cause: RTL register files moved to SRAM; the simulator still models the old ones",
+    "Set up RTL runs: 16 programs, Integration's counts reproduced exactly",
+    "Found the cause: RTL register files moved to SRAM, the simulator models the old ones",
     "Confirmed on RTL: old register file, same outputs, gap mostly gone",
+    "Our sim patch: gap from 10-30% down to 7% or less",
   ], { x: 6.6, y: TOP - 0.1, w: 2.9, h: 3.5, fontSize: 12.5, gap: 6 });
   note(s, "RTL FA26_integration_memory 40b7fcd9 (tip 5aa52527 identical), Verilator 5.028, 1-cycle behavioural DDR. atalla-sim a7f2209 default. All 16 programs in the appendix.", 4.85);
 }
 {
-  const s = content("What the Findings Change in Our Design", "Robert, 45 s. Handoff at the end: 'Vihaan will show the compiler we are moving these passes into.' Each finding changed, or will change, what the compiler or the tools do. The selector is in the graph compiler now and is the first pass we want the MLIR compiler to host. Patch unrolling runs on the scalar core today; moving it to the vector core and memory engine, or scheduling it with the multiply, is the biggest available win for convolutional models. The RTL finding means simulator cycles undercount by about one cycle per packet; we have a small atalla-sim patch that models it and will offer it to the simulator team. It also backs the compiler team's plan for bank-aware register allocation (James): reggie.sv grants one read per bank per cycle, so same-bank operands cost extra cycles on RTL too. Stall rows: supports the compiler team's no-NOP work.");
-  table(s, ["Finding", "What it changes", "State"], [
-    ["Best schedule depends on the shape", "Compiler picks the schedule for each matrix multiply from its shape", "Done"],
-    ["Patch unrolling is 68% of AlexNetSmall cycles", "Move unrolling off the scalar core; schedule it with the multiply", "Spring"],
-    ["RTL SRAM register file: +1 cycle per packet", "Simulator models the read (patch ready); supports bank-aware register allocation", "Patch drafted"],
-    ["Legacy packets broke RTL rules", "Compiler's packetizer is the default; every run audited", "Done"],
-    ["52-65% of legal packets are stall rows", "Evidence for the compiler team's no-NOP change (12-13% of GEMM cycles)", "Shared"],
-  ], { colW: [3.2, 4.5, 1.3], rowH: 0.55, fontSize: 13 });
+  const s = content("What We Fixed and Who It Helps", "Robert, 45 s. SAY: 'Each row is something we changed, what it bought, and where it stands. The packet audit and the selector are in our compiler now; the kernels and the simulator patch go to the other teams next.' Then hand off: 'The selector and these checks live in a one-pass PyTorch compiler. Vihaan will show the MLIR compiler we are moving them into.' BACKUP IF ASKED (do not read): Packets: compiler team's packetizer plus an audit of every packet; 0 violations in 33 runs. Selector: opt-in 'auto' schedule, within 1% of the best on all 46 measured shapes (fitted on those shapes); AlexNetSmall runs 29% fewer packets. Kernels: layer norm, softmax, GELU and run-time matmul for the shared ELF path; they let the five transformer models run as single ELFs on atalla-sim and RTL; on our branch, to be upstreamed to atalla-kernels. Bugs: max-pool stride overflowed a 12-bit immediate; two GEMM layout defects (partial tiles reading past their operand, operands overlapping the vector-spill area); fixed with regression tests, AlexNetSmall passes at full size. Simulator: our register-file patch (plus the RTL's D$ latency and LSU depth) brings atalla-sim from 10-30% to -0.5 to +7.0% of the RTL on the models; we will offer it to the simulator team. reggie.sv grants one read per bank per cycle, which also supports the compiler team's bank-aware register allocation. Stall rows: removing them saved 11.8-13.2% of cycles on six GEMM programs; independent evidence for the compiler team's PR #41, not yet shared. Backup slides: 31 (what verification caught), 29 (whole-model schedules).");
+  table(s, ["What we did", "What it bought", "Status"], [
+    ["Compiler's packetizer, plus an audit of every packet", "0 RTL-rule violations in 33 runs", "In use"],
+    ["Schedule selector: picks per GEMM shape", "Within 1% of best on 46 shapes; AlexNetSmall -29% packets", "In our compiler (opt-in)"],
+    ["Transformer kernels for the shared ELF path", "5 transformer models run on atalla-sim and RTL", "Our branch; to upstream"],
+    ["Fixed max-pool and GEMM layout bugs", "AlexNetSmall passes at full size", "Merged, with tests"],
+    ["SRAM register-file patch for atalla-sim", "Sim gap to RTL: 10-30% down to 7% or less", "To offer simulator team"],
+    ["Measured NOP-only stall rows", "Removing them: 12-13% fewer GEMM cycles", "Evidence for compiler PR #41"],
+  ], { colW: [3.4, 3.4, 2.2], rowH: 0.5, fontSize: 12 });
 }
 
 sec("MLIR graph compiler");
@@ -465,7 +469,7 @@ sec("MLIR graph compiler");
   code(s, ["atalla_matmul(", "    arena, &x, &w, &h);", "atalla_bias_add(", "    arena, &h, &b, &h);", "atalla_relu(arena, &h, &h,", "    ATALLA_RELU_SELECT);"], 5.7, 1.5, 3.8, 2.0, { name: "C code", fontSize: 11 });
 }
 {
-  const s = content("MLIR Compiler: Results and Status", "VIHAAN, 1.25 min. All rows are real compiler output (atalla-graph --emit=c) linked into one program and run on atalla-sim, measured 2026-11-30: atalla-sim 42245aa, AtallaCC 4830deaa, atalla-kernels 760e389, one run each. Scalar kernels are the runtime's plain C loops (the 'naive kernels'); accelerator kernels means matmul calls the shared atalla-kernels, which use the systolic array (branch robert/accel-kernels on top of cleanup/atallac-backend). Outputs are bit-exact against the compiler's golden values for the two small MLPs and within tolerance of PyTorch for the 32-wide one. AlexNet: the generated schedule (46 kernel calls) compiles to Atalla assembly and the full binary matches the reference after every kernel call on the host (0 mismatches over 61 million elements); not yet run on a simulator. Known defect: the default runtime (scalar kernels plus the vector add) gives wrong results on atalla-sim (31 of 32 outputs on ReLU plus add) while passing on the functional simulator. 10 of 105 Linalg operations have a lowering route. Final kernels are to come from the compiler and kernel teams.");
+  const s = content("Built: MLIR Compiler Runs Small Models", "VIHAAN, 1.25 min. All rows are real compiler output (atalla-graph --emit=c) linked into one program and run on atalla-sim, measured 2026-11-30: atalla-sim 42245aa, AtallaCC 4830deaa, atalla-kernels 760e389, one run each. Scalar kernels are the runtime's plain C loops (the 'naive kernels'); accelerator kernels means matmul calls the shared atalla-kernels, which use the systolic array (branch robert/accel-kernels on top of cleanup/atallac-backend). Outputs are bit-exact against the compiler's golden values for the two small MLPs and within tolerance of PyTorch for the 32-wide one. AlexNet: the generated schedule (46 kernel calls) compiles to Atalla assembly and the full binary matches the reference after every kernel call on the host (0 mismatches over 61 million elements); not yet run on a simulator. Known defect: the default runtime (scalar kernels plus the vector add) gives wrong results on atalla-sim (31 of 32 outputs on ReLU plus add) while passing on the functional simulator. 10 of 105 Linalg operations have a lowering route. Final kernels are to come from the compiler and kernel teams.");
   tag(s, "cycle");
   table(s, ["Model", "Exported from", "Scalar kernels", "Accelerator kernels", "Fewer cycles"], [
     ["MLP, 4-8-3", "PyTorch (Linalg)", "250,997", "30,499", { text: "8.2x", options: { bold: true } }],
@@ -483,18 +487,18 @@ sec("MLIR graph compiler");
 
 sec("Wrap-up");
 {
-  const s = content("Current Limitations", "Vihaan, 45 s. Be direct; Robert takes follow-up questions on the cycle and RTL lines. Cycles: atalla-sim undercounts the RTL by 10 to 30%; we found the cause and have a patch, but it is not upstream, and 4 to 7% remains on the models (store transfers and end-of-program flush on RTL). Our RTL numbers use a 1-cycle DDR model; with real DDR4 timing, memory dominates kernel cycles (appendix). Sizes: full-scale AlexNetSmall and a GPT-2 block at width 768 pass on the functional simulator only. Schedules: the 39% and 14% are per matrix multiply; whole models only in packets or as a sum of standalone programs.");
+  const s = content("Current Limitations", "Vihaan, 45 s. Be direct; Robert takes follow-up questions on the cycle and RTL lines. Cycles: atalla-sim undercounts the RTL by 10 to 30%; we found the cause and have a patch, but it is not upstream, and up to 7% remains on the models (store transfers and end-of-program flush on RTL); one line: the RTL register files moved to SRAM and the simulator models the old ones. Our RTL numbers use a 1-cycle DDR model; with real DDR4 timing, memory dominates kernel cycles (appendix). Sizes: full-scale AlexNetSmall and a GPT-2 block at width 768 pass on the functional simulator only. Schedules: the 39% and 14% are per matrix multiply; whole models only in packets or as a sum of standalone programs. Configurations: one attention head, 32x32 images, random weights except the trained AlexNetSmall. MLIR: 10 of 105 operations lowered; the default runtime is correct on the functional simulator but not yet on atalla-sim (Vihaan).");
   bullets(s, [
     "Simulator undercounts RTL by 10-30%: cause found, fix not yet upstream",
     "RTL runs use a 1-cycle memory model; real DDR not modelled",
     "Large models verified on the functional simulator only",
     "Schedule gains measured per matrix multiply, not as whole-model cycles",
-    "Small configurations: one attention head, 32x32 images, random weights",
+    "Small configurations: one attention head, 32x32 images, mostly random weights",
     "MLIR compiler: small models end to end; 10 of 105 operations lowered",
   ], { fontSize: 17, gap: 8 });
 }
 {
-  const s = content("Future Work and Timeline", "Vihaan, 45 s. Spring plan is a proposal; owners are on the slide. Exit criteria: atalla-sim within 5% of RTL on the seven model ELFs; AlexNetSmall whole-model cycles reduced by scheduling the patch unrolling; one whole model compiled by the MLIR path and run on atalla-sim. December: upstream the transformer kernels and offer the register-file patch to the simulator team.");
+  const s = content("Future Work and Timeline", "Vihaan, 45 s. Spring plan is a proposal; owners are on the slide. Exit criteria: atalla-sim within 5% of RTL on the seven model ELFs; AlexNetSmall whole-model cycles reduced by scheduling the patch unrolling; one whole model compiled by the MLIR path and run on atalla-sim. December: upstream the transformer kernels and offer the register-file patch to the simulator team. Terms: re-rank schedules means re-run the schedule comparison on the corrected simulator; patch unrolling (im2col) is 68% of AlexNetSmall cycles.");
   const steps = [
     ["Sep-Oct", "Harness, baselines, schedules (Robert). MLIR backend (Vihaan).", "done"],
     ["Nov-Dec", "Cycles for 7 models; RTL runs and gap cause; MLIR compiles models.", "now"],
@@ -514,18 +518,21 @@ sec("Wrap-up");
   note(s, "Filled = done. Open = proposed for spring.", 4.5);
 }
 {
-  const s = content("Conclusion", "Vihaan, 30 s. Measured against our proposal: harness and model set done; scheduling partly done (per multiply, selector in the compiler); MLIR redesign runs its first models; cycle-accurate simulation, listed as future work, is done for all seven models, and we now run the RTL too.");
-  bullets(s, [
-    "Harness: 7 models match PyTorch with one command; every run RTL-legal",
-    "Cycles for all 7 models, and RTL runs with the simulator gap explained",
-    "Scheduling: up to 39% fewer cycles per matrix multiply; compiler picks per shape",
-    "Main finding: time goes to preparing data, not to the array",
-    "MLIR compiler runs small models end to end; accelerator kernels cut cycles 8-95x",
-  ], { fontSize: 18 });
+  const s = content("Conclusion: Proposal vs Delivered", "Vihaan, 45 s. Read the status column. Harness and model set are done; scheduling is partly done (per multiply, with the selector in the compiler, not yet whole-model cycles); the MLIR redesign runs its first models, and its accelerator kernels cut cycles 8 to 95x over scalar code; cycle-accurate simulation was listed as future work in the proposal and is done for all seven models, and we now run the RTL too. Say 'listed as future work in our proposal; we did it this semester.' Close: time on Atalla goes to preparing data, not to the array (68% of AlexNetSmall cycles unroll patches; the array is busy 1-9% of cycles), so that is where the spring work goes.");
+  const bold = (t) => ({ text: t, options: { bold: true } });
+  table(s, ["We proposed", "Delivered", "Status"], [
+    ["Benchmarking harness with fixed baselines", "One command, 7 models checked against PyTorch, every packet audited", bold("Done")],
+    ["Model set: AlexNet, ViT, GPT-2 blocks", "7 models pass; full-scale AlexNetSmall, GPT-2 width 768 (functional sim)", bold("Done")],
+    ["Scheduling strategies vs baseline", "Up to 39% fewer cycles per GEMM; opt-in selector in the compiler", bold("Partial")],
+    ["Graph compiler redesigned on MLIR", "Small models end to end; accelerator kernels 8-95x fewer cycles than scalar", bold("Partial")],
+    ["Cycle-accurate runs (proposal: future work)", "7 models on atalla-sim and RTL; main gap cause confirmed", bold("Done early")],
+  ], { colW: [3.0, 4.6, 1.4], rowH: 0.55, fontSize: 13 });
+  note(s, "Main lesson: time goes to preparing data for the array, not to the array itself.", 4.6);
 }
 {
   const s = pres.addSlide({ masterName: "CLOSING", sectionTitle: section });
   s.addText("Questions?", { placeholder: "title" });
+  s.addNotes("Robert answers questions on slides 4-10 and the cycle and RTL lines of Limitations; Vihaan answers MLIR questions. Backup slides: 19-21 RTL, 27-29 schedules, 31 verification, 32 packets, 33 sizes, 25 progress.");
   s.addText("Robert Zhang, Vihaan Chinthakindi", { placeholder: "body" });
 }
 
