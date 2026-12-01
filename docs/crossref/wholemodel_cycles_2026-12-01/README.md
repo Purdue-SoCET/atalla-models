@@ -22,3 +22,15 @@ Caveats:
 - GELU (GPT-2 MLP and block) and ViT attention run on host and are not counted.
 
 Files: `L_<model>_<schedule>.cycles.tsv` (layer, cycles); `job.sh` and `runlayers.sh` (local paths).
+
+## Sequence-length scaling (GPT-2 block, width 32)
+
+`job2.sh <tokens> <schedule>` with `--tokens 128` / `256`; per-layer cycles in `tok_layers.tsv`. All four runs pass the strict gate.
+
+| Tokens | Baseline | Auto | Change | Matmul layers only |
+|---:|---:|---:|---:|---:|
+| 32 | 292,240 | 287,985 | -1.5% | -3.0% |
+| 128 | 1,666,567 | 1,488,537 | -10.7% | -23.7% |
+| 256 | 4,762,851 | 4,189,537 | -12.0% | -27.5% |
+
+At 32 tokens every GEMM is one 32-row tile tall, so weight_stationary has no reuse; the gain grows with rows. Non-GEMM layers are about 55% of the block's cycles and are unchanged.
