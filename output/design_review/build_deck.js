@@ -219,7 +219,7 @@ sec("Introduction");
     { text: "Robert Zhang, Vihaan Chinthakindi", options: { breakLine: true } },
     { text: "12/2/2026" },
   ], { placeholder: "body" });
-  s.addNotes("15-17 minutes plus questions. Robert: slides 2-10 and 15-17 (about 12 min). Vihaan: slides 11-14 (about 4 min). Integration and the compiler team present the same day: Integration shows the chip and AlexNet on RTL; the compiler team shows AtallaCC and its packetizer. We are the layer that runs whole models through both and measures them.");
+  s.addNotes("22 minutes total including questions. Planned talk: about 17 min (Robert slides 2-10 and 15-17, about 12.5 min; Vihaan slides 11-14, about 4.25 min), leaving about 5 min for questions. If a rehearsal runs past 18 min, fold slide 10 (What the Findings Change) into the Conclusion and merge Limitations with Future Work; that saves about 1.5 min. Integration and the compiler team present the same day: Integration shows the chip and AlexNet on RTL; the compiler team shows AtallaCC and its packetizer. We are the layer that runs whole models through both and measures them.");
 }
 {
   const s = content("Introduction and Background", "Robert, 45 s. Integration has just shown the chip running AlexNetSmall on RTL; we measure what programs cost on it. Terms, once: the systolic array is Atalla's 32x32 grid of multiply-accumulate cells; scratchpads are small on-chip memories that feed it; a tile is one 32x32 block of a matrix. Our proposal had three threads: a benchmarking harness, scheduling strategies, and a graph compiler redesigned around MLIR.");
