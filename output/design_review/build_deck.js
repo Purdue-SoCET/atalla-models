@@ -365,7 +365,7 @@ sec("Scheduling");
   legend(s, M, 4.85, [["load weights", HEX.orange], ["load input", HEX.blue], ["array computes", HEX.green], ["store output", HEX.grey]]);
 }
 {
-  const s = content("Improved: Up to 39% Fewer GEMM Cycles", "Robert, 1.5 min. Each pair of bars is one matrix-multiply program on atalla-sim, output checked against NumPy; 7 of 46 measured shapes, labelled with the model layer they come from (rows x outputs x inputs). Starred shapes are AlexNetSmall at scale 0.125; conv1 is at the baseline scale 0.01; 128x32x32 is from a systematic sweep. Weight_stationary wins whenever the rows span more than one tile (15 to 39%); double_buffer wins on single-row-tile shapes (up to 13.7%). The selector we fitted to these runs is within 1% of the best on all 46 shapes; the rule it replaced (fewest bytes moved) was 8.8 to 31.8% slower on 18 of them. Right panel, whole models with the selector: on the functional simulator AlexNetSmall runs 29% fewer packets; summing the standalone GEMM programs estimates 34% fewer GEMM cycles; transformers change by 3% or less, because their GEMMs are one tile tall. Not yet a whole-model cycle run. atalla-sim a7f2209, unoptimised build, default machine config.");
+  const s = content("Improved: 39% per GEMM, 32% on AlexNet", "Robert, 1.5 min. Each pair of bars is one matrix-multiply program on atalla-sim, output checked against NumPy; 7 of 46 measured shapes, labelled with the model layer they come from (rows x outputs x inputs). Starred shapes are AlexNetSmall at scale 0.125; conv1 is at the baseline scale 0.01; 128x32x32 is from a systematic sweep. Weight_stationary wins whenever the rows span more than one tile (15 to 39%); double_buffer wins on single-row-tile shapes (up to 13.7%). The selector we fitted to these runs is within 1% of the best on all 46 shapes; the rule it replaced (fewest bytes moved) was 8.8 to 31.8% slower on 18 of them. Right panel, whole models: we ran every layer program the graph compiler emits on atalla-sim, with and without the selector, and added the cycles. AlexNetSmall drops from 523,107 to 356,902 cycles (-31.8%), all outputs passing the strict check; the GEMM and convolution layers alone drop 33.6%, matching our earlier per-GEMM estimate. Transformers change by 0.3 to 2.6% because their GEMMs are one tile tall. Caveats if asked: each layer runs as its own program with data passed through the host; the graph path unrolls convolution patches on the host, so this AlexNetSmall total excludes the unrolling cost on slide 8; GELU and ViT attention run on host and are not counted. atalla-sim a7f2209, default machine config. Backup: slide 29.");
   tag(s, "cycle");
   const g = DATA.gemm_cycles;
   const cats = [["AlexNet fc1*", "1x512x512"], ["GPT-2 c_proj", "32x32x128"], ["GPT-2 attention", "32x32x32"], ["AlexNet conv4*", "64x32x288"], ["Sweep", "128x32x32"], ["AlexNet conv2*", "256x24x72"], ["AlexNet conv1", "1024x1x27"]];
@@ -376,9 +376,9 @@ sec("Scheduling");
     "Wide (linear): up to 14% with double_buffer",
     "Opt-in selector picks per shape: within 1% of best on 46 shapes",
   ], { x: 6.6, y: TOP - 0.05, w: 2.9, h: 1.9, fontSize: 13, gap: 6 });
-  text(s, "Whole models, with the selector", 6.6, 3.0, 2.9, 0.25, { fontSize: 12, bold: true, color: C.text2, name: "Whole head" });
-  table(s, ["Model", "Packets", "GEMM cycles (est.)"], [["AlexNetSmall", "-29%", "-34%"], ["GPT-2 block", "-0.7%", "-3%"], ["GPT-2 attention", "-0.4%", "-0.8%"]], { x: 6.6, y: 3.28, w: 2.9, colW: [1.2, 0.7, 1.0], rowH: 0.27, fontSize: 9.5 });
-  note(s, "Cycles saved vs baseline on atalla-sim; 7 of 46 shapes. * AlexNetSmall at scale 0.125. Whole-model packets: functional simulator; cycles: sum of standalone programs.", 4.78);
+  text(s, "Whole models, all layers", 6.6, 3.0, 2.9, 0.25, { fontSize: 12, bold: true, color: C.text2, name: "Whole head" });
+  table(s, ["Model", "Cycles, auto", "vs baseline"], [["AlexNetSmall", "356,902", "-31.8%"], ["GPT-2 MLP", "137,945", "-2.6%"], ["GPT-2 block", "287,985", "-1.5%"], ["GPT-2 attention", "150,040", "-0.3%"]], { x: 6.6, y: 3.28, w: 2.9, colW: [1.2, 0.9, 0.8], rowH: 0.25, fontSize: 9.5 });
+  note(s, "Bars: cycles saved vs baseline on atalla-sim; 7 of 46 shapes. * AlexNetSmall at scale 0.125. Whole models: every layer's program run on atalla-sim and summed; graph path (patch unrolling on host), seed 42, strict pass.", 4.78);
 }
 
 sec("Whole models");
@@ -420,7 +420,7 @@ sec("Whole models");
   const s = content("What We Fixed and Who It Helps", "Robert, 45 s. SAY: 'Each row is something we changed, what it bought, and where it stands. The packet audit and the selector are in our compiler now; the kernels and the simulator patch go to the other teams next.' Then hand off: 'The selector and these checks live in a one-pass PyTorch compiler. Vihaan will show the MLIR compiler we are moving them into.' BACKUP IF ASKED (do not read): Packets: compiler team's packetizer plus an audit of every packet; 0 violations in 33 runs. Selector: opt-in 'auto' schedule, within 1% of the best on all 46 measured shapes (fitted on those shapes); AlexNetSmall runs 29% fewer packets. Kernels: layer norm, softmax, GELU and run-time matmul for the shared ELF path; they let the five transformer models run as single ELFs on atalla-sim and RTL; on our branch, to be upstreamed to atalla-kernels. Bugs: max-pool stride overflowed a 12-bit immediate; two GEMM layout defects (partial tiles reading past their operand, operands overlapping the vector-spill area); fixed with regression tests, AlexNetSmall passes at full size. Simulator: our register-file patch (plus the RTL's D$ latency and LSU depth) brings atalla-sim from 10-30% to -0.5 to +7.0% of the RTL on the models; we will offer it to the simulator team. reggie.sv grants one read per bank per cycle, which also supports the compiler team's bank-aware register allocation. Stall rows: removing them saved 11.8-13.2% of cycles on six GEMM programs; independent evidence for the compiler team's PR #41, not yet shared. Backup slides: 31 (what verification caught), 29 (whole-model schedules).");
   table(s, ["What we did", "What it bought", "Status"], [
     ["Compiler's packetizer, plus an audit of every packet", "0 RTL-rule violations in 33 runs", "In use"],
-    ["Schedule selector: picks per GEMM shape", "Within 1% of best on 46 shapes; AlexNetSmall -29% packets", "In our compiler (opt-in)"],
+    ["Schedule selector: picks per GEMM shape", "Within 1% of best on 46 shapes; AlexNetSmall -32% cycles", "In our compiler (opt-in)"],
     ["Transformer kernels for the shared ELF path", "5 transformer models run on atalla-sim and RTL", "Our branch; to upstream"],
     ["Fixed max-pool and GEMM layout bugs", "AlexNetSmall passes at full size", "Merged, with tests"],
     ["SRAM register-file patch for atalla-sim", "Sim gap to RTL: 10-30% down to 7% or less", "To offer simulator team"],
@@ -487,12 +487,12 @@ sec("MLIR graph compiler");
 
 sec("Wrap-up");
 {
-  const s = content("Current Limitations", "Vihaan, 45 s. Be direct; Robert takes follow-up questions on the cycle and RTL lines. Cycles: atalla-sim undercounts the RTL by 10 to 30%; we found the cause and have a patch, but it is not upstream, and up to 7% remains on the models (store transfers and end-of-program flush on RTL); one line: the RTL register files moved to SRAM and the simulator models the old ones. Our RTL numbers use a 1-cycle DDR model; with real DDR4 timing, memory dominates kernel cycles (appendix). Sizes: full-scale AlexNetSmall and a GPT-2 block at width 768 pass on the functional simulator only. Schedules: the 39% and 14% are per matrix multiply; whole models only in packets or as a sum of standalone programs. Configurations: one attention head, 32x32 images, random weights except the trained AlexNetSmall. MLIR: 10 of 105 operations lowered; the default runtime is correct on the functional simulator but not yet on atalla-sim (Vihaan).");
+  const s = content("Current Limitations", "Vihaan, 45 s. Be direct; Robert takes follow-up questions on the cycle and RTL lines. Cycles: atalla-sim undercounts the RTL by 10 to 30%; we found the cause and have a patch, but it is not upstream, and up to 7% remains on the models (store transfers and end-of-program flush on RTL); one line: the RTL register files moved to SRAM and the simulator models the old ones. Our RTL numbers use a 1-cycle DDR model; with real DDR4 timing, memory dominates kernel cycles (appendix). Sizes: full-scale AlexNetSmall and a GPT-2 block at width 768 pass on the functional simulator only. Schedules: model cycles are the sum of every layer program on atalla-sim (AlexNetSmall -31.8%); not yet one program per model, and the graph path unrolls convolution patches on the host, so the patch-unrolling cost on slide 8 is not in that total. Configurations: one attention head, 32x32 images, random weights except the trained AlexNetSmall. MLIR: 10 of 105 operations lowered; the default runtime is correct on the functional simulator but not yet on atalla-sim (Vihaan).");
   bullets(s, [
     "Simulator undercounts RTL by 10-30%: cause found, fix not yet upstream",
     "RTL runs use a 1-cycle memory model; real DDR not modelled",
     "Large models verified on the functional simulator only",
-    "Schedule gains measured per matrix multiply, not as whole-model cycles",
+    "Model cycles are per-layer programs summed; patch unrolling on host",
     "Small configurations: one attention head, 32x32 images, mostly random weights",
     "MLIR compiler: small models end to end; 10 of 105 operations lowered",
   ], { fontSize: 17, gap: 8 });
@@ -523,7 +523,7 @@ sec("Wrap-up");
   table(s, ["We proposed", "Delivered", "Status"], [
     ["Benchmarking harness with fixed baselines", "One command, 7 models checked against PyTorch, every packet audited", bold("Done")],
     ["Model set: AlexNet, ViT, GPT-2 blocks", "7 models pass; full-scale AlexNetSmall, GPT-2 width 768 (functional sim)", bold("Done")],
-    ["Scheduling strategies vs baseline", "Up to 39% fewer cycles per GEMM; opt-in selector in the compiler", bold("Partial")],
+    ["Scheduling strategies vs baseline", "Up to 39% per GEMM, AlexNetSmall -32% over all layers; selector opt-in", bold("Partial")],
     ["Graph compiler redesigned on MLIR", "Small models end to end; accelerator kernels 8-95x fewer cycles than scalar", bold("Partial")],
     ["Cycle-accurate runs (proposal: future work)", "7 models on atalla-sim and RTL; main gap cause confirmed", bold("Done early")],
   ], { colW: [3.0, 4.6, 1.4], rowH: 0.55, fontSize: 13 });
@@ -626,13 +626,13 @@ if (P.shape_map) {
   if (P.shape_map.note) note(s, P.shape_map.note, 4.85);
 }
 {
-  const s = content("Schedule results on whole models (appendix)", "Cosine is identical across schedules. Fewer packets is not a speedup claim: these are functional-simulator counts.");
-  tag(s, "functional");
-  table(s, ["Model", "Dynamic packets, baseline", "With auto", "Packets", "Instructions"],
-    DATA.whole_model.map((r) => [r.label, r.base, r.auto, { text: r.d_packets, options: { bold: true } }, r.d_bytes]),
-    { colW: [2.2, 2.3, 1.5, 1.5, 1.5], rowH: 0.42, fontSize: 13 });
-  s.addText("AlexNetSmall gains most because its convolutions reuse each weight tile many times.", { x: M, y: 3.55, w: W, h: 0.5, fontSize: 14, color: C.text1, margin: 0, isTextBox: true, objectName: "Takeaway" });
-  note(s, DATA.whole_model_note || "Functional-simulator counts, not cycles.");
+  const s = content("Schedule results on whole models (appendix)", "Every layer program the graph compiler emits, run on atalla-sim a7f2209 (default config) with the baseline schedule and with auto, cycles summed. All 14 runs pass the strict gate with compiler-packetized, audited packets; seed 42, AlexNetSmall at scale 0.01. A verifier re-ran all 42 AlexNetSmall layer programs and matched every count. Executed packets are from the functional simulator. Non-GEMM layers are byte-identical between schedules. Not counted: work done on the host (patch unrolling for convolutions, GELU, ViT attention) and data movement between layers.");
+  tag(s, "cycle");
+  const WM = [["AlexNetSmall", 523107, 356902, "-29.2%"], ["GPT-2 MLP", 141696, 137945, ""], ["basic (MLP)", 20979, 20487, "-2.7%"], ["LayerNorm smoke", 8440, 8276, ""], ["GPT-2 block", 292240, 287985, "-0.7%"], ["ViT Micro", 220815, 219036, ""], ["GPT-2 attention", 150544, 150040, "-0.4%"]];
+  table(s, ["Model", "Cycles, baseline", "Cycles, auto", "Cycles", "Executed packets"],
+    WM.map((r) => [r[0], n0(r[1]), n0(r[2]), { text: pct(100 * (r[2] - r[1]) / r[1]), options: { bold: true } }, r[3] || "-"]),
+    { colW: [2.2, 1.8, 1.8, 1.5, 1.7], rowH: 0.36, fontSize: 12 });
+  note(s, "Sum of per-layer programs on atalla-sim (cold caches per layer). Graph path: convolution patches are unrolled on the host, so AlexNetSmall here excludes that cost (slide 8).", 4.7);
 }
 {
   const s = content("Cycles for all seven models (appendix)", "All built as one ELF per model through atalla-inference with atalla-kernels. The three attention models miss one intermediate layer, the raw attention scores, by 21 to 32 of 1,024 elements; the kernel is exact given the simulator's own inputs. Thresholds unchanged.");
