@@ -60,7 +60,7 @@
     "relu_kernel": 2
    },
    "elf_sha256": "07c162815f9873a71b4425707120be8b4e8f18ca07bff50d794b5418a979dc6c",
-   "source": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/final/docs/baselines-inference-2026-11-29/basic__default__20261129-1634"
+   "source": "docs/baselines-inference-2026-11-29/basic__default__20261129-1634"
   },
   {
    "model": "layernorm_smoke",
@@ -101,7 +101,7 @@
     "layernorm_kernel": 1
    },
    "elf_sha256": "0185c723b4cdc3061b5067b952ad9cf7d1e29a53a4db6295dc3c51935054d4bb",
-   "source": "/private/tmp/claude-501/-Users-robertzhang-Documents-GitHub-aihw-atalla-models/43002a6e-c4c9-42dc-946d-da035146a080/scratchpad/per_model_cycles/layernorm_smoke"
+   "source": "docs/crossref/per_model_cycles_2026-11-30/layernorm_smoke"
   },
   {
    "model": "gpt2_mlp",
@@ -143,7 +143,7 @@
     "gelu_kernel": 1
    },
    "elf_sha256": "ea74b4ce3250116fda28bd8493c1c43a13a214ed9ff383d57033e694c9ab7cbb",
-   "source": "/private/tmp/claude-501/-Users-robertzhang-Documents-GitHub-aihw-atalla-models/43002a6e-c4c9-42dc-946d-da035146a080/scratchpad/per_model_cycles/gpt2_mlp"
+   "source": "docs/crossref/per_model_cycles_2026-11-30/gpt2_mlp"
   },
   {
    "model": "gpt2_attn",
@@ -186,7 +186,7 @@
     "softmax_kernel": 1
    },
    "elf_sha256": "9ac57acc18f0c947c05898ff3cd73d2a859f9785b99d9ebd155b8e9b6b6be00e",
-   "source": "/private/tmp/claude-501/-Users-robertzhang-Documents-GitHub-aihw-atalla-models/43002a6e-c4c9-42dc-946d-da035146a080/scratchpad/per_model_cycles/gpt2_attn"
+   "source": "docs/crossref/per_model_cycles_2026-11-30/gpt2_attn"
   },
   {
    "model": "gpt2_block",
@@ -230,7 +230,7 @@
     "gelu_kernel": 1
    },
    "elf_sha256": "7d5baccb460f99be2f7e299dcab624ba0a41d4517a445ef34b4dd738b8701b3a",
-   "source": "/private/tmp/claude-501/-Users-robertzhang-Documents-GitHub-aihw-atalla-models/43002a6e-c4c9-42dc-946d-da035146a080/scratchpad/per_model_cycles/gpt2_block"
+   "source": "docs/crossref/per_model_cycles_2026-11-30/gpt2_block"
   },
   {
    "model": "vit_micro",
@@ -275,7 +275,7 @@
     "gelu_kernel": 1
    },
    "elf_sha256": "2026b25135cdaf3fe82ca12cd15d8c30505d63900569d013e4fd572b43fb3189",
-   "source": "/private/tmp/claude-501/-Users-robertzhang-Documents-GitHub-aihw-atalla-models/43002a6e-c4c9-42dc-946d-da035146a080/scratchpad/per_model_cycles/vit_micro"
+   "source": "docs/crossref/per_model_cycles_2026-11-30/vit_micro"
   },
   {
    "model": "alexnet_small",
@@ -319,7 +319,7 @@
     "add_kernel": 3
    },
    "elf_sha256": "1d56f6d49edecb880f2b8b8dae023d57e2118bf43193f18fd98c577aaedd0a92",
-   "source": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/final/docs/baselines-inference-2026-11-29/alexnet_small__scale0.01__20261129-1634"
+   "source": "docs/baselines-inference-2026-11-29/alexnet_small__scale0.01__20261129-1634"
   }
  ]
 }

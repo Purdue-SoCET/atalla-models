@@ -1,0 +1,122 @@
+{
+  "schema_version": 2,
+  "kernel_revision": "1d5daab9298927bc1ac426e98f957462cf431ab7",
+  "tile_layout": "canonical padded 32x32 BF16 tiles, or descriptor-tagged prepacked constant GEMM streams",
+  "library_root": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/elf-transformers/atalla-inference/atalla-kernels",
+  "compiler_root": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/elf-transformers/atalla-inference/aihw-ppci-compiler",
+  "source_policy": "one shared library implementation per operation; graph nodes carry descriptors",
+  "library_sources": [
+    "add.c",
+    "gemm.c",
+    "layernorm.c"
+  ],
+  "bindings": [
+    {
+      "node": "matmul",
+      "operation": "matmul",
+      "abi_symbol": "matmul_kernel",
+      "input_shapes": [
+        [
+          1,
+          32
+        ],
+        [
+          32,
+          32
+        ]
+      ],
+      "output_shape": [
+        1,
+        32
+      ],
+      "library_source": "gemm.c",
+      "validation_reference": "aihw-ppci-compiler/test_validation_kernels/gemm_tiled_pipelined.c",
+      "implemented": true,
+      "shape_compatible": true,
+      "layout_compatible": true,
+      "parameters_compatible": true,
+      "storage_compatible": true,
+      "supports": "rank-2 BF16 input and output, constant RHS packed in storage_layout 1"
+    },
+    {
+      "node": "add",
+      "operation": "add",
+      "abi_symbol": "add_kernel",
+      "input_shapes": [
+        [
+          1,
+          32
+        ],
+        [
+          32
+        ]
+      ],
+      "output_shape": [
+        1,
+        32
+      ],
+      "library_source": "add.c",
+      "validation_reference": null,
+      "implemented": true,
+      "shape_compatible": true,
+      "layout_compatible": true,
+      "parameters_compatible": true,
+      "storage_compatible": true,
+      "supports": "equal-shaped tensors, or same-shaped lhs/output plus a rank-1 trailing-dimension rhs broadcast"
+    },
+    {
+      "node": "layer_norm",
+      "operation": "layernorm",
+      "abi_symbol": "layernorm_kernel",
+      "input_shapes": [
+        [
+          1,
+          32
+        ],
+        [
+          32
+        ],
+        [
+          32
+        ]
+      ],
+      "output_shape": [
+        1,
+        32
+      ],
+      "library_source": "layernorm.c",
+      "validation_reference": "aihw-ppci-compiler/test_validation_kernels/layernorm.c",
+      "implemented": true,
+      "shape_compatible": true,
+      "layout_compatible": true,
+      "parameters_compatible": true,
+      "storage_compatible": true,
+      "supports": "normalization over the last dimension only, width <= 32, elementwise affine rank-1 weight and bias, any leading tile grid"
+    }
+  ],
+  "unsupported": [],
+  "kernel_coverage": true,
+  "linkable": true,
+  "link_blocker": null,
+  "elf": "/private/tmp/claude-501/-Users-robertzhang-Documents-GitHub-aihw-atalla-models/43002a6e-c4c9-42dc-946d-da035146a080/scratchpad/per_model_cycles/work/layernorm_smoke/build/output.elf",
+  "dram_base": 524288,
+  "dram_bytes": 18432,
+  "entry": "main",
+  "linked_sources": [
+    "/private/tmp/claude-501/-Users-robertzhang-Documents-GitHub-aihw-atalla-models/43002a6e-c4c9-42dc-946d-da035146a080/scratchpad/per_model_cycles/work/layernorm_smoke/build/graph_dram.o",
+    "/private/tmp/claude-501/-Users-robertzhang-Documents-GitHub-aihw-atalla-models/43002a6e-c4c9-42dc-946d-da035146a080/scratchpad/per_model_cycles/work/layernorm_smoke/build/graph_schedule.o",
+    "/private/tmp/claude-501/-Users-robertzhang-Documents-GitHub-aihw-atalla-models/43002a6e-c4c9-42dc-946d-da035146a080/scratchpad/per_model_cycles/work/layernorm_smoke/build/graph_entry.o",
+    "/private/tmp/claude-501/-Users-robertzhang-Documents-GitHub-aihw-atalla-models/43002a6e-c4c9-42dc-946d-da035146a080/scratchpad/per_model_cycles/work/layernorm_smoke/build/add.o",
+    "/private/tmp/claude-501/-Users-robertzhang-Documents-GitHub-aihw-atalla-models/43002a6e-c4c9-42dc-946d-da035146a080/scratchpad/per_model_cycles/work/layernorm_smoke/build/gemm.o",
+    "/private/tmp/claude-501/-Users-robertzhang-Documents-GitHub-aihw-atalla-models/43002a6e-c4c9-42dc-946d-da035146a080/scratchpad/per_model_cycles/work/layernorm_smoke/build/layernorm.o"
+  ],
+  "numerical_validation": {
+    "backend": "cycle-accurate",
+    "passed": true,
+    "cycles": 12668,
+    "packets": null,
+    "atol": 0.01,
+    "rtol": 0.03,
+    "elf_sha256": "0185c723b4cdc3061b5067b952ad9cf7d1e29a53a4db6295dc3c51935054d4bb"
+  }
+}

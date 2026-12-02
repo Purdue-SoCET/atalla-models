@@ -1,0 +1,95 @@
+{
+ "backend": "cycle-accurate",
+ "atol": 0.01,
+ "rtol": 0.03,
+ "passed": true,
+ "results": [
+  {
+   "node": "layer_norm",
+   "operation": "layernorm",
+   "passed": true,
+   "cosine_similarity": 0.9999938355067651,
+   "max_abs": 0.015625,
+   "mean_abs": 0.0018125679343938828,
+   "rel_l2": 0.003513226199601603,
+   "rel_max": 0.004524886877828055,
+   "elems": 1024,
+   "finite": true
+  },
+  {
+   "node": "matmul",
+   "operation": "matmul",
+   "passed": true,
+   "cosine_similarity": 0.9999905837101856,
+   "max_abs": 0.015625,
+   "mean_abs": 0.0015721165109425783,
+   "rel_l2": 0.004339699428510929,
+   "rel_max": 0.007633587786259542,
+   "elems": 4096,
+   "finite": true
+  },
+  {
+   "node": "add_1",
+   "operation": "add",
+   "passed": true,
+   "cosine_similarity": 0.9999897863190992,
+   "max_abs": 0.015625,
+   "mean_abs": 0.0015786588191986084,
+   "rel_l2": 0.004519851977531402,
+   "rel_max": 0.007751937984496124,
+   "elems": 4096,
+   "finite": true
+  },
+  {
+   "node": "gelu",
+   "operation": "gelu",
+   "passed": true,
+   "cosine_similarity": 0.9999775182660093,
+   "max_abs": 0.0234375,
+   "mean_abs": 0.0012599164620041847,
+   "rel_l2": 0.006810221902527863,
+   "rel_max": 0.011904761904761904,
+   "elems": 4096,
+   "finite": true
+  },
+  {
+   "node": "matmul_1",
+   "operation": "matmul",
+   "passed": true,
+   "cosine_similarity": 0.999972483977415,
+   "max_abs": 0.005859375,
+   "mean_abs": 0.0011167488992214203,
+   "rel_l2": 0.0074687735859360685,
+   "rel_max": 0.009615384615384616,
+   "elems": 1024,
+   "finite": true
+  },
+  {
+   "node": "add_2",
+   "operation": "add",
+   "passed": true,
+   "cosine_similarity": 0.999972768638481,
+   "max_abs": 0.005859375,
+   "mean_abs": 0.0011114180088043213,
+   "rel_l2": 0.0074328809545336355,
+   "rel_max": 0.009554140127388535,
+   "elems": 1024,
+   "finite": true
+  },
+  {
+   "node": "add",
+   "operation": "add",
+   "passed": true,
+   "cosine_similarity": 0.9999973972253154,
+   "max_abs": 0.015625,
+   "mean_abs": 0.0011178255081176758,
+   "rel_l2": 0.0022817088623996165,
+   "rel_max": 0.0037313432835820895,
+   "elems": 1024,
+   "finite": true
+  }
+ ],
+ "elf_sha256": "ea74b4ce3250116fda28bd8493c1c43a13a214ed9ff383d57033e694c9ab7cbb",
+ "cycles": 93953,
+ "matches_upstream_numerical_report": true
+}
