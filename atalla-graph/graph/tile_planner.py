@@ -277,6 +277,19 @@ def _plan_maxpool_tiled(node: Node, gm: GraphModule) -> TileConfig:
     mod = _get_module(gm, node.target) if node.op == "call_module" else None
     input_shape = get_node_shape(node.args[0])
 
+    # The tiled kernel returns values only.  A pool that asks for indices would
+    # otherwise be planned as a plain max-pool and hand its consumer one tensor
+    # where it expects a (values, indices) pair.
+    if isinstance(mod, nn.MaxPool2d):
+        return_indices = mod.return_indices
+    else:
+        return_indices = node.args[6] if len(node.args) > 6 else node.kwargs.get("return_indices", False)
+    if return_indices or node.target is torch.nn.functional.max_pool2d_with_indices:
+        raise NotImplementedError(
+            f"maxpool node {node.name}: return_indices is not supported; the generated "
+            "max-pool kernel produces values only"
+        )
+
     if mod is not None and isinstance(mod, nn.MaxPool2d):
         pool = mod.kernel_size if isinstance(mod.kernel_size, int) else mod.kernel_size[0]
         stride = mod.stride if isinstance(mod.stride, int) else mod.stride[0]

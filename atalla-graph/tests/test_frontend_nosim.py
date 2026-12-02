@@ -137,3 +137,25 @@ def test_gpt2_stack_and_sized_models_plan():
     gm = _plan(ViTMicro(dim=64, n_tokens=128), (1, 128, 64))
     ln = [n.meta["tile_config"].params for n in gm.graph.nodes if n.meta.get("atalla_op") == "layernorm"]
     assert [(p["M"], p["D"], p["use_numpy"]) for p in ln] == [(128, 64, False)] * 2
+
+
+@pytest.mark.parametrize("form", ["module", "functional_flag", "functional_with_indices"])
+def test_maxpool_with_indices_is_rejected_by_generated_planner(form):
+    """Default (generated-kernel) mode: the tiled max-pool returns values only, so a
+    pool that asks for indices must be refused, not planned as a plain max-pool."""
+    import torch.nn.functional as F
+
+    class Functional(torch.nn.Module):
+        def forward(self, x):
+            if form == "functional_flag":
+                return F.max_pool2d(x, 2, return_indices=True)
+            return F.max_pool2d_with_indices(x, 2)
+
+    model = torch.nn.Sequential(torch.nn.MaxPool2d(2, return_indices=True)) if form == "module" else Functional()
+    with pytest.raises(NotImplementedError, match="return_indices"):
+        _plan(model, (1, 1, 4, 4))
+
+    # A values-only pool of the same shape is still planned.
+    gm = _plan(torch.nn.Sequential(torch.nn.MaxPool2d(2)), (1, 1, 4, 4))
+    pools = [n for n in gm.graph.nodes if n.meta.get("atalla_op") == "maxpool"]
+    assert len(pools) == 1 and pools[0].meta["tile_config"].params["H_out"] == 2
