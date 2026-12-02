@@ -11,12 +11,24 @@ Outputs (under --out-root/<model>__<tag>__<YYYYMMDD-HHMM>/):
     config.json    provenance + exact command
     metrics.json   raw run_graph.py --metrics-json output
     layers.csv     raw run_graph.py --layer-metrics-csv output
-    summary.json   Sprint-2 columns + per-layer rows (null for missing keys)
+    summary.json   Sprint-2 columns + per-layer rows (null for missing keys);
+                   carries "schema_version" (field table: docs/benchmark_metrics.md)
     out/           run_graph.py --out-dir artifacts (graph, .c, .s, .in ...)
 
 Example:
-    python bench/run_benchmark.py --model basic --tag strict-chained \
-        --extra-args="--strict-end"      # note the "=": argparse needs it when the value starts with "--"
+    python bench/run_benchmark.py --model basic --tag strict-chained
+    python bench/run_benchmark.py --model basic --tag relaxed \
+        --extra-args="--relaxed-end"     # note the "=": argparse needs it when the value starts with "--"
+
+Verdict / exit code: run_graph.py enforces the strict end-to-end gate by default
+(cos >= 0.999, rel_l2 <= 0.02, relmax <= 0.05) and exits 1 when it fails; this
+harness returns that code and still writes config.json / summary.json, so a
+failing run is recorded with ``strict_pass: false``, ``verdict: "fail"`` and
+``run_returncode: 1``. Packet legality is part of that gate: the default packetizer
+is the compiler's, every image is audited, and a violating row fails the run.
+``--env ATALLA_PACKETIZER=legacy`` is the explicit opt-in to the old scheduler; such
+a run is recorded with ``packet_rtl_legal: false`` and a note. ``--extra-args="--relaxed-end"`` restores the old exit-0
+"RELAXED PASS" behaviour for output cos > 0.95.
 """
 from __future__ import annotations
 
@@ -55,6 +67,25 @@ BACKEND_BUCKET = {
     "torch": "passthrough",
     "ref": "passthrough",
 }
+
+# Version of the summary.json layout. Field table and bump rules:
+# docs/benchmark_metrics.md ("summary.json schema"). Bump MINOR when a field is
+# added, MAJOR when a field is removed, renamed or changes meaning/units.
+# Run folders written before 2026-11-29 have no "schema_version" key; readers
+# should treat a missing key as "0" (same fields as 1.0 minus the key itself).
+# 1.2 (2026-11-29): packetizer + packet-legality fields (packetizer, packet_rtl_legal,
+#   packet_rows_checked, packet_violating_rows, packet_rule_counts, packet_legality,
+#   sched_packets_empty, dyn_packets_non_nop, per-layer packet_violating_rows and
+#   dyn_packets_non_nop); the default packetizer
+#   changed from legacy to compiler, so packet counts are not comparable with <= 1.1
+#   rows unless those were run with ATALLA_PACKETIZER=compiler.
+#   The same day the size work (branch close/size-push) also called its additions
+#   1.2: model_size, host_compile_s, host_sim_s, host_compile_cpu_s, host_sim_cpu_s.
+#   A committed "1.2" row therefore has one of the two field sets, not both
+#   (docs/baselines-size-2026-11-29: size/host fields, legacy packetizer;
+#   docs/baselines-2026-11-29-legal: packet fields).
+# 1.3 (2026-11-30): the union of both 1.2 field sets; nothing removed or renamed.
+SUMMARY_SCHEMA_VERSION = "1.3"
 
 RETIRED_CLASSES = [
     "branch_control", "sdma", "scalar_mem", "scalar_alu",
@@ -156,6 +187,7 @@ def layer_rows(metrics: dict) -> list[dict]:
             "max_abs_error": k.get("max_abs_error"),
             "sched_packets": k.get("sched_packets"),
             "dyn_packets": k.get("packets_executed", k.get("packets")),
+            "dyn_packets_non_nop": k.get("packets_executed_non_nop"),
             "retired_instructions": k.get("instructions_executed", k.get("instructions")),
             "static_fill": k.get("sched_slot_efficiency"),
             "bytes_loaded": k.get("bytes_loaded"),
@@ -170,6 +202,7 @@ def layer_rows(metrics: dict) -> list[dict]:
             "flops_scalar": k.get("flops_scalar"),
             "arithmetic_intensity": k.get("arithmetic_intensity"),
             "map_kind": k.get("map_kind"),
+            "packet_violating_rows": k.get("packet_violating_rows"),
         }
         for c in RETIRED_CLASSES:
             row[f"dyn_retired_{c}"] = k.get(f"dyn_retired_{c}")
@@ -180,14 +213,19 @@ def layer_rows(metrics: dict) -> list[dict]:
 def summarize(metrics: dict, config: dict) -> dict:
     agg = metrics.get("aggregate_metrics") or {}
     e2e = metrics.get("end_to_end") or {}
+    # Absent on a metrics.json written before schema 1.2 (and on a run that died
+    # before writing one): every packet field is then None, never "legal".
+    leg = metrics.get("packet_legality") or {}
     dyn_pk = agg.get("total_emu_packets")
     retired = agg.get("total_emu_instructions_retired")
     s = {
+        "schema_version": SUMMARY_SCHEMA_VERSION,
         "run_id": config.get("run_id"),
         "model": config.get("model"),
         "model_class": metrics.get("model"),
         "tag": config.get("tag"),
         "scale": config.get("scale"),
+        "model_size": metrics.get("model_size"),
         "seed": config.get("seed_effective"),
         "seed_requested": config.get("seed"),
         "validate_inputs": metrics.get("validate_inputs"),
@@ -195,6 +233,8 @@ def summarize(metrics: dict, config: dict) -> dict:
         "timestamp_utc": config.get("timestamp_utc"),
         "strict_pass": metrics.get("strict_pass"),
         "strict_fail_reasons": metrics.get("strict_fail_reasons"),
+        "strict_enforced": metrics.get("strict_end_to_end"),
+        "verdict": metrics.get("verdict"),
         "run_returncode": config.get("returncode"),
         # accuracy
         "final_cosine": e2e.get("cos_sim"),
@@ -205,10 +245,19 @@ def summarize(metrics: dict, config: dict) -> dict:
         "sched_packets": agg.get("total_sched_packets"),
         "sched_slots_filled": agg.get("total_sched_slots_filled"),
         "dyn_packets": dyn_pk,
+        "dyn_packets_non_nop": agg.get("total_emu_packets_non_nop"),
         "retired_instructions": retired,
         "static_fill": agg.get("aggregate_static_slot_efficiency"),
         "dynamic_fill": agg.get("aggregate_dynamic_slot_efficiency"),
         "sched_slot_histogram": agg.get("aggregate_sched_slot_histogram"),
+        "sched_packets_empty": agg.get("sched_packets_empty"),
+        # packet legality (codegen/packet_legality.py; docs/packet_legality.md)
+        "packetizer": leg.get("packetizer"),
+        "packet_rtl_legal": leg.get("rtl_legal"),
+        "packet_rows_checked": leg.get("rows_checked"),
+        "packet_violating_rows": leg.get("violating_rows"),
+        "packet_rule_counts": leg.get("per_rule"),
+        "packet_legality": leg or None,
         # external traffic
         "bytes_loaded": agg.get("total_bytes_loaded"),
         "bytes_written": agg.get("total_bytes_written"),
@@ -224,6 +273,11 @@ def summarize(metrics: dict, config: dict) -> dict:
         # timing (functional sim has no cycle model)
         "elapsed_s_run_graph": metrics.get("elapsed_s"),
         "elapsed_s_wall": config.get("elapsed_s"),
+        # host seconds summed over emulated nodes (wall and CPU; null before 2026-11-29)
+        "host_compile_s": _get(metrics, "host_time", "host_compile_s"),
+        "host_sim_s": _get(metrics, "host_time", "host_sim_s"),
+        "host_compile_cpu_s": _get(metrics, "host_time", "host_compile_cpu_s"),
+        "host_sim_cpu_s": _get(metrics, "host_time", "host_sim_cpu_s"),
         "cycles": None,
         "stalls": None,
     }
@@ -377,14 +431,23 @@ def main(argv=None) -> int:
     }
     (run_dir / "config.json").write_text(json.dumps(config, indent=2))
     summary = summarize(metrics, config)
+    if metrics and summary["packet_rtl_legal"] is not True:
+        notes.append(
+            f"packets are NOT RTL-legal (packetizer={summary['packetizer']}, "
+            f"{summary['packet_violating_rows']} of {summary['packet_rows_checked']} rows violate "
+            "the packet rules): sched_packets / dyn_packets / fill are not hardware numbers "
+            "(docs/packet_legality.md)")
     summary["notes"] = notes
     (run_dir / "summary.json").write_text(json.dumps(summary, indent=2))
 
     print(f"run_dir: {run_dir}")
     print(f"returncode={rc} elapsed={elapsed:.1f}s strict_pass={summary['strict_pass']} "
+          f"verdict={summary['verdict']} "
           f"final_cosine={summary['final_cosine']} coverage E/N/P="
           f"{summary['coverage_emulated']}/{summary['coverage_numpy']}/{summary['coverage_passthrough']} "
+          f"packetizer={summary['packetizer']} rtl_legal={summary['packet_rtl_legal']} "
           f"sched_pkts={summary['sched_packets']} dyn_pkts={summary['dyn_packets']} "
+          f"dyn_pkts_non_nop={summary['dyn_packets_non_nop']} "
           f"retired={summary['retired_instructions']} bytes L/W={summary['bytes_loaded']}/{summary['bytes_written']} "
           f"flops={summary['flops']}")
     for n in notes:

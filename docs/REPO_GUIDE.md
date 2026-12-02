@@ -1,7 +1,9 @@
 # atalla-models: visual repository guide
 
 Where things live, how a model becomes an emulator run, and where to look when something breaks.
-Verified against the `robert` branch on 2026-11-04 (compiler `351b5fab`, functional_sim `f159f0d`).
+Verified against `main` (a4bfa93, same tree as the old `robert` branch) on 2026-11-29; pins bumped the same
+day to compiler `a9f5d529` / functional_sim `d3bff9d` (`experiments/pin_bump_2026-11-29.md`). What the repo does and does not produce (per-node validation, no linked ELF):
+`../README.md`. Which graph front-end is which: `frontend_decision.md`. Status: `STATUS_2026-11-29.md`.
 Companion docs: `ENVIRONMENT.md` (setup), `flat_ram_layout_finding.md` (RTL hand-off), `benchmark_metrics.md`
 and `baselines/` (harness output), `../pipeline_reference.md` (deep dive).
 
@@ -44,10 +46,12 @@ Notes that matter when reading the diagram:
 * **Validate mode runs one emulator per node.** State is fresh for each `.in`; only `activation_cache`
   (BF16 NumPy arrays keyed by node name) links layers. `--validate-inputs oracle` reloads PyTorch
   activations before every emulated op; `chained` (default) feeds the previous emulator output.
-* **Packetization lives in two places.** The compiler has its own packetizer (`aihw-ppci-compiler/
-  ppci/arch/atalla/packetizer.py`, enabled with `atalla_cc -p`); `tests/kernels` uses it with
-  `build_compiler.py --prepacked`. The graph path (`c_emitter.compile_and_assemble`) still uses the legacy
-  `build_compiler.compile_asm` scheduler. Both produce the same `.in` format.
+* **One packetizer.** The compiler's packetizer (`aihw-ppci-compiler/ppci/arch/atalla/packetizer.py`)
+  schedules every program: `tests/kernels` through `atalla_cc -p` and `build_compiler.py --prepacked`, the
+  graph path (`c_emitter.compile_and_assemble`) through `build_compiler.compile_packetized_asm`. Every
+  emitted image is audited (`atalla-graph/codegen/packet_legality.py`) and a violating packet row fails the
+  strict verdict. The legacy `build_compiler.compile_asm` scheduler is opt-in only
+  (`ATALLA_PACKETIZER=legacy`, not RTL-legal). Rules: `docs/packet_legality.md`.
 * **`--training`** builds the forward + MSE loss + backward graph and validates predictions, loss, and
   every parameter gradient on the emulator (`run_validate(training=True)`); `run_schedule` still rejects
   combined graphs.
@@ -57,11 +61,11 @@ Notes that matter when reading the diagram:
 ```mermaid
 flowchart LR
     subgraph GH["github.com/Purdue-SoCET"]
-        M["atalla-models<br/>branches: main, inference-dev, robert"]
+        M["atalla-models<br/>branch to clone: main"]
     end
     subgraph ITAP["github.itap.purdue.edu/SoCETOrganization (Purdue login)"]
-        C["aihw-ppci-compiler<br/>branch atalla-arch, pin 351b5fab"]
-        S["atalla-functional-sim<br/>branch main, pin f159f0d"]
+        C["aihw-ppci-compiler<br/>branch atalla-arch, pin a9f5d529"]
+        S["atalla-functional-sim<br/>branch main, pin d3bff9d"]
         V["atalla-graph (Vihaan's C++/MLIR rewrite)<br/>NOT a dependency; name clash only"]
     end
     M -->|"submodule aihw-ppci-compiler/"| C
@@ -73,14 +77,16 @@ flowchart LR
 | Path | What | Host / pin |
 |---|---|---|
 | `atalla-models` (this repo) | graph front-end, emitters, docs, tests, benchmark harness | github.com `Purdue-SoCET/atalla-models` |
-| `aihw-ppci-compiler/` | ppci fork: AtallaC front-end, Atalla backend, packetizer, `atalla_cc` | ITaP, branch `atalla-arch`, `351b5fab` |
-| `functional_sim/` | emulator (`src/`), assembler/scheduler (`build.py`, `build_compiler.py`), `.in` -> hex converter | ITaP, branch `main`, `f159f0d` |
+| `aihw-ppci-compiler/` | ppci fork: AtallaC front-end, Atalla backend, packetizer, `atalla_cc` | ITaP, branch `atalla-arch`, `a9f5d529` |
+| `functional_sim/` | emulator (`src/`), assembler/scheduler (`build.py`, `build_compiler.py`), `.in` -> hex converter | ITaP, branch `main`, `d3bff9d` |
 | `atalla-graph/` | in-tree; the SoCET Python graph pipeline (see section 3) | part of this repo |
 
-Branch model: `main` is the shared integration branch; `inference-dev` carries the inference-only pipeline
-work; `robert` is this semester's working branch (worktree `atalla-models-rz`) based on `inference-dev` +
-`main`. History note: `main`'s older sim pin `ef513d0b` no longer resolves (dangling after the ITaP move), so
-check out `robert`/`inference-dev` pins rather than `main`'s.
+Branch model: clone `main`. Since the 2026-11-16 merge (PR #3) it has everything that was on `robert`
+(the two trees are identical) and its pins resolve on ITaP. `inference-dev` carries the multi-tiling team's
+single-program schedule mode and backprop on an older pin pair (compiler `0df04a93`, sim `13ad7e5`); PR #6
+merges it into `main` and is open as of 2026-11-29. History note: before 2026-11-16 `main` pinned
+functional_sim `ef513d0b`, which does not exist on ITaP ("not our ref"); branches `atalla-linalg-kernels`
+and `sparsity` still carry that pin.
 
 ## 3. Directory map of `atalla-graph/`
 
@@ -98,7 +104,7 @@ check out `robert`/`inference-dev` pins rather than `main`'s.
 | `codegen/c_emitter.py` | One `emit_<op>` per supported op: builds AtallaC source + `DRAMWriter` image (config at `ADDR_TABLE=0x3C`, tensors from `0x1000`); compiles and assembles | `LayerEmission`, `emit_node`, `emit_conv/linear/matmul/relu/softmax/maxpool/add/mul/sdpa/layernorm/gelu/threshold_backward/sum_dim/mse_loss(_backward)`, `compile_c`, `compile_and_assemble`, `render_in_file` |
 | `codegen/dram_builder.py` | BF16 helpers and extraction of weights / reference activations from the graph | `extract_weights`, `extract_input_data`, `tensor_to_bf16_bytes` |
 | `kernels/common.py` | Shared constants: `ADDR_TABLE = 60`, `TILE = 32`, SDMA control-word packing | `sdma_ctl_val`, `sdma_ctl_expr` |
-| `kernels/gemm.py` | Tiled GEMM generator used by conv/linear/matmul (`load_weight_tile` -> `load_weights` x32 -> `gemm` rows). `ATALLA_GEMM_SCHEDULE=double_buffer` selects the C-resident / W-prefetch schedule (`docs/experiments/gemm_double_buffer_2026-11.md`); default `baseline`. **Weight-load order**: upstream `investigate-weight-load-order` will flip `lw.vi` to last-to-first; the weight loop here must be reversed when that lands | `gemm_c` |
+| `kernels/gemm.py` | Tiled GEMM generator used by conv/linear/matmul (`load_weight_tile` -> `load_weights` x32 -> `gemm` rows). `ATALLA_GEMM_SCHEDULE` selects `baseline` (default), `double_buffer` (C-resident / W-prefetch, `docs/experiments/gemm_double_buffer_2026-11.md`), `weight_stationary` or `auto` (`docs/gemm_schedule_cycle_study.md`). **Weight-load order**: since the `a9f5d529` / `d3bff9d` pins `lw.vi` shifts in at column 0, so the weight loop pushes rows last-to-first (`ATALLA_GEMM_LWVI_ORDER=first` regenerates the legacy order for an older sim) | `gemm_c` |
 | `kernels/relu.py`, `add.py`, `mul.py`, `softmax.py`, `maxpool.py`, `layernorm.py`, `gelu.py`, `avgpool.py`, `batchnorm.py`, `upsample.py`, `sum_dim.py`, `mse_loss.py`, `mse_loss_backward.py`, `threshold_backward.py` | Parameterised AtallaC generators (`<op>_c(...) -> str`), config read as `*(cfg_ptr + n)`, end with `atalla_halt()` | `<op>_c` |
 | `kernels/*.c`, `kernels.h`, `kernels.c`, `flash_sdpa_n32d32.c` | Static reference kernels: standalone `.c` goldens for `tests/kernels`, legacy prototypes, fused flash attention for ViT Micro | - |
 | `model/basic.py` | `BasicModule(dim, depth)`: linear + relu + residual mul/add; the smoke model | `BasicModule` |
@@ -115,7 +121,8 @@ check out `robert`/`inference-dev` pins rather than `main`'s.
 | `scripts/pipelining_latency_model.py` | Analytic DMA-vs-compute pipelining estimate from perf files (not cycle accurate) | `evaluate_pipelining` |
 | `plot_graph_layer_packet_share.py` | Plot per-layer packet share from a metrics JSON | - |
 | `docs/` | `compiler_review_handoff.md`, `correctness_timeline.md`, `vit_micro/` write-up + figures | - |
-| `tests/test_backward_graph.py` | CPU-only graph-capture tests (forward parity, gradients, boundaries) | `BackwardGraphTests` |
+| `tests/test_backward_graph.py`, `tests/test_overrides_inspect.py` | Graph-capture, backward-graph and override tests; import `run_graph`, so they need the `functional_sim` submodule | `BackwardGraphTests` |
+| `tests/test_frontend_nosim.py` | Front-end tests that need torch only (trace, lower, normalize, plan tiles); run in CI | - |
 | `out/` | run outputs (gitignored) | - |
 
 Repo-level: `tests/kernels/` (standalone kernel suite: compile with `atalla_cc -p -S`, spill check,
@@ -136,6 +143,9 @@ Repo-level: `tests/kernels/` (standalone kernel suite: compile with `atalla_cc -
 | GEMM wrong after a compiler/sim bump | weight-load order (`kernels/gemm.py` loop vs `lw.vi` semantics in `functional_sim/src/functional_sim.py` gemm weight handling); `scripts/debug_matmul_golden.py` |
 | Op silently runs on NumPy | `emission.skip_emulator`, missing `emit_<op>` dispatch in `emit_node`, or missing `atalla_op` mapping in `fx_capture.py` |
 | `pending_kernel_ops` lists an op | no tile planner in `tile_planner.plan_tiles` for that ATen op (backward graphs) |
-| Submodule checkout fails / wrong pins | `.gitmodules` points at ITaP; see `ENVIRONMENT.md`; never `git submodule update --remote` |
+| Submodule checkout fails / wrong pins | `.gitmodules` points at ITaP; see `ENVIRONMENT.md`; never `git submodule update --remote`. `not our ref ef513d0b`: you are on a branch with the pre-ITaP pin, use `main`. Leading `+` in `git submodule status`: run `git submodule sync && git submodule update --init` |
+| `Undeclared identifier: "atalla_halt"` when compiling a kernel | the compiler submodule is checked out at an old commit, not the pin; same fix as above |
+| Validate says `RELAXED PASS` but the output looks wrong | only printed with `--relaxed-end` or oracle inputs (cos > 0.95 only); the default is the strict gate and exits 1 on a miss |
+| AlexNetSmall wrong above scale 0.02 | max-pool kernel, see `STATUS_2026-11-29.md` limitations |
 | Flat hex for RTL does not run | `docs/flat_ram_layout_finding.md` (code/data overlap at `0x3C`) |
 | Metrics missing fields | `run_graph._aggregate_kernel_metrics` and `graph/layer_metrics_csv.py`; the harness schema is in `docs/benchmark_metrics.md` |

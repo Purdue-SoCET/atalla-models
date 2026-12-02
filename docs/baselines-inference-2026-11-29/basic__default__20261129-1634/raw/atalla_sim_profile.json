@@ -1,0 +1,606 @@
+{
+ "total_cycles": 36940,
+ "static_packets_executed": 730,
+ "by_function": [
+  {
+   "function": "matmul_kernel",
+   "cycles": 18007,
+   "issued": 1944,
+   "packets": 271,
+   "waits": {
+    "frontend:refill": 7751,
+    "stall:hazard:sdma": 4240,
+    "frontend:icache": 2118,
+    "stall:hazard:scalar_alu": 568,
+    "stall:regfile": 458,
+    "stall:hazard:branch": 427,
+    "stall:hazard:scalar_load": 391,
+    "stall:ex5": 78,
+    "stall:hazard:scalar_muldiv": 32
+   },
+   "share": 0.4874661613427179
+  },
+  {
+   "function": "add_kernel",
+   "cycles": 12693,
+   "issued": 2427,
+   "packets": 208,
+   "waits": {
+    "frontend:refill": 3581,
+    "stall:hazard:sdma": 3099,
+    "frontend:icache": 1497,
+    "stall:hazard:scalar_alu": 727,
+    "stall:hazard:scalar_load": 418,
+    "stall:hazard:branch": 290,
+    "stall:regfile": 280,
+    "stall:hazard:scalar_muldiv": 234,
+    "stall:hazard:vector_lane": 127,
+    "stall:ex4": 13
+   },
+   "share": 0.3436112615051435
+  },
+  {
+   "function": "relu_kernel",
+   "cycles": 5234,
+   "issued": 728,
+   "packets": 131,
+   "waits": {
+    "frontend:refill": 1608,
+    "stall:hazard:sdma": 1271,
+    "frontend:icache": 997,
+    "stall:hazard:scalar_alu": 187,
+    "stall:regfile": 156,
+    "stall:hazard:branch": 142,
+    "stall:hazard:scalar_load": 65,
+    "stall:hazard:vector_lane": 62,
+    "stall:hazard:scalar_muldiv": 16,
+    "stall:ex4": 2
+   },
+   "share": 0.14168922577152138
+  },
+  {
+   "function": "run_graph",
+   "cycles": 683,
+   "issued": 105,
+   "packets": 115,
+   "waits": {
+    "frontend:icache": 499,
+    "frontend:refill": 47,
+    "stall:hazard:scalar_alu": 23,
+    "stall:ex1": 4,
+    "stall:hazard:branch": 3,
+    "stall:regfile": 2
+   },
+   "share": 0.01848944233892799
+  },
+  {
+   "function": "(halt drain)",
+   "cycles": 306,
+   "issued": 0,
+   "packets": 1,
+   "waits": {
+    "halt:drain": 306
+   },
+   "share": 0.008283703302652951
+  },
+  {
+   "function": "(boot stub)",
+   "cycles": 14,
+   "issued": 1,
+   "packets": 3,
+   "waits": {
+    "frontend:icache": 13
+   },
+   "share": 0.00037899296155928535
+  },
+  {
+   "function": "mul_kernel",
+   "cycles": 3,
+   "issued": 0,
+   "packets": 1,
+   "waits": {
+    "frontend:icache": 3
+   },
+   "share": 8.121277747698971e-05
+  }
+ ],
+ "top_packets": [
+  {
+   "pc": 10080,
+   "where": "0x2760 (add_kernel_block34+540)",
+   "packet": "addi.s x16, x9, 0",
+   "cycles": 1559,
+   "issued": 4,
+   "waits": {
+    "stall:hazard:sdma": 1554,
+    "frontend:icache": 1
+   },
+   "function": "add_kernel"
+  },
+  {
+   "pc": 9920,
+   "where": "0x26c0 (add_kernel_block34+380)",
+   "packet": "addi.s x9, x20, 0",
+   "cycles": 1556,
+   "issued": 4,
+   "waits": {
+    "stall:hazard:sdma": 1545,
+    "frontend:icache": 7
+   },
+   "function": "add_kernel"
+  },
+  {
+   "pc": 15020,
+   "where": "0x3aac (matmul_kernel_block31+120)",
+   "packet": "addi.s x9, x9, 0",
+   "cycles": 1185,
+   "issued": 3,
+   "waits": {
+    "stall:hazard:sdma": 1182
+   },
+   "function": "matmul_kernel"
+  },
+  {
+   "pc": 13680,
+   "where": "0x3570 (matmul_kernel_block24+340)",
+   "packet": "addi.s x9, x11, 0",
+   "cycles": 1174,
+   "issued": 3,
+   "waits": {
+    "stall:hazard:sdma": 1159,
+    "frontend:icache": 10,
+    "frontend:refill": 2
+   },
+   "function": "matmul_kernel"
+  },
+  {
+   "pc": 14280,
+   "where": "0x37c8 (matmul_kernel_block27+460)",
+   "packet": "addi.s x9, x9, 0",
+   "cycles": 1167,
+   "issued": 3,
+   "waits": {
+    "stall:hazard:sdma": 1161,
+    "frontend:icache": 2,
+    "frontend:refill": 1
+   },
+   "function": "matmul_kernel"
+  },
+  {
+   "pc": 24020,
+   "where": "0x5dd4 (relu_kernel_block14+320)",
+   "packet": "addi.s x11, x16, 0",
+   "cycles": 778,
+   "issued": 2,
+   "waits": {
+    "stall:hazard:sdma": 772,
+    "frontend:icache": 4
+   },
+   "function": "relu_kernel"
+  },
+  {
+   "pc": 16520,
+   "where": "0x4088 (matmul_kernel_epilog)",
+   "packet": "lw.s x9, x2, 44",
+   "cycles": 743,
+   "issued": 3,
+   "waits": {
+    "stall:hazard:sdma": 735,
+    "frontend:refill": 3,
+    "frontend:icache": 2
+   },
+   "function": "matmul_kernel"
+  },
+  {
+   "pc": 10420,
+   "where": "0x28b4 (add_kernel_block40)",
+   "packet": "mv.stm m1, x17 | vreg.ld v1, x16, x9",
+   "cycles": 518,
+   "issued": 128,
+   "waits": {
+    "stall:regfile": 256,
+    "frontend:refill": 128,
+    "frontend:icache": 6
+   },
+   "function": "add_kernel"
+  },
+  {
+   "pc": 14520,
+   "where": "0x38b8 (matmul_kernel_block29+20)",
+   "packet": "blt.s x11, x11, x23, 8",
+   "cycles": 516,
+   "issued": 99,
+   "waits": {
+    "stall:regfile": 198,
+    "stall:hazard:scalar_alu": 192,
+    "frontend:icache": 22,
+    "frontend:refill": 5
+   },
+   "function": "matmul_kernel"
+  },
+  {
+   "pc": 10220,
+   "where": "0x27ec (add_kernel_block36+40)",
+   "packet": "beq.s x15, x15, x20, 36",
+   "cycles": 512,
+   "issued": 128,
+   "waits": {
+    "stall:hazard:scalar_alu": 255,
+    "frontend:refill": 128,
+    "frontend:icache": 1
+   },
+   "function": "add_kernel"
+  },
+  {
+   "pc": 25180,
+   "where": "0x625c (relu_kernel_epilog+20)",
+   "packet": "lw.s x11, x2, 8",
+   "cycles": 503,
+   "issued": 2,
+   "waits": {
+    "stall:hazard:sdma": 499,
+    "frontend:refill": 2
+   },
+   "function": "relu_kernel"
+  },
+  {
+   "pc": 14500,
+   "where": "0x38a4 (matmul_kernel_block29)",
+   "packet": "addi.s x23, x0, 32",
+   "cycles": 430,
+   "issued": 99,
+   "waits": {
+    "stall:hazard:branch": 190,
+    "frontend:refill": 96,
+    "frontend:icache": 43,
+    "stall:hazard:scalar_alu": 2
+   },
+   "function": "matmul_kernel"
+  },
+  {
+   "pc": 15120,
+   "where": "0x3b10 (matmul_kernel_block33)",
+   "packet": "mv.stm m1, x15 | vreg.ld v2, x9, x11",
+   "cycles": 402,
+   "issued": 96,
+   "waits": {
+    "stall:regfile": 192,
+    "frontend:refill": 93,
+    "frontend:icache": 21
+   },
+   "function": "matmul_kernel"
+  },
+  {
+   "pc": 10140,
+   "where": "0x279c (add_kernel_block35+20)",
+   "packet": "blt.s x9, x9, x10, 8",
+   "cycles": 398,
+   "issued": 132,
+   "waits": {
+    "stall:hazard:scalar_alu": 264,
+    "frontend:refill": 2
+   },
+   "function": "add_kernel"
+  },
+  {
+   "pc": 10120,
+   "where": "0x2788 (add_kernel_block35)",
+   "packet": "addi.s x10, x0, 32",
+   "cycles": 386,
+   "issued": 132,
+   "waits": {
+    "stall:hazard:branch": 252,
+    "frontend:refill": 1,
+    "stall:hazard:scalar_alu": 1
+   },
+   "function": "add_kernel"
+  },
+  {
+   "pc": -1,
+   "where": "halt",
+   "packet": "(after halt.s: draining work in flight and dcache writebacks)",
+   "cycles": 306,
+   "issued": 0,
+   "waits": {
+    "halt:drain": 306
+   },
+   "function": "(halt drain)"
+  },
+  {
+   "pc": 15080,
+   "where": "0x3ae8 (matmul_kernel_block32+20)",
+   "packet": "blt.s x11, x11, x22, 8",
+   "cycles": 300,
+   "issued": 99,
+   "waits": {
+    "stall:hazard:scalar_alu": 198,
+    "frontend:icache": 2,
+    "frontend:refill": 1
+   },
+   "function": "matmul_kernel"
+  },
+  {
+   "pc": 15060,
+   "where": "0x3ad4 (matmul_kernel_block32)",
+   "packet": "addi.s x22, x0, 32",
+   "cycles": 290,
+   "issued": 99,
+   "waits": {
+    "stall:hazard:branch": 190,
+    "frontend:refill": 1
+   },
+   "function": "matmul_kernel"
+  },
+  {
+   "pc": 10740,
+   "where": "0x29f4 (add_kernel_block40+320)",
+   "packet": "mul.vs v2, v2, x18, m1",
+   "cycles": 263,
+   "issued": 128,
+   "waits": {
+    "frontend:refill": 128,
+    "frontend:icache": 7
+   },
+   "function": "add_kernel"
+  },
+  {
+   "pc": 10940,
+   "where": "0x2abc (add_kernel_block40+520)",
+   "packet": "addi.s x9, x9, 1",
+   "cycles": 263,
+   "issued": 128,
+   "waits": {
+    "frontend:refill": 128,
+    "frontend:icache": 7
+   },
+   "function": "add_kernel"
+  },
+  {
+   "pc": 10180,
+   "where": "0x27c4 (add_kernel_block36)",
+   "packet": "addi.s x10, x9, 0",
+   "cycles": 260,
+   "issued": 128,
+   "waits": {
+    "frontend:refill": 127,
+    "frontend:icache": 5
+   },
+   "function": "add_kernel"
+  },
+  {
+   "pc": 10920,
+   "where": "0x2aa8 (add_kernel_block40+500)",
+   "packet": "vreg.st v1, x16, x9",
+   "cycles": 258,
+   "issued": 128,
+   "waits": {
+    "frontend:refill": 128,
+    "frontend:icache": 2
+   },
+   "function": "add_kernel"
+  },
+  {
+   "pc": 24480,
+   "where": "0x5fa0 (relu_kernel_block17)",
+   "packet": "mv.stm m1, x15 | vreg.ld v1, x11, x10",
+   "cycles": 258,
+   "issued": 64,
+   "waits": {
+    "stall:regfile": 128,
+    "frontend:refill": 61,
+    "frontend:icache": 5
+   },
+   "function": "relu_kernel"
+  },
+  {
+   "pc": 10200,
+   "where": "0x27d8 (add_kernel_block36+20)",
+   "packet": "addi.s x20, x0, 2",
+   "cycles": 257,
+   "issued": 128,
+   "waits": {
+    "frontend:refill": 127,
+    "frontend:icache": 2
+   },
+   "function": "add_kernel"
+  },
+  {
+   "pc": 10440,
+   "where": "0x28c8 (add_kernel_block40+20)",
+   "packet": "vreg.ld v2, x16, x10",
+   "cycles": 257,
+   "issued": 128,
+   "waits": {
+    "frontend:refill": 127,
+    "frontend:icache": 2
+   },
+   "function": "add_kernel"
+  },
+  {
+   "pc": 10760,
+   "where": "0x2a08 (add_kernel_block40+340)",
+   "packet": "mv.stm m1, x17",
+   "cycles": 257,
+   "issued": 128,
+   "waits": {
+    "frontend:refill": 127,
+    "frontend:icache": 2
+   },
+   "function": "add_kernel"
+  },
+  {
+   "pc": 10820,
+   "where": "0x2a44 (add_kernel_block40+400)",
+   "packet": "add.vv v1, v1, v2, m1",
+   "cycles": 257,
+   "issued": 128,
+   "waits": {
+    "stall:hazard:vector_lane": 127,
+    "frontend:icache": 2
+   },
+   "function": "add_kernel"
+  },
+  {
+   "pc": 10960,
+   "where": "0x2ad0 (add_kernel_block40+540)",
+   "packet": "jal x0, -168",
+   "cycles": 257,
+   "issued": 128,
+   "waits": {
+    "frontend:refill": 127,
+    "frontend:icache": 2
+   },
+   "function": "add_kernel"
+  },
+  {
+   "pc": 16320,
+   "where": "0x3fc0 (matmul_kernel_block33+1200)",
+   "packet": "add.vv v1, v2, v1, m1",
+   "cycles": 219,
+   "issued": 96,
+   "waits": {
+    "frontend:refill": 96,
+    "frontend:icache": 27
+   },
+   "function": "matmul_kernel"
+  },
+  {
+   "pc": 15420,
+   "where": "0x3c3c (matmul_kernel_block33+300)",
+   "packet": "gemm.vv v2, v2",
+   "cycles": 216,
+   "issued": 96,
+   "waits": {
+    "frontend:refill": 96,
+    "frontend:icache": 24
+   },
+   "function": "matmul_kernel"
+  },
+  {
+   "pc": 24420,
+   "where": "0x5f64 (relu_kernel_block16)",
+   "packet": "addi.s x16, x0, 32",
+   "cycles": 216,
+   "issued": 66,
+   "waits": {
+    "stall:hazard:branch": 124,
+    "frontend:icache": 23,
+    "frontend:refill": 3
+   },
+   "function": "relu_kernel"
+  },
+  {
+   "pc": 10400,
+   "where": "0x28a0 (add_kernel_block38)",
+   "packet": "addi.s x10, x0, 0",
+   "cycles": 215,
+   "issued": 96,
+   "waits": {
+    "frontend:refill": 96,
+    "frontend:icache": 23
+   },
+   "function": "add_kernel"
+  },
+  {
+   "pc": 16440,
+   "where": "0x4038 (matmul_kernel_block33+1320)",
+   "packet": "addi.s x11, x11, 1",
+   "cycles": 213,
+   "issued": 96,
+   "waits": {
+    "frontend:refill": 96,
+    "frontend:icache": 21
+   },
+   "function": "matmul_kernel"
+  },
+  {
+   "pc": 24440,
+   "where": "0x5f78 (relu_kernel_block16+20)",
+   "packet": "blt.s x10, x10, x16, 8",
+   "cycles": 212,
+   "issued": 66,
+   "waits": {
+    "stall:hazard:scalar_alu": 128,
+    "frontend:icache": 15,
+    "frontend:refill": 3
+   },
+   "function": "relu_kernel"
+  },
+  {
+   "pc": 14580,
+   "where": "0x38f4 (matmul_kernel_block30+20)",
+   "packet": "addi.s x11, x11, 1",
+   "cycles": 210,
+   "issued": 96,
+   "waits": {
+    "frontend:refill": 95,
+    "frontend:icache": 19
+   },
+   "function": "matmul_kernel"
+  },
+  {
+   "pc": 24960,
+   "where": "0x6180 (relu_kernel_block17+480)",
+   "packet": "vreg.st v1, x11, x10",
+   "cycles": 208,
+   "issued": 64,
+   "waits": {
+    "frontend:refill": 64,
+    "stall:hazard:vector_lane": 62,
+    "frontend:icache": 18
+   },
+   "function": "relu_kernel"
+  },
+  {
+   "pc": 9560,
+   "where": "0x2558 (add_kernel_block34+20)",
+   "packet": "lw.s x10, x10, 0 | muli.s x9, x9, 4",
+   "cycles": 207,
+   "issued": 4,
+   "waits": {
+    "stall:hazard:scalar_muldiv": 194,
+    "stall:hazard:scalar_alu": 6,
+    "frontend:icache": 1,
+    "frontend:refill": 1,
+    "stall:ex4": 1
+   },
+   "function": "add_kernel"
+  },
+  {
+   "pc": 14860,
+   "where": "0x3a0c (matmul_kernel_block30+300)",
+   "packet": "lw.vi v1, m0",
+   "cycles": 195,
+   "issued": 96,
+   "waits": {
+    "frontend:refill": 93,
+    "frontend:icache": 6
+   },
+   "function": "matmul_kernel"
+  },
+  {
+   "pc": 14880,
+   "where": "0x3a20 (matmul_kernel_block30+320)",
+   "packet": "jal x0, -76",
+   "cycles": 195,
+   "issued": 96,
+   "waits": {
+    "frontend:refill": 93,
+    "frontend:icache": 6
+   },
+   "function": "matmul_kernel"
+  },
+  {
+   "pc": 15140,
+   "where": "0x3b24 (matmul_kernel_block33+20)",
+   "packet": "vreg.ld v1, x9, x11",
+   "cycles": 195,
+   "issued": 96,
+   "waits": {
+    "frontend:refill": 93,
+    "frontend:icache": 6
+   },
+   "function": "matmul_kernel"
+  }
+ ]
+}

@@ -189,8 +189,9 @@ class RunManager:
                 fn = GLOBAL_ENV.get(k)
                 if fn and v is not None:
                     env_extra.update(fn(v))
-            if strict:
-                extra.append("--strict-end")
+            # run_graph.py enforces the strict gate by default; an unchecked box is an
+            # explicit opt-out (exit 0 on RELAXED PASS, strict_pass still reported).
+            extra.append("--strict-end" if strict else "--relaxed-end")
 
             cmd = [self.python, str(HARNESS), "--model", model, "--tag", tag, "--run-dir", str(run_dir),
                    "--python", self.python]
@@ -286,10 +287,15 @@ class RunManager:
             "rel_l2": s.get("rel_l2"),
             "rel_max": s.get("rel_max"),
             "strict_pass": s.get("strict_pass"),
+            # summary.json schema 1.2; None on older runs, which used the legacy packetizer.
+            "packetizer": s.get("packetizer"),
+            "packet_rtl_legal": s.get("packet_rtl_legal"),
+            "packet_violating_rows": s.get("packet_violating_rows"),
             "coverage": {"emulated": s.get("coverage_emulated"), "numpy": s.get("coverage_numpy"),
                          "passthrough": s.get("coverage_passthrough"), "total": s.get("coverage_total_nodes")},
             "sched_packets": s.get("sched_packets"),
             "dyn_packets": s.get("dyn_packets"),
+            "dyn_packets_non_nop": s.get("dyn_packets_non_nop"),
             "retired_instructions": s.get("retired_instructions"),
             "bytes_total": s.get("bytes_total"),
             "flops": s.get("flops"),
@@ -341,6 +347,9 @@ class RunManager:
                     msg = tail[-1][:500]
             if lr and lr.returncode is not None:
                 msg = f"exit code {lr.returncode}: {msg}"
+            if summary.get("strict_pass") is False and summary.get("final_cosine") is not None:
+                why = "; ".join((summary.get("strict_fail_reasons") or [])[:3])
+                msg = f"strict accuracy gate failed (final cosine {summary.get('final_cosine'):.6f}): {why}"
         return [{"event": "error", "message": msg, "node": None, "ts": now, "synthesized": True}]
 
     def events(self, run_id: str, poll_s: float = 0.2, max_wait_s: float = 3600.0) -> Iterator[dict]:

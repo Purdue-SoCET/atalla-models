@@ -17,7 +17,7 @@ from model.atalla_ops import AtallaSdpa
 
 
 class ViTMicro(nn.Module):
-    def __init__(self, dim: int = 32, n_tokens: int = 32):
+    def __init__(self, dim: int = 32, n_tokens: int = 32, hidden: int | None = None):
         super().__init__()
         if dim % 32 != 0:
             raise ValueError("ViTMicro uses dim divisible by 32 for hardware LayerNorm.")
@@ -31,7 +31,7 @@ class ViTMicro(nn.Module):
         self.v_proj = nn.Linear(dim, dim)
         self.attn_proj = nn.Linear(dim, dim)
         self.ln2 = nn.LayerNorm(dim)
-        hidden = dim * 2
+        hidden = hidden if hidden is not None else dim * 2
         self.ff1 = nn.Linear(dim, hidden)
         self.ff2 = nn.Linear(hidden, dim)
         self.sdpa = AtallaSdpa(dim)

@@ -18,28 +18,36 @@ instead of raw assembly.
    latency + port rules, and it is **not** what the functional simulator runs as a
    separate “second scheduler.”
 
-3. **``build_compiler.compile_asm``** (lives under ``functional_sim/`` but runs at
-   **assemble time**, before emulation) — Parses ``.s``, then ``schedule_program``:
-   uses ``instruction_latency``\ -based readiness and **structural VLIW constraints**
-   (e.g. ≤1 vector mem op per packet, ≤1 scalar LSU mem op per packet, RAW/WAR/WAW
-   within a packet, control flow alone in its packet). It **packs** instructions into
-   the final packet rows and **encodes** the ``.in`` instruction section. This is the
-   authoritative static schedule for the image the emulator loads.
+3. **Packetization at assemble time** (before emulation), selected by
+   ``ATALLA_PACKETIZER`` (``codegen/packet_legality.py``):
+
+   * ``compiler`` (default) — ``build_compiler.compile_packetized_asm`` hands the
+     parsed ``.s`` to the compiler's own ``ppci.arch.atalla.packetizer``: one
+     instruction per scalar execute unit, register-file read-port limits, control
+     flow alone in its packet, latency-stall rows.  This is the packetizer
+     ``atalla_cc -p`` and the ELF path use, and its rows pass the compiler's
+     ``ci/packet_legality.py`` and atalla-sim's RTL packet contract.
+   * ``legacy`` — ``build_compiler.compile_asm`` -> ``schedule_program``.  Only
+     limits a row to one vector op and one memory op, so it packs several
+     scalar-ALU ops into one row, which the RTL drops.  Explicit opt-in; runs are
+     stamped ``rtl_legal: false``.
+
+   Either way the result is the final packet rows, encoded into the ``.in``
+   instruction section, and every image is audited.
 
 4. **``functional_sim.run``** — Loads the **already packetized** image, advances ``PC``
    one **packet row** at a time, ``decode_packet`` splits the row into slots, and
    executes them. It does **not** re-run a latency scheduler; it replays the static
-   schedule. (Some Python **kernel builders** optionally use ``greedy_pack`` + a DAG as
-   an alternate path to packet rows; that is still **before** ``run``, not inside it.)
+   schedule.
 
-So: **latency-aware VLIW packing = ``build_compiler``**; **execution = functional_sim**
-with **no** second scheduler in the decode loop.
+Rules and RTL citations: ``docs/packet_legality.md``.
 """
 from __future__ import annotations
 
 import importlib.util
 import math
 import os
+import re
 import struct
 from collections import Counter
 import subprocess
@@ -90,7 +98,12 @@ _gemm_c = _ek.gemm_c
 _relu_c = _ek.relu_c
 _softmax_c = _ek.softmax_c
 _softmax_c_batched = _ek.softmax_c_batched
+_softmax_c_rows_wide = _ek.softmax_c_rows_wide
+_softmax_wide_vectors = _ek.softmax_wide_vectors
+SOFTMAX_WIDE_MAX_ROW = _ek.SOFTMAX_WIDE_MAX_ROW
+SOFTMAX_PAD_VALUE = _ek.SOFTMAX_PAD_VALUE
 _maxpool_c = _ek.maxpool_c
+_maxpool_tiling = _ek.maxpool_tiling
 _add_c = _ek.add_c
 _mul_c = _ek.mul_c
 _layernorm_c = _ek.layernorm_c
@@ -110,12 +123,35 @@ from build import DRAMWriter, render_testfile
 from build_conv_tiled import im2col
 import build_compiler as _bc
 
+from codegen import packet_legality as _pl
+
+_pl.configure(compiler=_COMPILER, sim=_FUNC_SIM)
+
 from graph.tile_planner import TileConfig
 from graph.fx_capture import get_node_shape
 
 
 def _to_bf16_array(tensor: torch.Tensor) -> np.ndarray:
     return tensor.detach().float().cpu().numpy()
+
+
+def _constant_tensor(gm: GraphModule, node: Node) -> Optional[torch.Tensor]:
+    """Real tensor behind a constant graph input, or None.
+
+    ``get_attr`` nodes are read from the module. ``node.meta['val']`` is only a
+    fallback, and never when it is a tracing placeholder: make_fx (backward
+    capture) stores FakeTensors there, which carry shape/dtype but no data.
+    """
+    if getattr(node, "op", None) == "get_attr":
+        attr = gm
+        for part in node.target.split("."):
+            attr = getattr(attr, part)
+        if isinstance(attr, torch.Tensor):
+            return attr
+    val = getattr(node, "meta", {}).get("val")
+    if isinstance(val, torch.Tensor) and type(val) in (torch.Tensor, torch.nn.Parameter):
+        return val
+    return None
 
 
 def _get_module(gm: GraphModule, target: str):
@@ -156,8 +192,8 @@ def _emit_addr_debug(phase: str, node: Node, **kwargs: object) -> None:
 class LayerEmission:
     __slots__ = ("c_source", "instr_text", "dram", "output_addr", "output_shape",
                  "output_elements", "skip_emulator", "numpy_result", "maxpool_post",
-                 "conv_post", "sched_packets", "sched_slots_filled", "sched_slot_efficiency",
-                 "sched_slot_histogram", "layer_metrics")
+                 "conv_post", "pad_crop", "sched_packets", "sched_slots_filled", "sched_slot_efficiency",
+                 "sched_slot_histogram", "layer_metrics", "packetizer", "packet_legality")
 
     def __init__(self):
         self.c_source: str = ""
@@ -170,11 +206,19 @@ class LayerEmission:
         self.numpy_result: Optional[np.ndarray] = None
         self.maxpool_post: Optional[dict] = None
         self.conv_post: Optional[dict] = None
+        # (Mp, Np, M, N) when the output is stored on a padded grid in DRAM (GEMM
+        # tile grid, wide-row softmax): the raw read-back is (Mp, Np) row-major
+        # and the logical result is [:M, :N].
+        self.pad_crop: Optional[Tuple[int, int, int, int]] = None
         # Filled by compile_and_assemble() from build_compiler VLIW schedule (static program).
         self.sched_packets: int = 0
         self.sched_slots_filled: int = 0
         self.sched_slot_efficiency: float = 0.0
         self.sched_slot_histogram: Dict[str, int] = {}
+        # Packetizer that scheduled the image and its legality audit
+        # (codegen/packet_legality.py); None until compile_and_assemble() ran.
+        self.packetizer: Optional[str] = None
+        self.packet_legality: Optional[Dict[str, Any]] = None
         # Logical dims / byte estimates for CSV export (run_graph); not used by compiler.
         self.layer_metrics: Dict[str, Any] = {}
 
@@ -216,6 +260,161 @@ def _write_gemm_params(img: DRAMWriter, A_GMEM: int, W_GMEM: int, C_GMEM: int,
     img.u32(ADDR_TABLE + 32, K_tiles)
     img.u32(ADDR_TABLE + 36, TILE)
     img.u32(ADDR_TABLE + 40, Z_GMEM)
+
+
+# ---------------------------------------------------------------------------
+# Vector-spill band (compiler ABI)
+#
+# ``main``'s prologue, as generated by the ppci atalla backend, sets the vector
+# spill stack pointer x32 (and frame pointer x33) to the constant 2,000,000
+# (aihw-ppci-compiler ``ppci/arch/atalla/arch.py``: ``self.scpad_fp_start =
+# 2000000``; emitted as ``lui_s x32, 15625``).  Every vector the register
+# allocator spills is then stored at ``x33 - 64 * k``, i.e. in the bytes just
+# below DRAM address 2,000,000, whatever the harness wrote to x33 before the
+# run.  A per-node DRAM image that covers that address has its data overwritten
+# by spills (AlexNetSmall scale 1.0 ``conv2d_3``: 160 BF16 cells of weight row
+# 286 at 0x1E8340..0x1E847F; docs/size_limits_2026-11-29.md).
+#
+# Operand buffers are therefore never placed across the band
+# [VEC_SPILL_LO, VEC_SPILL_HI) (:func:`_place`), and ``compile_and_assemble``
+# refuses any image that has data inside it (:func:`check_vector_spill_band`).
+# ---------------------------------------------------------------------------
+VEC_SPILL_TOP = 2_000_000
+VEC_SPILL_LO = 0x1E0000   # 33,920 bytes (530 vector slots) below the top
+VEC_SPILL_HI = 0x1E9000   # first 4 KiB boundary above the top
+
+
+def _place(addr: int, nbytes: int) -> int:
+    """``addr``, or ``VEC_SPILL_HI`` if ``[addr, addr + nbytes)`` would touch the spill band."""
+    addr = int(addr)
+    if addr < VEC_SPILL_HI and addr + int(nbytes) > VEC_SPILL_LO:
+        return VEC_SPILL_HI
+    return addr
+
+
+_SPILL_LUI_RE = re.compile(r"^\s*lui_s\s+x32\s*,\s*(\d+)\s*$", re.MULTILINE)
+_SPILL_ADDI_RE = re.compile(r"^\s*addi_s\s+x32\s*,\s*x32\s*,\s*(-?\d+)\s*$", re.MULTILINE)
+_SPILL_FRAME_RE = re.compile(r"^\s*addi_s\s+x32\s*,\s*x32\s*,\s*-(\d+)\s*$", re.MULTILINE)
+
+
+def vector_spill_region(asm_text: str) -> Optional[Tuple[int, int]]:
+    """``(low, top)`` byte range the compiled program can use for vector spills, or None.
+
+    ``top`` is the x32 value loaded by ``main``'s prologue; ``low`` is ``top`` minus
+    the sum of every function's vector frame (an upper bound on the depth: the
+    kernels have no recursion).
+    """
+    m = _SPILL_LUI_RE.search(asm_text)
+    if m is None:
+        return None
+    top = int(m.group(1)) << 7
+    nxt = _SPILL_ADDI_RE.match(asm_text, m.end() + 1)
+    if nxt is not None and int(nxt.group(1)) >= 0:
+        top += int(nxt.group(1))
+    depth = sum(int(x) for x in _SPILL_FRAME_RE.findall(asm_text))
+    return top - depth, top
+
+
+def check_vector_spill_band(asm_text: str, dram: Any, tag: str) -> None:
+    """Refuse a DRAM image whose data lies where the program spills vectors."""
+    if os.environ.get("ATALLA_ALLOW_SPILL_OVERLAP", "0") == "1":
+        return
+    region = vector_spill_region(asm_text)
+    data = getattr(dram, "_bytes", None)
+    if region is None or not data:
+        return
+    low, top = region
+    if not (VEC_SPILL_LO <= low and top <= VEC_SPILL_HI):
+        # The compiler moved or grew its spill area: the layout constants above are stale.
+        band_lo, band_hi = min(low, top - (VEC_SPILL_TOP - VEC_SPILL_LO)), top
+    else:
+        band_lo, band_hi = VEC_SPILL_LO, VEC_SPILL_HI
+    if max(data) < band_lo or min(data) >= band_hi:
+        return
+    hit = next((a for a in range(band_lo, band_hi) if a in data), None)
+    if hit is not None:
+        raise RuntimeError(
+            f"{tag}: DRAM image has data at 0x{hit:X}, inside the compiler's vector-spill "
+            f"band [0x{band_lo:X}, 0x{band_hi:X}) (x32 is initialised to {top} by main's "
+            "prologue and spills grow down from it); the program would overwrite its own "
+            "operands. Place buffers with codegen.c_emitter._place(), or shrink the layer. "
+            "Set ATALLA_ALLOW_SPILL_OVERLAP=1 to bypass this check."
+        )
+
+
+def _gemm_pad_dim(d: int) -> int:
+    """Rows/columns the tiled GEMM kernel actually touches for a logical extent ``d``.
+
+    ``gemm_c`` uses one fixed SDMA shape per operand: ``min(TILE, d)`` rows or
+    columns for every tile.  For ``d <= TILE`` that is exact.  For ``d > TILE`` the
+    last tile is always a full ``TILE``, so the kernel reads and writes up to the
+    next multiple of ``TILE``; the DRAM image must own (and zero) that tail.
+    """
+    d = max(int(d), 1)
+    return d if d <= TILE else int(math.ceil(d / TILE) * TILE)
+
+
+def _gemm_image(A: np.ndarray, w_kn: np.ndarray, M: int, N: int, K: int,
+                c_init: Optional[np.ndarray] = None):
+    """DRAM image for one tiled GEMM ``C[:M, :N] (+)= A @ W`` and its crop tuple.
+
+    Layout (all BF16, row-major): ``A`` as ``(Mp, k_stride)``, ``W'`` as
+    ``(Np, k_stride)`` (``W.T``), ``C`` as ``(Mp, Np)``, then one zero row ``Z``.
+    ``Mp``/``Np`` are :func:`_gemm_pad_dim` of ``M``/``N`` and the kernel is
+    generated for ``(Mp, Np, K)``.  The padding rows/columns are explicit zeros, so
+
+    Operands are placed with :func:`_place`, so none of them overlaps the
+    compiler's vector-spill band below DRAM address 2,000,000.
+
+    * a partial last M tile multiplies zero activation rows and writes zeros into
+      rows ``M..Mp-1`` of its own C allocation (before 2026-11-29 those rows were
+      read from whatever followed ``A`` and stored over ``Z`` and beyond);
+    * a partial last N tile loads zero weight rows ``N..Np-1`` and its C tile no
+      longer wraps into the next output row (the C stride used to be ``N`` while
+      the tile was ``TILE`` wide, and the weight rows past ``N`` were read from the
+      C region once ``(Np - N) * k_stride * 2`` exceeded the 4 KiB alignment slack:
+      the non-finite output at M=2, N=40, K=1024 and wrong values at larger K).
+
+    For ``M`` and ``N`` each ``<= TILE`` or a multiple of ``TILE`` the image and the
+    generated C are byte-identical to the previous layout; for the other shapes
+    the instruction, packet and SDMA byte counts are unchanged (same tile grid),
+    only addresses and the C stride move.
+
+    Returns ``(img, C_GMEM, (Mp, Np, M, N))``.
+    """
+    Mp, Np = _gemm_pad_dim(M), _gemm_pad_dim(N)
+    ks = _gemm_k_stride(K)
+    A = np.asarray(A, dtype=np.float32)
+    a_buf = np.zeros((Mp, ks), dtype=np.float32)
+    a_buf[:M, :K] = A[:M, :K]
+    w = np.asarray(w_kn, dtype=np.float32)
+    if w.shape != (K, N):
+        raise ValueError(f"GEMM weight must be (K, N) = ({K}, {N}), got {w.shape}")
+    w_buf = np.zeros((Np, ks), dtype=np.float32)
+    w_buf[:N, :K] = w.T
+    c_buf = np.zeros((Mp, Np), dtype=np.float32)
+    if c_init is not None:
+        c_buf[:M, :N] = np.asarray(c_init, dtype=np.float32).reshape(M, N)
+
+    # No operand may straddle the compiler's vector-spill band (see _place).
+    A_GMEM = _place(0x1000, Mp * ks * 2)
+    W_GMEM = _place(A_GMEM + _align_data(Mp * ks * 2), Np * ks * 2)
+    C_GMEM = _place(W_GMEM + _align_data(Np * ks * 2), Mp * Np * 2 + TILE * 2)
+    Z_GMEM = C_GMEM + Mp * Np * 2
+
+    img = DRAMWriter()
+    _write_gemm_params(img, A_GMEM, W_GMEM, C_GMEM, Mp, Np, K, Z_GMEM)
+    _write_matrix(img, A_GMEM, a_buf, Mp, ks)
+    _write_matrix(img, W_GMEM, w_buf, Np, ks)
+    _write_matrix(img, C_GMEM, c_buf, Mp, Np)
+    _write_zeros(img, Z_GMEM, TILE)
+    return img, C_GMEM, (Mp, Np, M, N)
+
+
+def crop_padded_result(flat: np.ndarray, crop: Tuple[int, int, int, int]) -> np.ndarray:
+    """Logical ``(M, N)`` result from the raw ``(Mp, Np)`` C read-back."""
+    Mp, Np, M, N = crop
+    return np.ascontiguousarray(np.asarray(flat).reshape(Mp, Np)[:M, :N])
 
 
 def _write_matrix(img: DRAMWriter, base_addr: int, mat: np.ndarray, rows: int, cols: int):
@@ -285,26 +484,13 @@ def emit_conv(node: Node, gm: GraphModule,
         if getattr(mod, "bias", None) is not None:
             bias_np = _to_bf16_array(mod.bias).reshape(-1)
     else:
-        weight_node = node.args[1]
-        weight_tensor = None
-        if hasattr(weight_node, 'meta') and 'val' in weight_node.meta:
-            weight_tensor = weight_node.meta['val']
+        weight_tensor = _constant_tensor(gm, node.args[1])
         if weight_tensor is None:
-            attr = gm
-            for part in weight_node.target.split("."):
-                attr = getattr(attr, part)
-            weight_tensor = attr
+            raise NotImplementedError(
+                f"{node.name}: convolution weight {node.args[1]} is not a constant graph attribute")
         weight_np = _to_bf16_array(weight_tensor)
         if len(node.args) >= 3 and isinstance(node.args[2], Node):
-            bias_node = node.args[2]
-            bias_tensor = None
-            if hasattr(bias_node, "meta") and bias_node.meta.get("val") is not None:
-                bias_tensor = bias_node.meta["val"]
-            if bias_tensor is None and bias_node.op == "get_attr":
-                attr = gm
-                for part in bias_node.target.split("."):
-                    attr = getattr(attr, part)
-                bias_tensor = attr
+            bias_tensor = _constant_tensor(gm, node.args[2])
             if bias_tensor is not None:
                 bias_np = _to_bf16_array(bias_tensor).reshape(-1)
     # PyTorch conv weights are OIHW; im2col emits each patch in (r, s, c) order,
@@ -327,32 +513,19 @@ def emit_conv(node: Node, gm: GraphModule,
     else:
         input_nhwc = flat.reshape(1, C_in, H, W).transpose(0, 2, 3, 1)
     A_mat = im2col(input_nhwc, 1, H, W, C_in, p["R"], p["S"], p["stride"], p["pad"])
-    ks = _gemm_k_stride(K)
-    A_dram = _padded_gemm_a(A_mat, K)
-
-    A_GMEM = 0x1000
-    W_GMEM = A_GMEM + _align_data(M * ks * 2)
-    C_GMEM = W_GMEM + _align_data(N * ks * 2)
-    Z_GMEM = C_GMEM + M * N * 2
-
-    img = DRAMWriter()
-    _write_gemm_params(img, A_GMEM, W_GMEM, C_GMEM, M, N, K, Z_GMEM)
-    _write_matrix(img, A_GMEM, A_dram, M, ks)
-    _write_gemm_rhs_weight(img, W_GMEM, weight_flat)
+    c_init = None
     if bias_np is not None and bias_np.size == N:
         c_init = np.tile(bias_np.reshape(1, N), (M, 1))
-        _write_matrix(img, C_GMEM, c_init, M, N)
-    else:
-        _write_zeros(img, C_GMEM, M * N)
-    _write_zeros(img, Z_GMEM, TILE)
+    img, C_GMEM, crop = _gemm_image(A_mat, weight_flat, M, N, K, c_init=c_init)
 
     out_shape = get_node_shape(node)
     em = LayerEmission()
-    em.c_source = _gemm_c(M, N, K)
+    em.c_source = _gemm_c(crop[0], crop[1], K)
     em.dram = img
     em.output_addr = C_GMEM
     em.output_shape = out_shape if out_shape else (1, N, p["Ho"], p["Wo"])
-    em.output_elements = M * N
+    em.output_elements = crop[0] * crop[1]
+    em.pad_crop = crop
     em.conv_post = {
         "Ho": p["Ho"],
         "Wo": p["Wo"],
@@ -389,28 +562,17 @@ def emit_linear(node: Node, gm: GraphModule,
         W_mat = weight_np.T if weight_np.shape[0] == N else weight_np
 
     A = np.asarray(input_data, dtype=np.float32).reshape(M, K)
-    ks = _gemm_k_stride(K)
-    A_dram = _padded_gemm_a(A, K)
-
+    img, C_GMEM, crop = _gemm_image(A, np.asarray(W_mat, dtype=np.float32).reshape(K, N), M, N, K)
     A_GMEM = 0x1000
-    W_GMEM = A_GMEM + _align_data(M * ks * 2)
-    C_GMEM = W_GMEM + _align_data(N * ks * 2)
-    Z_GMEM = C_GMEM + M * N * 2
-
-    img = DRAMWriter()
-    _write_gemm_params(img, A_GMEM, W_GMEM, C_GMEM, M, N, K, Z_GMEM)
-    _write_matrix(img, A_GMEM, A_dram, M, ks)
-    _write_gemm_rhs_weight(img, W_GMEM, W_mat)
-    _write_zeros(img, C_GMEM, M * N)
-    _write_zeros(img, Z_GMEM, TILE)
 
     out_shape = get_node_shape(node)
     em = LayerEmission()
-    em.c_source = _gemm_c(M, N, K)
+    em.c_source = _gemm_c(crop[0], crop[1], K)
     em.dram = img
     em.output_addr = C_GMEM
     em.output_shape = out_shape if out_shape else (M, N)
-    em.output_elements = M * N
+    em.output_elements = crop[0] * crop[1]
+    em.pad_crop = crop
     em.layer_metrics = _gemm_map_metrics(M, N, K, kind="gemm")
     if isinstance(node.args[0], Node):
         pr = node.args[0]
@@ -438,8 +600,9 @@ def emit_relu(node: Node, input_data: np.ndarray, tc: TileConfig) -> LayerEmissi
     rows = math.ceil(total / width)
 
     flat = input_data.flatten()[:total]
-    IN_GMEM = 0x1000
-    OUT_GMEM = IN_GMEM + _align_data(rows * width * 2)
+    nb = rows * width * 2
+    IN_GMEM = _place(0x1000, nb)
+    OUT_GMEM = _place(IN_GMEM + _align_data(nb), nb)
 
     img = DRAMWriter()
     img.u32(ADDR_TABLE + 0, IN_GMEM)
@@ -794,7 +957,10 @@ def emit_softmax(node: Node, input_data: np.ndarray, tc: TileConfig) -> LayerEmi
             f"softmax layout mismatch: got {flat_rows.size} elems, expect {total}"
         )
 
-    if row_len > 32:
+    wide_non_last = bool(out_shape) and row_len > 32 and dim != x.ndim - 1
+    if row_len > SOFTMAX_WIDE_MAX_ROW or wide_non_last:
+        # A row must fit one 32-row scratchpad tile (row_len <= 1024); wide rows on
+        # a non-last axis are not laid out by this emitter.
         em = LayerEmission()
         em.skip_emulator = True
         os = tuple(out_shape) if out_shape else (num_rows, row_len)
@@ -807,27 +973,37 @@ def emit_softmax(node: Node, input_data: np.ndarray, tc: TileConfig) -> LayerEmi
         em.dram = DRAMWriter()
         return em
 
-    IN_GMEM = 0x1000
+    # In-place buffer; rows wider than 32 are padded to a multiple of 32 in DRAM.
+    row_stride = _softmax_wide_vectors(row_len) * TILE if row_len > 32 else row_len
+    IN_GMEM = _place(0x1000, num_rows * row_stride * 2)
     img = DRAMWriter()
     img.u32(ADDR_TABLE + 0, IN_GMEM)
     img.u32(ADDR_TABLE + 4, 0)
 
-    for i in range(total):
-        img.bf16(IN_GMEM + i * 2, float(flat_rows[i]))
-
     em = LayerEmission()
-    if num_rows == 1 and row_len > 32:
-        em.c_source = _softmax_c(row_len)
+    if row_len > 32:
+        # Wide rows: nv vectors per row, each row padded to nv * 32 in DRAM.
+        nv = _softmax_wide_vectors(row_len)
+        stride = nv * TILE
+        padded = np.full((num_rows, stride), SOFTMAX_PAD_VALUE, dtype=np.float32)
+        padded[:, :row_len] = mat
+        _write_matrix(img, IN_GMEM, padded, num_rows, stride)
+        em.c_source = _softmax_c_rows_wide(num_rows, row_len)
+        em.output_elements = num_rows * stride
+        em.pad_crop = (num_rows, stride, num_rows, row_len)
     else:
+        for i in range(total):
+            img.bf16(IN_GMEM + i * 2, float(flat_rows[i]))
         em.c_source = _softmax_c_batched(num_rows, row_len)
+        em.output_elements = total
     em.dram = img
     em.output_addr = IN_GMEM
     em.output_shape = tuple(out_shape) if out_shape else (num_rows, row_len)
-    em.output_elements = total
     em.layer_metrics = {
         "map_kind": "softmax",
         "map_num_rows": int(num_rows),
         "map_row_len": int(row_len),
+        "map_row_vectors": int(_softmax_wide_vectors(row_len)),
         "bytes_est_io_inplace": int(total * 2),
     }
     return em
@@ -872,28 +1048,16 @@ def emit_matmul(node: Node, gm: GraphModule,
         W_mat = W_mat.reshape(K, N)
     else:
         W_mat = W_mat.T
-    ks = _gemm_k_stride(K)
-    A_dram = _padded_gemm_a(A, K)
-
-    A_GMEM = 0x1000
-    W_GMEM = A_GMEM + _align_data(M * ks * 2)
-    C_GMEM = W_GMEM + _align_data(N * ks * 2)
-    Z_GMEM = C_GMEM + M * N * 2
-
-    img = DRAMWriter()
-    _write_gemm_params(img, A_GMEM, W_GMEM, C_GMEM, M, N, K, Z_GMEM)
-    _write_matrix(img, A_GMEM, A_dram, M, ks)
-    _write_gemm_rhs_weight(img, W_GMEM, W_mat)
-    _write_zeros(img, C_GMEM, M * N)
-    _write_zeros(img, Z_GMEM, TILE)
+    img, C_GMEM, crop = _gemm_image(A, W_mat, M, N, K)
 
     out_shape = get_node_shape(node)
     em = LayerEmission()
-    em.c_source = _gemm_c(M, N, K)
+    em.c_source = _gemm_c(crop[0], crop[1], K)
     em.dram = img
     em.output_addr = C_GMEM
     em.output_shape = tuple(out_shape) if out_shape else ((M, N) if M > 1 else (N,))
-    em.output_elements = M * N
+    em.output_elements = crop[0] * crop[1]
+    em.pad_crop = crop
     em.layer_metrics = _gemm_map_metrics(M, N, K, kind="gemm")
     return em
 
@@ -914,7 +1078,7 @@ def emit_maxpool(node: Node, input_data: np.ndarray, tc: TileConfig) -> LayerEmi
     out_shape = get_node_shape(node) or (1, C, H_out, W_out)
     out_elems = C * H_out * W_out
 
-    if W > 32:
+    if p.get("use_numpy"):
         em = LayerEmission()
         em.skip_emulator = True
         data_nchw = flat[:total].reshape(1, C, H, W)
@@ -935,11 +1099,11 @@ def emit_maxpool(node: Node, input_data: np.ndarray, tc: TileConfig) -> LayerEmi
 
     # Kernel writes per-output-row vectors of width W (vertical max per column);
     # horizontal max over the pool window is applied in run_graph (maxpool_post).
-    IN_GMEM = 0x1000
     channel_in_bytes = H * W * 2
     total_in_bytes = C * channel_in_bytes
     total_raw_out = C * H_out * W
-    OUT_GMEM = IN_GMEM + _align_data(total_in_bytes)
+    IN_GMEM = _place(0x1000, total_in_bytes)
+    OUT_GMEM = _place(IN_GMEM + _align_data(total_in_bytes), total_raw_out * 2)
 
     img = DRAMWriter()
     img.u32(ADDR_TABLE + 0, IN_GMEM)
@@ -962,8 +1126,10 @@ def emit_maxpool(node: Node, input_data: np.ndarray, tc: TileConfig) -> LayerEmi
     em.output_shape = (C, H_out, W)
     em.maxpool_post = dict(C=C, H_out=H_out, W=W, W_out=W_out,
                            pool=pool, stride=stride, final_shape=out_shape)
+    tiling = _maxpool_tiling(H, W, pool, stride)
     em.layer_metrics = {
         "map_kind": "maxpool",
+        "maxpool_tiles_per_channel": int(tiling["tiles_per_channel"]),
         "map_C": int(C),
         "map_H": int(H),
         "map_W": int(W),
@@ -1009,9 +1175,10 @@ def emit_mul(
     b_flat = b_flat[:total]
 
     rows = math.ceil(total / width)
-    A_GMEM = 0x1000
-    B_GMEM = A_GMEM + _align_data(rows * width * 2)
-    C_GMEM = B_GMEM + _align_data(rows * width * 2)
+    nb = rows * width * 2
+    A_GMEM = _place(0x1000, nb)
+    B_GMEM = _place(A_GMEM + _align_data(nb), nb)
+    C_GMEM = _place(B_GMEM + _align_data(nb), nb)
 
     img = DRAMWriter()
     img.u32(ADDR_TABLE + 0, A_GMEM)
@@ -1250,9 +1417,10 @@ def emit_add(node: Node, activation_cache: Dict[str, np.ndarray],
     width = min(total, 32)
     rows = math.ceil(total / width)
 
-    A_GMEM = 0x1000
-    B_GMEM = A_GMEM + _align_data(rows * width * 2)
-    C_GMEM = B_GMEM + _align_data(rows * width * 2)
+    nb = rows * width * 2
+    A_GMEM = _place(0x1000, nb)
+    B_GMEM = _place(A_GMEM + _align_data(nb), nb)
+    C_GMEM = _place(B_GMEM + _align_data(nb), nb)
 
     img = DRAMWriter()
     img.u32(ADDR_TABLE + 0, A_GMEM)
@@ -1327,10 +1495,11 @@ def emit_layernorm(
 
     use_hw = (D % 32 == 0) and D >= 32
     if use_hw:
-        IN0 = 0x1000
-        OUT0 = IN0 + _align_data(M * D * 2)
-        GM = OUT0 + _align_data(M * D * 2)
-        BM = GM + _align_data(D * 2)
+        nb = M * D * 2
+        IN0 = _place(0x1000, nb)
+        OUT0 = _place(IN0 + _align_data(nb), nb)
+        GM = _place(OUT0 + _align_data(nb), D * 2)
+        BM = _place(GM + _align_data(D * 2), D * 2)
 
         img = DRAMWriter()
         img.u32(ADDR_TABLE + 0, IN0)
@@ -1450,8 +1619,8 @@ def emit_gelu(node: Node, input_data: np.ndarray, tc: TileConfig) -> LayerEmissi
     tile_bytes = sp_rows * width * 2
     sdma_sp0 = sdma_ctl_val(0, sp_rows, width, width)
 
-    IN_GMEM = 0x1000
-    OUT_GMEM = IN_GMEM + _align_data(tile_count * tile_bytes)
+    IN_GMEM = _place(0x1000, tile_count * tile_bytes)
+    OUT_GMEM = _place(IN_GMEM + _align_data(tile_count * tile_bytes), tile_count * tile_bytes)
 
     img = DRAMWriter()
     img.u32(ADDR_TABLE + 0, IN_GMEM)
@@ -1638,20 +1807,132 @@ def compile_c(c_source: str, work_dir: str, tag: str) -> str:
             f"ppci compile failed for {tag}:\n{result.stderr[-2000:]}"
         )
 
-    return Path(s_path).read_text()
+    asm = Path(s_path).read_text()
+    check_scalar_immediates(asm, tag)
+    return asm
+
+
+# Scalar I-type instructions carry a signed 12-bit immediate (functional_sim
+# decode: ``sign_extend(get_bits(instr, 34, 23), 12)``), but the ppci atalla
+# backend selects them for any constant < 4096 (``instructions.py``,
+# ``condition=lambda t: ... .value < 4096``). ``addi_s x, x, 2048`` therefore
+# executes as ``- 2048``. Refuse to run such code instead of producing garbage.
+_IMM12_RE = re.compile(
+    r"^\s*((?:addi|subi|muli|divi|andi|ori|xori|modi)_s)\s+x\d+\s*,\s*x\d+\s*,\s*(-?\d+)\s*$",
+    re.MULTILINE,
+)
+
+
+def find_imm12_overflows(asm_text: str) -> list:
+    """Return ``(mnemonic, imm)`` for scalar I-type ops whose immediate does not
+    fit the signed 12-bit field (i.e. would be sign-wrapped by the decoder)."""
+    bad = []
+    for m in _IMM12_RE.finditer(asm_text):
+        imm = int(m.group(2))
+        if not -2048 <= imm <= 2047:
+            bad.append((m.group(1), imm))
+    return bad
+
+
+def check_scalar_immediates(asm_text: str, tag: str) -> None:
+    if os.environ.get("ATALLA_ALLOW_IMM12_OVERFLOW", "0") == "1":
+        return
+    bad = find_imm12_overflows(asm_text)
+    if bad:
+        shown = ", ".join(f"{mn} {imm}" for mn, imm in bad[:6])
+        raise RuntimeError(
+            f"{tag}: compiler emitted {len(bad)} scalar immediate(s) outside the signed "
+            f"12-bit range [-2048, 2047] ({shown}); the emulator/RTL would execute them "
+            "sign-wrapped (e.g. 2048 -> -2048). Materialise the constant in an int local "
+            "so the kernel uses a register operand (see docs/maxpool_multichannel_fix.md). "
+            "Set ATALLA_ALLOW_IMM12_OVERFLOW=1 to bypass this check."
+        )
+
+
+# Packetizer choice and the legality audit live in codegen/packet_legality.py
+# (rules and RTL citations: docs/packet_legality.md).  Re-exported here because
+# callers and tests reach them through c_emitter.
+PACKETIZERS = _pl.PACKETIZERS
+PACKETIZER_ENV = _pl.PACKETIZER_ENV
+packetizer_choice = _pl.packetizer_choice
+
+
+def _use_in_tree_ppci() -> None:
+    """Make the in-process ``ppci`` import resolve to ``_COMPILER`` (see
+    ``packet_legality.use_in_tree_ppci``)."""
+    _pl.use_in_tree_ppci(_COMPILER)
+
+
+def _compile_compiler_compact(raw_s: str):
+    """Compiler packetizer, then drop the all-NOP latency-stall rows.
+
+    Runs ``build_compiler.compile_packetized_asm`` unchanged (so branch lowering
+    and bootstrap stay the upstream ones), takes the instructions, labels and
+    packets it was about to encode, removes the rows with no instruction and
+    re-encodes with the simulator's ``relocate_and_encode``.  Row
+    contents and order are untouched, so the result passes the same legality
+    audit; the dependency a stall row covered is left to the RTL scoreboard
+    (docs/packet_legality.md section 5).
+    """
+    seen = {}
+    orig = _bc.relocate_and_encode
+
+    def spy(instructions, packets, labels):
+        seen.update(instructions=instructions, packets=packets, labels=labels)
+        return orig(instructions, packets, labels)
+
+    _bc.relocate_and_encode = spy
+    try:
+        _text, ready, _packets = _bc.compile_packetized_asm(raw_s)
+    finally:
+        _bc.relocate_and_encode = orig
+    if not seen:
+        raise RuntimeError("compile_packetized_asm no longer encodes through "
+                           "relocate_and_encode; update _compile_compiler_compact")
+    instructions, labels = seen["instructions"], seen["labels"]
+    packets = [p for p in seen["packets"] if p]
+    _bc._validate_prepacked(packets, instructions, labels)
+    encoded = orig(instructions, packets, labels)
+    text = render_testfile(_bc.emit_packet_format(packets, instructions, encoded), "")
+    return text, ready, packets
+
+
+def assemble_asm(raw_s: str, packetizer: Optional[str] = None):
+    """Schedule and encode ppci assembly with the selected packetizer.
+
+    Returns ``(in_text, packets, packetizer)``; ``packets`` holds instruction
+    indices per row (an empty list is a latency-stall row).
+    """
+    packetizer = packetizer or packetizer_choice()
+    if packetizer == "legacy":
+        in_content, _ready, packets = _bc.compile_asm(raw_s)
+    else:
+        _use_in_tree_ppci()
+        if packetizer == "compiler-compact":
+            in_content, _ready, packets = _compile_compiler_compact(raw_s)
+        else:
+            in_content, _ready, packets = _bc.compile_packetized_asm(raw_s)
+    return in_content, packets, packetizer
 
 
 def compile_and_assemble(emission: LayerEmission, work_dir: str,
                          tag: str) -> str:
     """Compile C source (if present) or use pre-built instr_text.
 
-    Uses ``build_compiler.compile_asm()``: asm expansion, **``schedule_program``**
-    (latency + VLIW port/hazard rules), and encoding into the ``.in`` instruction
-    image — not packetization inside ``functional_sim.run``.
+    Default (``ATALLA_PACKETIZER`` unset or ``compiler``): the compiler's
+    packetizer (``build_compiler.compile_packetized_asm`` ->
+    ``ppci.arch.atalla.packetizer``) schedules the assembly, the same packetizer
+    ``atalla_cc -p`` and the ELF path use.  ``ATALLA_PACKETIZER=legacy`` is the
+    old ``build_compiler.compile_asm`` / ``schedule_program`` path, whose rows
+    break the RTL packet rules.  Every image is audited with the compiler's
+    ``ci/packet_legality.py``; the record lands in ``emission.packet_legality``
+    (``ATALLA_PACKET_AUDIT=0`` skips the audit, and a default run then fails the
+    strict verdict as unaudited).
     """
     if emission.c_source:
         raw_s = compile_c(emission.c_source, work_dir, tag)
-        in_content, _ready, packets = _bc.compile_asm(raw_s)
+        check_vector_spill_band(raw_s, emission.dram, tag)
+        in_content, packets, emission.packetizer = assemble_asm(raw_s)
         n_pkt = len(packets)
         n_slot = sum(len(p) for p in packets)
         emission.sched_packets = n_pkt
@@ -1663,6 +1944,9 @@ def compile_and_assemble(emission: LayerEmission, work_dir: str,
         # compile_asm returns a complete .in file; strip the .data section
         # since render_in_file will add the populated DRAMWriter data
         emission.instr_text = in_content.split("\n.data")[0].strip()
+        emission.packet_legality = None
+        if os.environ.get("ATALLA_PACKET_AUDIT", "1").strip().lower() not in ("0", "no", "false", "off"):
+            emission.packet_legality = _pl.audit_instr_text(emission.instr_text)
     return emission.instr_text
 
 

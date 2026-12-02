@@ -247,7 +247,7 @@ class RunRequest(BaseModel):
     scale: Optional[float] = None
     seed: Optional[int] = 42
     tag: str = "ui"
-    strict: bool = False
+    strict: bool = True   # run_graph.py default; False passes --relaxed-end
     overrides: Optional[dict] = Field(default=None)
 
 

@@ -35,7 +35,9 @@ int main() {
     volatile int sdma_ctl_row = SDMA_RS3(0, 1, N, N);
     volatile int sdma_ctl_tile = SDMA_RS3(0, N, N, N);
 
-    /* Match flash generator: warm weight FIFO before first real block load. */
+    /* Warm the weight buffer with 32 loads.  Needed only by functional_sim <= f159f0d
+     * (fill-then-shift lw.vi); since d3bff9d every lw.vi shifts in at column 0, so the
+     * 32 real loads below fully displace these and the warm-up is redundant but harmless. */
     scpad_load(sp, Q_GMEM, sdma_ctl_row);
     vec warm = vector_load(sp, 0, N_M1, 0);
     int w = 0;

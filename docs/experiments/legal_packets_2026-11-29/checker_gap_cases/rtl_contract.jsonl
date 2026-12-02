@@ -1,0 +1,5 @@
+{"path": "control_plus_alu.in", "images": 1, "rows": 2, "violating_rows": 1, "per_rule": {"EX1 one instruction per packet": 1}, "examples": ["control_plus_alu.in pc 0x0: EX1 takes one instruction a packet: jal, lui.s"]}
+{"path": "div_plus_mv_stm.in", "images": 1, "rows": 2, "violating_rows": 1, "per_rule": {"EX2 one instruction per packet": 1}, "examples": ["div_plus_mv_stm.in pc 0x0: EX2 takes one instruction a packet: div.s, mv.stm"]}
+{"path": "illegal_control.in", "images": 1, "rows": 2, "violating_rows": 1, "per_rule": {"EX1 one instruction per packet": 1}, "examples": ["illegal_control.in pc 0x0: EX1 takes one instruction a packet: addi.s, addi.s"]}
+{"path": "legal_control.in", "images": 1, "rows": 2, "violating_rows": 0, "per_rule": {}, "examples": []}
+{"path": "three_lane_ops.in", "images": 1, "rows": 2, "violating_rows": 1, "per_rule": {"lane issue ports": 1, "mask read ports": 1}, "examples": ["three_lane_ops.in pc 0x0: 3 mask register reads, 2 ports; 3 lane ops, 2 lane issue ports"]}

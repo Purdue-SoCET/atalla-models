@@ -16,6 +16,10 @@ and `<model>__sched-double_buffer__20261104-15xx|16xx`, rolled into
 `docs/baselines/README.md` and `output/Atalla_Benchmarking_Workbook.xlsx` by
 `bench/build_workbook.py`. The pre-existing baseline rows are untouched.
 
+> Update 2026-11-29 (pins `a9f5d529` / `d3bff9d`): the simulator no longer resets the `lw.vi` column on an
+> SP1 DMA; every load shifts in at column 0, and both schedules now push rows last-to-first. The numbers in
+> this document are at the old pins. New-pin counts for both schedules: `pin_bump_2026-11-29.md`.
+
 ## 1. What the hardware allows
 
 * Two scratchpads, SP0 and SP1, each **one 32×32 BF16 tile** (32 rows × 32 banks;

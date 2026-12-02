@@ -1,0 +1,4 @@
+$ /Users/robertzhang/.venvs/atalla/bin/python run_graph.py --model vit_micro --mode validate --out-dir /Users/robertzhang/Documents/GitHub/aihw/sem-close/size-push/out/size/tf/vit_micro__n128-d32__20261129-2324/out --metrics-json /Users/robertzhang/Documents/GitHub/aihw/sem-close/size-push/out/size/tf/vit_micro__n128-d32__20261129-2324/metrics.json --layer-metrics-csv /Users/robertzhang/Documents/GitHub/aihw/sem-close/size-push/out/size/tf/vit_micro__n128-d32__20261129-2324/layers.csv --seed 42 --quiet --tokens 128 --dim 32
+  COVERAGE (validate): 28 operators = 19 emulated on the simulator, 2 host NumPy, 0 skipped, 7 passthrough (7 layout-only, 0 PyTorch reference / not executed)
+    layout-only passthrough (host reshape/alias/cast of the chained value): transpose x7
+    host NumPy: atalla_sdpa x1, gelu x1

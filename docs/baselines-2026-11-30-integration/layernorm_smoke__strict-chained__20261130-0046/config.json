@@ -1,0 +1,76 @@
+{
+  "run_id": "layernorm_smoke__strict-chained__20261130-0046",
+  "model": "layernorm_smoke",
+  "model_class": "LayerNormSmoke",
+  "tag": "strict-chained",
+  "scale": null,
+  "seed": 42,
+  "seed_effective": 42,
+  "extra_args": "",
+  "env": {},
+  "mode": "validate",
+  "validate_inputs": "chained",
+  "command": "/Users/robertzhang/.venvs/atalla/bin/python run_graph.py --model layernorm_smoke --mode validate --out-dir /private/tmp/claude-501/-Users-robertzhang-Documents-GitHub-aihw-atalla-models/43002a6e-c4c9-42dc-946d-da035146a080/scratchpad/int/runs/layernorm_smoke__strict-chained__20261130-0046/out --metrics-json /private/tmp/claude-501/-Users-robertzhang-Documents-GitHub-aihw-atalla-models/43002a6e-c4c9-42dc-946d-da035146a080/scratchpad/int/runs/layernorm_smoke__strict-chained__20261130-0046/metrics.json --layer-metrics-csv /private/tmp/claude-501/-Users-robertzhang-Documents-GitHub-aihw-atalla-models/43002a6e-c4c9-42dc-946d-da035146a080/scratchpad/int/runs/layernorm_smoke__strict-chained__20261130-0046/layers.csv --seed 42 --quiet",
+  "cwd": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/final/atalla-graph",
+  "returncode": 0,
+  "elapsed_s": 4.624,
+  "timestamp_utc": "2026-11-30T00:46:25.929411+00:00",
+  "hostname": "Roberts-MacBook-Pro-3",
+  "platform": "macOS-26.0.1-arm64-arm-64bit",
+  "versions": {
+    "python": "3.11.6",
+    "python_exe": "/Users/robertzhang/.venvs/atalla/bin/python",
+    "torch": "2.15.0",
+    "numpy": "2.4.6"
+  },
+  "git": {
+    "atalla_models": {
+      "path": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/final",
+      "sha": "b4a49e9b78515793351fab9a33f6be37f0a9fc18",
+      "short_sha": "b4a49e9",
+      "branch": "close/fa26-final",
+      "dirty": false
+    },
+    "compiler": {
+      "path": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/final/aihw-ppci-compiler",
+      "sha": "a9f5d529f1665e78581533acaaa90c01012537ed",
+      "short_sha": "a9f5d529",
+      "branch": "HEAD",
+      "dirty": false
+    },
+    "functional_sim": {
+      "path": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/final/functional_sim",
+      "sha": "d3bff9db335eee6ff8e3c2bcd352f5d5d041db3c",
+      "short_sha": "d3bff9d",
+      "branch": "HEAD",
+      "dirty": false
+    }
+  },
+  "shapes": [
+    {
+      "node": "matmul",
+      "op": "matmul",
+      "shape": [
+        1,
+        32
+      ]
+    },
+    {
+      "node": "add",
+      "op": "add",
+      "shape": [
+        1,
+        32
+      ]
+    },
+    {
+      "node": "layer_norm",
+      "op": "layernorm",
+      "shape": [
+        1,
+        32
+      ]
+    }
+  ],
+  "notes": []
+}

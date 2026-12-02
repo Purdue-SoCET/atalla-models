@@ -51,8 +51,9 @@ from codegen.c_emitter import (  # noqa: E402
     compile_and_assemble,
     render_in_file,
 )
-from kernels import ADDR_TABLE  # noqa: E402
-from kernels.maxpool import maxpool_c as _maxpool_c  # noqa: E402
+# Not ``from kernels import ...``: the bare name ``kernels`` resolves to functional_sim's
+# package once c_emitter has put the simulator on sys.path. c_emitter re-exports both.
+from codegen.c_emitter import ADDR_TABLE, _maxpool_c  # noqa: E402
 from run_graph import _layer_compare_metrics, _nz_count, _read_bf16, _run_emulator  # noqa: E402
 
 

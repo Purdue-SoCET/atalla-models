@@ -49,7 +49,7 @@ creates `docs/baselines/<run_id>/`, writes `overrides.json` (only when non-empty
 ```
 $PY bench/run_benchmark.py --model M --tag T --run-dir docs/baselines/<run_id> --seed S [--scale X]
     [--env ATALLA_GELU_KERNEL=... --env ATALLA_SDPA_FLASH=...]
-    --extra-args="--progress-jsonl <run>/progress.jsonl --overrides <run>/overrides.json [--strict-end]"
+    --extra-args="--progress-jsonl <run>/progress.jsonl --overrides <run>/overrides.json (--strict-end | --relaxed-end)"
 ```
 
 with `cwd` = repo root in a new process group (`--run-dir` is a small backward-compatible addition to

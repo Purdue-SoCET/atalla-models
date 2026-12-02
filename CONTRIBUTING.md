@@ -6,36 +6,38 @@ This guide walks through adding a compute kernel to the Atalla pipeline: standal
 
 - Clone **with submodules** (`functional_sim`, `aihw-ppci-compiler`, both on Purdue ITaP). See `README.md` and `docs/ENVIRONMENT.md`.
 - Python **3.11** venv with **PyTorch**, **NumPy**, **pytest**, and `pip install -e aihw-ppci-compiler`.
-- Run the two test suites before and after: `python -m pytest atalla-graph/tests -q` and `python -m pytest tests/kernels -q` (or `./run_kernel_tests.sh`).
+- Run the two test suites before and after: `python -m pytest atalla-graph/tests -q` and `python -m pytest tests/kernels -q` (or `./run_kernel_tests.sh`). Both need the submodules; expected counts are in `docs/ENVIRONMENT.md` section 4.
 - From repo root, emulator code lives in **`functional_sim/`** (submodule); graph code in **`atalla-graph/`**.
 
 ## Architecture (four layers)
 
 ```
-Layer 1: functional_sim/build_*.py     — hand-written asm + DRAMWriter; run on emulator
-Layer 2: aihw-ppci-compiler/atalla_tests/kernels/*.c — fixed-shape reference AtallaC
+Layer 1: functional_sim/kernels/build_*.py — hand-written asm + DRAMWriter; run on emulator
+Layer 2: aihw-ppci-compiler/test_validation_kernels/*.c — fixed-shape reference AtallaC (compiler team's CI kernels)
 Layer 3: atalla-graph/kernels/*.py   — parameterized AtallaC strings for arbitrary shapes
 Layer 4: atalla-graph/codegen/c_emitter.py — emit_* + DRAMWriter + graph plumbing
 ```
 
-Work bottom-up: validate Layer 1 on the emulator, then promote.
+Work bottom-up: validate Layer 1 on the emulator, then promote. Layers 1 and 2 live in the submodules and are
+optional reading; kernels added this semester started at Step 2b (static `.c` + `tests/kernels/`) and that is the
+recommended route. Paths below were checked against the 2026-11-03 pins (compiler `351b5fab`, sim `f159f0d`); the pins are now `a9f5d529` / `d3bff9d`.
 
 ## Step 0: Study `relu`
 
 | Layer | File | Role |
 |-------|------|------|
-| 1 | `functional_sim/build_relu.py` | Small BF16 tile, mask+ReLU, `render_testfile` |
-| 2 | `aihw-ppci-compiler/atalla_tests/kernels/relu.c` | Same idea in AtallaC |
+| 1 | `functional_sim/kernels/build_relu.py` | Small BF16 tile, mask+ReLU, `render_testfile` |
+| 2 | `aihw-ppci-compiler/test_validation_kernels/relu.c` | Same idea in AtallaC |
 | 3 | `atalla-graph/kernels/relu.py` | `relu_c(total, width)` generator |
 | 4 | `c_emitter.py` → `emit_relu()` | DRAM + `relu_c()` + output addr |
 
 Also read **`functional_sim/ASSEMBLY_SYNTAX.md`** for current **`scpad.ld` / `scpad.st`** (three scalar operands + packed metadata) and **`vreg.ld` / `vreg.st`** (five operands: vd/vs, base, row reg, `num_cols`, `sid`).
 
-## Step 1: Ground-truth asm (`functional_sim/build_<op>.py`)
+## Step 1: Ground-truth asm (`functional_sim/kernels/build_<op>.py`)
 
 Hand-write a minimal kernel and DRAM image using **`build.py`**: `DRAMWriter`, `assemble_file` (or scheduled path via `build_compiler.compile_asm` for multi-slot packets), `emit_test_format`, `render_testfile`.
 
-**Do not copy decade-old 5-operand `scpad.ld` text** from informal examples. Follow **`build_gemms.py`**, **`build_relu.py`**, or **`emit_sdma_metadata_asm()`** in `build.py` for SDMA setup, and **`ASSEMBLY_SYNTAX.md`** for mnemonics.
+**Do not copy decade-old 5-operand `scpad.ld` text** from informal examples. Follow **`kernels/build_gemms.py`**, **`kernels/build_relu.py`**, or **`emit_sdma_metadata_asm()`** in `build.py` for SDMA setup, and **`ASSEMBLY_SYNTAX.md`** for mnemonics.
 
 Sketch:
 
@@ -54,13 +56,13 @@ Run:
 
 ```bash
 cd functional_sim
-python build_myop.py -o tests/myop.in
-python run.py --input_file tests/myop.in
+python -m kernels.build_myop -o /tmp/myop.in     # e.g. python -m kernels.build_relu -o /tmp/relu.in
+python run.py --input_file /tmp/myop.in
 ```
 
 Compare emulator `.out` regions against NumPy.
 
-## Step 2: Reference C (`aihw-ppci-compiler/atalla_tests/kernels/<op>.c`)
+## Step 2: Reference C (`aihw-ppci-compiler/test_validation_kernels/<op>.c`)
 
 Use intrinsics consistent with **`atalla-graph/kernels/*.py`** and the compiler README.
 
@@ -83,7 +85,7 @@ Compile:
 
 ```bash
 cd aihw-ppci-compiler
-./atalla_cc -S atalla_tests/kernels/myop.c
+PYTHONPATH=$PWD python atalla_cc -S test_validation_kernels/relu.c -o /tmp/relu.s   # use the 3.11 venv python
 ```
 
 Schedule / encode the `.s`:
@@ -92,7 +94,7 @@ Schedule / encode the `.s`:
 cd ../functional_sim
 python -c "
 import build_compiler as bc
-s = open('../aihw-ppci-compiler/atalla_tests/kernels/myop.s').read()
+s = open('/tmp/relu.s').read()
 text, _, _ = bc.compile_asm(s)
 print(text[:800])
 "
@@ -201,8 +203,9 @@ in `graph/tile_planner.py` and an `emit_<op>_backward` in `codegen/c_emitter.py`
 Record a baseline with the harness (`bench/run_benchmark.py`, output under `docs/baselines/`; rebuild the
 workbook with `bench/build_workbook.py`).
 
-**GEMM note:** if you bump the compiler/sim pins past the `investigate-weight-load-order` change, the
-`lw.vi` order becomes last-to-first and the weight loop in `kernels/gemm.py` must be reversed.
+**GEMM note:** the pins (`a9f5d529` / `d3bff9d`) are past the `investigate-weight-load-order` change:
+`lw.vi` shifts in at column 0, and `kernels/gemm.py` pushes weight rows last-to-first. Any new kernel that
+calls `load_weights` must do the same and must push a full 32-row tile (nothing clears the buffer).
 <!--
 
 ## Common issues

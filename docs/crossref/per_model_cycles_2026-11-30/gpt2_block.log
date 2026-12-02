@@ -1,0 +1,55 @@
+Schedule: 740 lines, 21 kernel calls -> <scratch>/per_model_cycles/work/gpt2_block/build/graph_schedule.c
+  if (layernorm_kernel((GlobalTile *)&tensor_x_ref, (GlobalTile *)&tensor_attn_ln_1_weight_ref, (Globa
+  if (matmul_kernel((GlobalTile *)&tensor_layer_norm_ref, (GlobalTile *)&tensor_transpose_1_ref, (Glob
+  if (add_kernel((GlobalTile *)&tensor_matmul_2_ref, (GlobalTile *)&tensor_attn_q_proj_bias_ref, (Glob
+  if (matmul_kernel((GlobalTile *)&tensor_layer_norm_ref, (GlobalTile *)&tensor_transpose_2_ref, (Glob
+  if (add_kernel((GlobalTile *)&tensor_matmul_3_ref, (GlobalTile *)&tensor_attn_k_proj_bias_ref, (Glob
+  if (matmul_kernel((GlobalTile *)&tensor_layer_norm_ref, (GlobalTile *)&tensor_transpose_3_ref, (Glob
+  if (add_kernel((GlobalTile *)&tensor_matmul_4_ref, (GlobalTile *)&tensor_attn_v_proj_bias_ref, (Glob
+  if (matmul_dynamic_kernel((GlobalTile *)&tensor_add_3_ref, (GlobalTile *)&tensor_add_4_ref, (GlobalT
+  ... (13 more)
+Kernel source bindings: 22; 
+Kernel capability report: <scratch>/per_model_cycles/work/gpt2_block/build/kernel_manifest.json: Schedule emitted; run build_model.py to compile and link its ELF.
+<class 'ppci.arch.atalla.arch.AtallaArch'>
+Linked <scratch>/per_model_cycles/work/gpt2_block/build/output.elf (216864 bytes); DRAM payload 143360 bytes at 0x80000
+Schedule: 740 lines, 21 kernel calls -> <scratch>/per_model_cycles/work/gpt2_block/build/graph_schedule.c
+  if (layernorm_kernel((GlobalTile *)&tensor_x_ref, (GlobalTile *)&tensor_attn_ln_1_weight_ref, (Globa
+  if (matmul_kernel((GlobalTile *)&tensor_layer_norm_ref, (GlobalTile *)&tensor_transpose_1_ref, (Glob
+  if (add_kernel((GlobalTile *)&tensor_matmul_2_ref, (GlobalTile *)&tensor_attn_q_proj_bias_ref, (Glob
+  if (matmul_kernel((GlobalTile *)&tensor_layer_norm_ref, (GlobalTile *)&tensor_transpose_2_ref, (Glob
+  if (add_kernel((GlobalTile *)&tensor_matmul_3_ref, (GlobalTile *)&tensor_attn_k_proj_bias_ref, (Glob
+  if (matmul_kernel((GlobalTile *)&tensor_layer_norm_ref, (GlobalTile *)&tensor_transpose_3_ref, (Glob
+  if (add_kernel((GlobalTile *)&tensor_matmul_4_ref, (GlobalTile *)&tensor_attn_v_proj_bias_ref, (Glob
+  if (matmul_dynamic_kernel((GlobalTile *)&tensor_add_3_ref, (GlobalTile *)&tensor_add_4_ref, (GlobalT
+  ... (13 more)
+Kernel source bindings: 22; 
+Kernel capability report: <scratch>/per_model_cycles/work/gpt2_block/build/kernel_manifest.json: Schedule emitted; run build_model.py to compile and link its ELF.
+Linked <scratch>/per_model_cycles/work/gpt2_block/build/output.elf (216864 bytes); DRAM payload 143360 bytes at 0x80000
+Simulated 100,000 cycles (11.3s): matmul_kernel_block34+20
+PASS layer_norm: cos 0.999994; max abs 0.015625; mean abs 0.00187065; isolated PASS max abs 0.015625
+PASS matmul_2: cos 0.999991; max abs 0.0078125; mean abs 0.00161125; isolated PASS max abs 0
+PASS add_3: cos 0.999990; max abs 0.0078125; mean abs 0.00162448; isolated PASS max abs 0
+PASS matmul_3: cos 0.999990; max abs 0.0078125; mean abs 0.0017068; isolated PASS max abs 0
+PASS add_4: cos 0.999990; max abs 0.0078125; mean abs 0.00164384; isolated PASS max abs 0
+PASS matmul_4: cos 0.999991; max abs 0.0078125; mean abs 0.00159804; isolated PASS max abs 0
+PASS add_5: cos 0.999991; max abs 0.015625; mean abs 0.00157762; isolated PASS max abs 0
+FAIL matmul: cos 0.999977; max abs 0.0390625; mean abs 0.00901522; isolated PASS max abs 0
+PASS add: cos 1.000000; max abs 0.0078125; mean abs 0.000849977; isolated PASS max abs 0.00390625
+PASS softmax: cos 0.999994; max abs 0.00195312; mean abs 8.76784e-05; isolated PASS max abs 0.00195312
+PASS matmul_1: cos 0.999987; max abs 0.0078125; mean abs 0.000958778; isolated PASS max abs 0
+PASS matmul_5: cos 0.999985; max abs 0.00390625; mean abs 0.00059989; isolated PASS max abs 0
+PASS add_6: cos 0.999987; max abs 0.0078125; mean abs 0.000599325; isolated PASS max abs 0
+PASS add_1: cos 0.999999; max abs 0.015625; mean abs 0.0005548; isolated PASS max abs 0
+PASS layer_norm_1: cos 0.999993; max abs 0.015625; mean abs 0.00199366; isolated PASS max abs 0.015625
+PASS matmul_6: cos 0.999990; max abs 0.015625; mean abs 0.00168172; isolated PASS max abs 0
+PASS add_7: cos 0.999989; max abs 0.015625; mean abs 0.00167825; isolated PASS max abs 0
+PASS gelu: cos 0.999975; max abs 0.0234375; mean abs 0.00136556; isolated PASS max abs 0.015625
+PASS matmul_7: cos 0.999969; max abs 0.00488281; mean abs 0.00116727; isolated PASS max abs 0.00390625
+PASS add_8: cos 0.999969; max abs 0.00488281; mean abs 0.00114882; isolated PASS max abs 0
+PASS add_2: cos 0.999996; max abs 0.015625; mean abs 0.00143337; isolated PASS max abs 0
+gpt2_block: FAIL (20/21 layers end-to-end, 21/21 isolated); 169,993 cycles; status 0
+cycles: 169993
+functional_packets: None
+elf_sha256: 7d5baccb460f99be2f7e299dcab624ba0a41d4517a445ef34b4dd738b8701b3a
+layer attribution cycle_accurate: valid=True 
+cycle-accurate: FAIL 20/21 layers

@@ -1,0 +1,36 @@
+Schedule: 276 lines, 7 kernel calls -> <scratch>/per_model_cycles/work/gpt2_mlp/build/graph_schedule.c
+  if (layernorm_kernel((GlobalTile *)&tensor_x_ref, (GlobalTile *)&tensor_ln_2_weight_ref, (GlobalTile
+  if (matmul_kernel((GlobalTile *)&tensor_layer_norm_ref, (GlobalTile *)&tensor_transpose_ref, (Global
+  if (add_kernel((GlobalTile *)&tensor_matmul_ref, (GlobalTile *)&tensor_c_fc_bias_ref, (GlobalTile *)
+  if (gelu_kernel((GlobalTile *)&tensor_add_1_ref, (GlobalTile *)&tensor_gelu_ref) != 0) return -1;
+  if (matmul_kernel((GlobalTile *)&tensor_gelu_ref, (GlobalTile *)&tensor_transpose_1_ref, (GlobalTile
+  if (add_kernel((GlobalTile *)&tensor_matmul_1_ref, (GlobalTile *)&tensor_c_proj_bias_ref, (GlobalTil
+  if (add_kernel((GlobalTile *)&tensor_x_ref, (GlobalTile *)&tensor_add_2_ref, (GlobalTile *)&tensor_a
+Kernel source bindings: 7; 
+Kernel capability report: <scratch>/per_model_cycles/work/gpt2_mlp/build/kernel_manifest.json: Schedule emitted; run build_model.py to compile and link its ELF.
+<class 'ppci.arch.atalla.arch.AtallaArch'>
+Linked <scratch>/per_model_cycles/work/gpt2_mlp/build/output.elf (118824 bytes); DRAM payload 81920 bytes at 0x80000
+Schedule: 276 lines, 7 kernel calls -> <scratch>/per_model_cycles/work/gpt2_mlp/build/graph_schedule.c
+  if (layernorm_kernel((GlobalTile *)&tensor_x_ref, (GlobalTile *)&tensor_ln_2_weight_ref, (GlobalTile
+  if (matmul_kernel((GlobalTile *)&tensor_layer_norm_ref, (GlobalTile *)&tensor_transpose_ref, (Global
+  if (add_kernel((GlobalTile *)&tensor_matmul_ref, (GlobalTile *)&tensor_c_fc_bias_ref, (GlobalTile *)
+  if (gelu_kernel((GlobalTile *)&tensor_add_1_ref, (GlobalTile *)&tensor_gelu_ref) != 0) return -1;
+  if (matmul_kernel((GlobalTile *)&tensor_gelu_ref, (GlobalTile *)&tensor_transpose_1_ref, (GlobalTile
+  if (add_kernel((GlobalTile *)&tensor_matmul_1_ref, (GlobalTile *)&tensor_c_proj_bias_ref, (GlobalTil
+  if (add_kernel((GlobalTile *)&tensor_x_ref, (GlobalTile *)&tensor_add_2_ref, (GlobalTile *)&tensor_a
+Kernel source bindings: 7; 
+Kernel capability report: <scratch>/per_model_cycles/work/gpt2_mlp/build/kernel_manifest.json: Schedule emitted; run build_model.py to compile and link its ELF.
+Linked <scratch>/per_model_cycles/work/gpt2_mlp/build/output.elf (118824 bytes); DRAM payload 81920 bytes at 0x80000
+PASS layer_norm: cos 0.999994; max abs 0.015625; mean abs 0.00181257; isolated PASS max abs 0.015625
+PASS matmul: cos 0.999991; max abs 0.015625; mean abs 0.00157212; isolated PASS max abs 0
+PASS add_1: cos 0.999990; max abs 0.015625; mean abs 0.00157866; isolated PASS max abs 0
+PASS gelu: cos 0.999978; max abs 0.0234375; mean abs 0.00125992; isolated PASS max abs 0.0078125
+PASS matmul_1: cos 0.999972; max abs 0.00585938; mean abs 0.00111675; isolated PASS max abs 0.00390625
+PASS add_2: cos 0.999973; max abs 0.00585938; mean abs 0.00111142; isolated PASS max abs 0
+PASS add: cos 0.999997; max abs 0.015625; mean abs 0.00111783; isolated PASS max abs 0
+gpt2_mlp: PASS (7/7 layers end-to-end, 7/7 isolated); 93,953 cycles; status 0
+cycles: 93953
+functional_packets: None
+elf_sha256: ea74b4ce3250116fda28bd8493c1c43a13a214ed9ff383d57033e694c9ab7cbb
+layer attribution cycle_accurate: valid=True 
+cycle-accurate: PASS 7/7 layers

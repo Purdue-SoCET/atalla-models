@@ -1,0 +1,50 @@
+assembly written to /Users/robertzhang/Documents/GitHub/aihw/sem-close/cycles/cycle_runs/sim_a7f2209/programs/weight_stationary_128x32x32/O2/prog.s
+program image written to /Users/robertzhang/Documents/GitHub/aihw/sem-close/cycles/cycle_runs/sim_a7f2209/programs/weight_stationary_128x32x32/O2/prog.in
+/Users/robertzhang/Documents/GitHub/aihw/sem-close/cycles/cycle_runs/sim_a7f2209/programs/weight_stationary_128x32x32/gemm.c: 16500 cycles (2.5 s)
+machine: atalla-0x01: MEISSA, 16 lanes, 16 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-row scratchpad order
+
+16500 cycles
+
+where the cycles went:
+  frontend:refill            8278   50.2%
+  stall:hazard:sdma          4493   27.2%
+  issue                      1482    9.0%
+  frontend:icache             776    4.7%
+  stall:hazard:branch         515    3.1%
+  stall:hazard:scalar_alu      410    2.5%
+  stall:regfile               325    2.0%
+  halt:drain                  114    0.7%
+  stall:hazard:scalar_load      105    0.6%
+  stall:hazard:scalar_muldiv        2    0.0%
+
+issue: 1482 packets (0.090/cycle), 1637 ops (0.099/cycle), slots 27.6% full
+instruction mix: scalar_alu 429, branch 319, vreg_load 288, convert 128, gemm 128, vector_lane 128, vreg_store 128, weight_load 32, scalar_load 23, scalar_store 11, scalar_muldiv 9, sdma_load 9, sdma_store 4, halt 1
+
+unit busy:
+  gsau               4992   30.3%
+  array              4096   24.8%
+  dram_channel       3944   23.9%
+  sdma0              2610   15.8%
+  sdma1              1945   11.8%
+  vlsu1              1280    7.8%
+  vlsu0              1024    6.2%
+  dcache              305    1.8%
+  lanes               256    1.6%
+  lsu                 172    1.0%
+  ex2                 128    0.8%
+  ex4                  19    0.1%
+
+DRAM: 31552 bytes in 3944 bursts, 1.91 B/cycle of 8 peak, channel busy 23.9%
+  icache      584 bursts     4672 bytes  waited 31 cycles
+  dcache       32 bursts      256 bytes  waited 8 cycles
+  scpad0     2048 bursts    16384 bytes  waited 1429 cycles
+  scpad1     1280 bursts    10240 bytes  waited 517 cycles
+
+work: 266240 FLOPs (lanes 4096, array 262144), 16.1 FLOP/cycle, array MAC use 0.78%
+arithmetic intensity: 8.44 FLOP/DRAM byte
+
+performance report written to perf.json
+reference result: not checked -- no reference for gemm in the compiler's harness
+dependency check: nothing found
+output 0x6000 (bf16): shape 128x32, min 0, max 0, mean 0: [0, 0, 0, 0, 0, 0, ...]
+  saved to C_cycle.npy

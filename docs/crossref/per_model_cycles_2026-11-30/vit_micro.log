@@ -1,0 +1,58 @@
+Schedule: 937 lines, 24 kernel calls -> <scratch>/per_model_cycles/work/vit_micro/build/graph_schedule.c
+  if (matmul_kernel((GlobalTile *)&tensor_x_matrix_ref, (GlobalTile *)&tensor_transpose_1_ref, (Global
+  if (add_kernel((GlobalTile *)&tensor_matmul_2_ref, (GlobalTile *)&tensor_patch_embed_bias_ref, (Glob
+  if (add_kernel((GlobalTile *)&tensor_add_3_ref, (GlobalTile *)&tensor_pos_embed_ref, (GlobalTile *)&
+  if (layernorm_kernel((GlobalTile *)&tensor_add_ref, (GlobalTile *)&tensor_ln1_weight_ref, (GlobalTil
+  if (matmul_kernel((GlobalTile *)&tensor_layer_norm_matrix_ref, (GlobalTile *)&tensor_transpose_2_ref
+  if (add_kernel((GlobalTile *)&tensor_matmul_3_ref, (GlobalTile *)&tensor_q_proj_bias_ref, (GlobalTil
+  if (matmul_kernel((GlobalTile *)&tensor_layer_norm_matrix_ref, (GlobalTile *)&tensor_transpose_3_ref
+  if (add_kernel((GlobalTile *)&tensor_matmul_4_ref, (GlobalTile *)&tensor_k_proj_bias_ref, (GlobalTil
+  ... (16 more)
+Kernel source bindings: 24; 
+Kernel capability report: <scratch>/per_model_cycles/work/vit_micro/build/kernel_manifest.json: Schedule emitted; run build_model.py to compile and link its ELF.
+<class 'ppci.arch.atalla.arch.AtallaArch'>
+Linked <scratch>/per_model_cycles/work/vit_micro/build/output.elf (197520 bytes); DRAM payload 120832 bytes at 0x80000
+Schedule: 937 lines, 24 kernel calls -> <scratch>/per_model_cycles/work/vit_micro/build/graph_schedule.c
+  if (matmul_kernel((GlobalTile *)&tensor_x_matrix_ref, (GlobalTile *)&tensor_transpose_1_ref, (Global
+  if (add_kernel((GlobalTile *)&tensor_matmul_2_ref, (GlobalTile *)&tensor_patch_embed_bias_ref, (Glob
+  if (add_kernel((GlobalTile *)&tensor_add_3_ref, (GlobalTile *)&tensor_pos_embed_ref, (GlobalTile *)&
+  if (layernorm_kernel((GlobalTile *)&tensor_add_ref, (GlobalTile *)&tensor_ln1_weight_ref, (GlobalTil
+  if (matmul_kernel((GlobalTile *)&tensor_layer_norm_matrix_ref, (GlobalTile *)&tensor_transpose_2_ref
+  if (add_kernel((GlobalTile *)&tensor_matmul_3_ref, (GlobalTile *)&tensor_q_proj_bias_ref, (GlobalTil
+  if (matmul_kernel((GlobalTile *)&tensor_layer_norm_matrix_ref, (GlobalTile *)&tensor_transpose_3_ref
+  if (add_kernel((GlobalTile *)&tensor_matmul_4_ref, (GlobalTile *)&tensor_k_proj_bias_ref, (GlobalTil
+  ... (16 more)
+Kernel source bindings: 24; 
+Kernel capability report: <scratch>/per_model_cycles/work/vit_micro/build/kernel_manifest.json: Schedule emitted; run build_model.py to compile and link its ELF.
+Linked <scratch>/per_model_cycles/work/vit_micro/build/output.elf (197520 bytes); DRAM payload 120832 bytes at 0x80000
+Simulated 100,000 cycles (10.8s): matmul_kernel_block33+660
+PASS matmul_2: cos 1.000000; max abs 0; mean abs 0; isolated PASS max abs 0
+PASS add_3: cos 1.000000; max abs 0; mean abs 0; isolated PASS max abs 0
+PASS add: cos 1.000000; max abs 0; mean abs 0; isolated PASS max abs 0
+PASS layer_norm: cos 0.999994; max abs 0.015625; mean abs 0.00177703; isolated PASS max abs 0.015625
+PASS matmul_3: cos 0.999992; max abs 0.0078125; mean abs 0.00146073; isolated PASS max abs 0
+PASS add_4: cos 0.999991; max abs 0.0078125; mean abs 0.00145292; isolated PASS max abs 0
+PASS matmul_4: cos 0.999991; max abs 0.015625; mean abs 0.00161678; isolated PASS max abs 0
+PASS add_5: cos 0.999990; max abs 0.015625; mean abs 0.00162133; isolated PASS max abs 0
+PASS matmul_5: cos 0.999991; max abs 0.0078125; mean abs 0.00159255; isolated PASS max abs 0
+PASS add_6: cos 0.999991; max abs 0.015625; mean abs 0.00155729; isolated PASS max abs 0
+FAIL matmul: cos 0.999979; max abs 0.0625; mean abs 0.0101235; isolated PASS max abs 0
+PASS mul: cos 0.999977; max abs 0.0117188; mean abs 0.0018138; isolated PASS max abs 0.00390625
+PASS softmax: cos 0.999990; max abs 0.000976562; mean abs 9.36985e-05; isolated PASS max abs 0.000488281
+PASS matmul_1: cos 0.999989; max abs 0.00390625; mean abs 0.000652917; isolated PASS max abs 0
+PASS matmul_6: cos 0.999988; max abs 0.00244141; mean abs 0.000450888; isolated PASS max abs 0
+PASS add_7: cos 0.999990; max abs 0.00390625; mean abs 0.000450432; isolated PASS max abs 0
+PASS add_1: cos 0.999998; max abs 0.0078125; mean abs 0.00046742; isolated PASS max abs 0
+PASS layer_norm_1: cos 0.999992; max abs 0.015625; mean abs 0.00216221; isolated PASS max abs 0.015625
+PASS matmul_7: cos 0.999989; max abs 0.015625; mean abs 0.00179044; isolated PASS max abs 0
+PASS add_8: cos 0.999989; max abs 0.015625; mean abs 0.00177637; isolated PASS max abs 0
+PASS gelu: cos 0.999975; max abs 0.0195312; mean abs 0.00143131; isolated PASS max abs 0.0078125
+PASS matmul_8: cos 0.999971; max abs 0.0078125; mean abs 0.00111366; isolated PASS max abs 0.00390625
+PASS add_9: cos 0.999972; max abs 0.0078125; mean abs 0.0011225; isolated PASS max abs 0
+PASS add_2: cos 0.999994; max abs 0.0078125; mean abs 0.00138426; isolated PASS max abs 0
+vit_micro: FAIL (23/24 layers end-to-end, 24/24 isolated); 145,960 cycles; status 0
+cycles: 145960
+functional_packets: None
+elf_sha256: 2026b25135cdaf3fe82ca12cd15d8c30505d63900569d013e4fd572b43fb3189
+layer attribution cycle_accurate: valid=True 
+cycle-accurate: FAIL 23/24 layers

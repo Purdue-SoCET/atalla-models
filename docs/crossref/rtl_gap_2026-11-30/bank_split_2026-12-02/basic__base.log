@@ -1,0 +1,47 @@
+~/Documents/GitHub/aihw/sem-close/rtl-run/inputs/basic.elf: 35643 cycles (6.5 s)
+machine: atalla-0x01: MEISSA, 16 lanes, 16 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-row scratchpad order
+
+35643 cycles
+
+where the cycles went:
+  frontend:refill           13069   36.7%
+  stall:hazard:sdma          8597   24.1%
+  issue                      5205   14.6%
+  frontend:icache            3543    9.9%
+  stall:hazard:scalar_alu     1576    4.4%
+  stall:hazard:scalar_load      961    2.7%
+  stall:regfile               894    2.5%
+  stall:hazard:branch         871    2.4%
+  stall:hazard:scalar_muldiv      306    0.9%
+  halt:drain                  305    0.9%
+  stall:hazard:vector_lane      190    0.5%
+  stall:ex5                   105    0.3%
+  stall:ex4                    15    0.0%
+  stall:ex1                     6    0.0%
+
+issue: 5205 packets (0.146/cycle), 5666 ops (0.159/cycle), slots 27.2% full
+instruction mix: scalar_alu 1855, branch 1266, vreg_load 610, vector_lane 482, convert 418, scalar_load 330, vreg_store 288, scalar_muldiv 123, weight_load 96, gemm 96, scalar_store 73, sdma_load 19, sdma_store 9, halt 1
+
+unit busy:
+  dram_channel       9992   28.0%
+  sdma0              6624   18.6%
+  gsau               3744   10.5%
+  sdma1              3499    9.8%
+  vlsu0              3088    8.7%
+  array              3072    8.6%
+  dcache             1908    5.4%
+  lsu                1850    5.2%
+  vlsu1              1792    5.0%
+  lanes               964    2.7%
+  ex2                 616    1.7%
+  ex4                 242    0.7%
+
+DRAM: 79936 bytes in 9992 bursts, 2.24 B/cycle of 8 peak, channel busy 28.0%
+  icache     2592 bursts    20736 bytes  waited 199 cycles
+  dcache      232 bursts     1856 bytes  waited 87 cycles
+  scpad0     4608 bursts    36864 bytes  waited 3349 cycles
+  scpad1     2560 bursts    20480 bytes  waited 1459 cycles
+
+work: 212032 FLOPs (lanes 15424, array 196608), 5.9 FLOP/cycle, array MAC use 0.27%
+arithmetic intensity: 2.65 FLOP/DRAM byte
+

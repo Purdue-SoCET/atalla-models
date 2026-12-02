@@ -1,0 +1,76 @@
+<programs>/weight_stationary_32x32x128/O0/prog.in: 32404 cycles (14.5 s)
+machine: atalla-0x01: MEISSA, 16 lanes, 16 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-row scratchpad order
+
+32404 cycles
+
+where the cycles went:
+  issue                      6978   21.5%
+  stall:hazard:scalar_load     6910   21.3%
+  stall:hazard:gemm          5246   16.2%
+  stall:hazard:vreg_load     3806   11.7%
+  stall:scpad_order          2582    8.0%
+  stall:hazard:scalar_alu     2407    7.4%
+  stall:hazard:sdma          1969    6.1%
+  frontend:icache             758    2.3%
+  stall:hazard:branch         515    1.6%
+  stall:hazard:vector_lane      512    1.6%
+  stall:regfile               318    1.0%
+  halt:drain                  255    0.8%
+  frontend:refill             115    0.4%
+  stall:hazard:scalar_muldiv       26    0.1%
+  stall:ex1                     7    0.0%
+
+issue: 6978 packets (0.215/cycle), 7265 ops (0.224/cycle), slots 26.0% full
+instruction mix: scalar_alu 2551, scalar_load 1815, vreg_load 896, vreg_store 640, branch 442, scalar_store 372, weight_load 128, convert 128, gemm 128, vector_lane 128, scalar_muldiv 20, sdma_load 12, sdma_store 4, halt 1
+
+unit busy:
+  lsu                6864   21.2%
+  dcache             6121   18.9%
+  gsau               4992   15.4%
+  dram_channel       4848   15.0%
+  array              4096   12.6%
+  vlsu3              3715   11.5%
+  sdma1              3136    9.7%
+  sdma0              2645    8.2%
+  vlsu1              2048    6.3%
+  vlsu0              1024    3.2%
+  lanes               256    0.8%
+  ex2                 128    0.4%
+  ex4                  40    0.1%
+
+DRAM: 38784 bytes in 4848 bursts, 1.20 B/cycle of 8 peak, channel busy 15.0%
+  icache      688 bursts     5504 bytes  waited 99 cycles
+  dcache       64 bursts      512 bytes  waited 16 cycles
+  scpad0     2048 bursts    16384 bytes  waited 1573 cycles
+  scpad1     2048 bursts    16384 bytes  waited 859 cycles
+
+work: 266240 FLOPs (lanes 4096, array 262144), 8.2 FLOP/cycle, array MAC use 0.40%
+arithmetic intensity: 6.86 FLOP/DRAM byte
+
+performance report written to perf.json
+against the functional sim (lanes reduction order):
+  every register write matches the functional sim's, in order
+  DRAM 0x1e8340: model 0x0000, functional sim 0xbe8c
+  DRAM 0x1e8342: model 0x0000, functional sim 0x3e2d
+  DRAM 0x1e8344: model 0x0000, functional sim 0xbe66
+  DRAM 0x1e8346: model 0x0000, functional sim 0x3de3
+  DRAM 0x1e8348: model 0x0000, functional sim 0xbd38
+  DRAM 0x1e834a: model 0x0000, functional sim 0xbe54
+  DRAM 0x1e834c: model 0x0000, functional sim 0xbde7
+  DRAM 0x1e834e: model 0x0000, functional sim 0xbe19
+  DRAM 0x1e8350: model 0x0000, functional sim 0x3d29
+  DRAM 0x1e8352: model 0x0000, functional sim 0x3e96
+  DRAM 0x1e8354: model 0x0000, functional sim 0xbd2c
+  DRAM 0x1e8356: model 0x0000, functional sim 0xbf07
+  DRAM 0x1e8358: model 0x0000, functional sim 0x3cdb
+  DRAM 0x1e835a: model 0x0000, functional sim 0x3e65
+  DRAM 0x1e835c: model 0x0000, functional sim 0x3e88
+  DRAM 0x1e835e: model 0x0000, functional sim 0xbce6
+  DRAM 0x1e8360: model 0x0000, functional sim 0xbd6b
+  DRAM 0x1e8362: model 0x0000, functional sim 0x3e97
+  DRAM 0x1e8364: model 0x0000, functional sim 0xbefd
+  DRAM 0x1e8366: model 0x0000, functional sim 0x3f03
+  160 differences
+dependency check: nothing found
+output 0x7000 (bf16): shape 32x32, min -7.406, max 7.781, mean 0.1087: [-0.3125, 1.109, -0.4453, -1.508, 0.9648, -1.422, ...]
+  saved to C_cycle.npy

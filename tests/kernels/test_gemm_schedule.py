@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""GEMM schedule variants (``ATALLA_GEMM_SCHEDULE=baseline|double_buffer``).
+"""GEMM schedule variants (``ATALLA_GEMM_SCHEDULE=baseline|double_buffer|weight_stationary|auto``).
 
 Checks, for a 64x64x64 GEMM (2x2x2 tiles) and a partial-tile 40x20x100 GEMM:
 
@@ -7,7 +7,9 @@ Checks, for a 64x64x64 GEMM (2x2x2 tiles) and a partial-tile 40x20x100 GEMM:
 2. The ``double_buffer`` K-loop body issues exactly two ``scpad_load`` calls per
    iteration (the A tile and the next weight tile), and the C tile is loaded /
    stored once per (mi, ni) outside the K loop.
-3. Both variants run on the functional simulator through the same
+3. ``weight_stationary`` uses loop order ``ni > ki > mi`` with exactly one weight
+   fetch + push per (ni, ki) and C/A DMAs inside the mi loop.
+4. All variants run on the functional simulator through the same
    ``c_emitter`` pipeline ``run_graph.py`` uses, agree bit-for-bit, and match a
    NumPy BF16 reference (cosine >= 0.999).
 
@@ -49,8 +51,12 @@ def _load_graph_kernels():
 
 _gemm = _load_graph_kernels()
 SCHEDULES, gemm_c, gemm_schedule = _gemm.SCHEDULES, _gemm.gemm_c, _gemm.gemm_schedule
+gemm_traffic, auto_schedule = _gemm.gemm_traffic, _gemm.auto_schedule
 
 SHAPES = [(64, 64, 64), (40, 20, 100)]
+# Extra shapes for the sim agreement test: multi-M partial-N single-K (AlexNet conv
+# shape class), multi-M multi-N with a partial N tail and Kt > 1, and Mt = 1.
+SIM_SHAPES = SHAPES + [(96, 3, 27), (64, 40, 40), (1, 40, 40)]
 
 
 def _compile(c_source: str, tmp: Path, tag: str) -> str:
@@ -120,9 +126,35 @@ def test_both_variants_compile_and_double_buffer_structure():
             # C tile load/store once per (mi, ni), outside the K loop.
             outer = db.replace(body, "")
             assert outer.count("scpad_load(sp_c") == 1 and outer.count("scpad_store(sp_c") == 1
-            # Weight loop unrolled by 2.
+            # Weight loop unrolled by 2, walking rows last-to-first (lw.vi
+            # shifts in at column 0 since functional_sim PR #3).
             push_fn = db[db.index("void push_weights"):db.index("int main()")]
-            assert push_fn.count("load_weights(") == 2 and "wi = wi + 2;" in push_fn
+            if os.environ.get("ATALLA_GEMM_LWVI_ORDER", "").strip().lower() == "first":
+                # Legacy order for a functional sim older than 30d9f2c.
+                assert push_fn.count("load_weights(") == 2 and "wi = wi + 2;" in push_fn
+            else:
+                assert push_fn.count("load_weights(") == 2
+                assert "int wi = tile_sz;" in push_fn and "while (wi > 0)" in push_fn
+                assert push_fn.count("wi = wi - 1;") == 2 and "wi + " not in push_fn
+                # Each decrement precedes the row it loads: w1 (odd row) then w0.
+                assert (push_fn.index("wi = wi - 1;") < push_fn.index("vec w1")
+                        < push_fn.index("load_weights(w1)") < push_fn.rindex("wi = wi - 1;")
+                        < push_fn.index("vec w0") < push_fn.index("load_weights(w0)"))
+
+            ws = gemm_c(M, N, K, schedule="weight_stationary")
+            main = ws[ws.index("int main()"):]
+            # Loop nest ni > ki > mi.
+            assert main.index("while (ni < N_tiles)") < main.index("while (ki < K_tiles)") \
+                < main.index("while (mi < M_tiles)")
+            wbody = _k_loop_body(ws)
+            mloop = wbody[wbody.index("while (mi < M_tiles)"):]
+            pre_m = wbody[:wbody.index("while (mi < M_tiles)")]
+            # One weight fetch + one push per (ni, ki), before (outside) the mi loop.
+            assert pre_m.count("fetch_weight_tile(") == 1 and pre_m.count("push_weights(") == 1
+            assert "fetch_weight_tile(" not in mloop and "push_weights(" not in mloop
+            # C round trip + A tile per (ni, ki, mi); A goes through SP1 after the push.
+            assert mloop.count("scpad_load(") == 2 and mloop.count("scpad_store(") == 1
+            assert "load_weights(" not in main, "lw.vi only via push_weights"
 
             base = gemm_c(M, N, K, schedule="baseline")
             bbody = _k_loop_body(base)
@@ -153,21 +185,13 @@ def _sim_child(M: int, N: int, K: int, sched: str, a_path: str, w_path: str, out
 
     A = np.load(a_path)
     W = np.load(w_path)
-    ks = ce._gemm_k_stride(K)
-    A_GMEM = 0x1000
-    W_GMEM = A_GMEM + ce._align_data(M * ks * 2)
-    C_GMEM = W_GMEM + ce._align_data(N * ks * 2)
-    Z_GMEM = C_GMEM + M * N * 2
-
-    img = ce.DRAMWriter()
-    ce._write_gemm_params(img, A_GMEM, W_GMEM, C_GMEM, M, N, K, Z_GMEM)
-    ce._write_matrix(img, A_GMEM, ce._padded_gemm_a(A, K), M, ks)
-    ce._write_gemm_rhs_weight(img, W_GMEM, W)
-    ce._write_zeros(img, C_GMEM, M * N)
-    ce._write_zeros(img, Z_GMEM, ce.TILE)
+    # Same image builder emit_conv / emit_linear / emit_matmul use: operands on a
+    # padded (Mp, Np) tile grid, kernel generated for the padded extents.
+    img, C_GMEM, crop = ce._gemm_image(A, W, M, N, K)
+    Mp, Np = crop[0], crop[1]
 
     em = ce.LayerEmission()
-    em.c_source = gemm_c(M, N, K, schedule=sched)
+    em.c_source = gemm_c(Mp, Np, K, schedule=sched)
     em.dram = img
     tag = f"gemm_{sched}_{M}x{N}x{K}"
     work = Path(out_dir)
@@ -176,8 +200,10 @@ def _sim_child(M: int, N: int, K: int, sched: str, a_path: str, w_path: str, out
     in_path = work / f"{tag}.in"
     in_path.write_text(ce.render_in_file(em))
     mem, EU = run_graph._run_emulator(str(in_path), str(work), tag)
-    C = run_graph._read_bf16(mem, C_GMEM, M * N).reshape(M, N)
+    raw = run_graph._read_bf16(mem, C_GMEM, Mp * Np)
+    C = ce.crop_padded_result(raw, crop)
     np.save(work / "C.npy", C)
+    np.save(work / "C_raw.npy", raw.reshape(Mp, Np))
     perf = dict(EU.perf_metrics.metrics) if hasattr(EU, "perf_metrics") else {}
     (work / "perf.json").write_text(json.dumps({k: v for k, v in perf.items()
                                                 if isinstance(v, (int, float))}))
@@ -206,7 +232,7 @@ def _run_gemm_on_sim(M: int, N: int, K: int, sched: str, A: np.ndarray, W: np.nd
 def test_schedules_agree_on_sim():
     rng = np.random.default_rng(42)
     with tempfile.TemporaryDirectory() as td:
-        for M, N, K in SHAPES:
+        for M, N, K in SIM_SHAPES:
             A = _bf16_round(rng.standard_normal((M, K)).astype(np.float32))
             W = _bf16_round(rng.standard_normal((K, N)).astype(np.float32) * 0.2)
             ref = A @ W
@@ -218,15 +244,95 @@ def test_schedules_agree_on_sim():
                 r = ref.flatten()
                 cos = float(np.dot(c, r) / (np.linalg.norm(c) * np.linalg.norm(r)))
                 assert cos >= 0.999, f"{sched} {M}x{N}x{K}: cosine {cos}"
-            np.testing.assert_array_equal(
-                outs["baseline"].view(np.uint32), outs["double_buffer"].view(np.uint32),
-                err_msg=f"{M}x{N}x{K}: schedules differ bit-wise",
-            )
-            # Data-movement accounting: fewer DMA bytes, never more.
+            for sched in SCHEDULES[1:]:
+                np.testing.assert_array_equal(
+                    outs["baseline"].view(np.uint32), outs[sched].view(np.uint32),
+                    err_msg=f"{M}x{N}x{K}: {sched} differs bit-wise from baseline",
+                )
+            # Data-movement accounting matches the analytic model exactly.
+            for sched in SCHEDULES:
+                exp = gemm_traffic(M, N, K, sched)
+                for key in ("bytes_loaded", "bytes_written"):
+                    got = perfs[sched].get(key)
+                    if got is not None:
+                        assert got == exp[key], (M, N, K, sched, key, got, exp[key])
             b0 = perfs["baseline"].get("bytes_loaded")
             b1 = perfs["double_buffer"].get("bytes_loaded")
             if b0 is not None and b1 is not None:
                 assert b1 <= b0, (b0, b1)
+
+
+def test_auto_rule():
+    # AlexNetSmall conv shapes (Mt > 1, Kt = 1): weight-stationary.
+    for shape in [(1024, 1, 27), (256, 1, 9), (64, 3, 9), (64, 2, 27)]:
+        assert auto_schedule(*shape) == "weight_stationary", shape
+    # Mt = 1 (classifier / GPT-2 at T = 32): double_buffer.
+    for shape in [(1, 40, 40), (32, 128, 32), (32, 32, 128), (1, 512, 512), (2, 32, 128)]:
+        assert auto_schedule(*shape) == "double_buffer", shape
+    # Multi-M with several K tiles: weight_stationary.  Until 2026-11-29 the rule
+    # compared DMA bytes and returned double_buffer here; on atalla-sim
+    # double_buffer takes 9 to 32% more cycles than weight_stationary on such shapes
+    # (docs/gemm_schedule_cycle_study.md section 10, test_auto_picks_measured_fastest).
+    for shape in [(64, 64, 64), (40, 20, 100), (256, 24, 72), (64, 32, 432), (128, 128, 128)]:
+        assert auto_schedule(*shape) == "weight_stationary", shape
+    for M, N, K in SIM_SHAPES:
+        assert gemm_c(M, N, K, schedule="auto") == gemm_c(M, N, K, schedule=auto_schedule(M, N, K))
+
+
+MEASURED_SHAPES = _MODELS_ROOT.parent / "cycle_runs" / "sim_a7f2209_shapes" / "shapes.json"
+# auto may be this much slower than the measured-fastest schedule (differences
+# under 1% come from loop layout at -O0, not from the schedule's data movement).
+AUTO_TOLERANCE = 1.01
+
+
+def test_auto_picks_measured_fastest():
+    """auto_schedule() against the committed atalla-sim cycle table: for every
+    measured shape and machine config, the schedule auto picks is within 1% of the
+    fastest correct schedule (3% for 1xNxK, N < 32, on the 8 KB-icache config)."""
+    import json
+    shapes = json.loads(MEASURED_SHAPES.read_text())
+    checked = 0
+    for e in shapes:
+        pick = auto_schedule(e["M"], e["N"], e["K"])
+        assert pick in ("double_buffer", "weight_stationary")
+        delta = _gemm.schedule_cycle_delta(e["M"], e["N"], e["K"])
+        assert (delta < 0) == (pick == "weight_stationary")
+        for cfg in ("default", "rtl_like", "warm"):
+            c = e[cfg]
+            if "best" not in c:          # a schedule missing or with wrong output: nothing to rank
+                continue
+            cyc = {s: c["cycles"][s] for s in ("baseline", "double_buffer", "weight_stationary")}
+            fastest = min(cyc.values())
+            # Known exception, asserted so it stays visible: with the 8 KB icache of
+            # rtl_like, single-row-tile GEMMs with a partial N tile (1xNxK, N < 32)
+            # run 2.0 to 2.6% faster on the smaller baseline program than on
+            # double_buffer.  auto never picks baseline; bound that loss at 3%.
+            tol = 1.03 if (cfg == "rtl_like" and e["M"] < 32 and e["N"] < 32) else AUTO_TOLERANCE
+            assert cyc[pick] <= fastest * tol, (e["shape"], cfg, pick, cyc)
+            checked += 1
+    assert checked >= 100, checked      # 46 shapes x 3 configs were measured
+    # The shape the old byte rule got wrong (it returned double_buffer).
+    e = next(x for x in shapes if x["shape"] == "64x64x64")
+    c = e["default"]["cycles"]
+    assert auto_schedule(64, 64, 64) == "weight_stationary" and c["weight_stationary"] < c["double_buffer"]
+
+
+def test_auto_cycle_model_sign_matches_measurement():
+    """The calibrated model predicts which of double_buffer / weight_stationary is
+    faster on every measured shape where they differ by more than 1%."""
+    import json
+    n = 0
+    for e in json.loads(MEASURED_SHAPES.read_text()):
+        c = e["default"]
+        if "best" not in c:
+            continue
+        db, ws = c["cycles"]["double_buffer"], c["cycles"]["weight_stationary"]
+        if abs(db - ws) <= 0.01 * min(db, ws):
+            continue
+        est = _gemm.schedule_cycle_delta(e["M"], e["N"], e["K"])     # ws - db
+        assert (est < 0) == (ws < db), (e["shape"], est, db, ws)
+        n += 1
+    assert n >= 30, n
 
 
 if __name__ == "__main__":
@@ -236,4 +342,7 @@ if __name__ == "__main__":
     else:
         test_both_variants_compile_and_double_buffer_structure()
         test_schedules_agree_on_sim()
+        test_auto_rule()
+        test_auto_picks_measured_fastest()
+        test_auto_cycle_model_sign_matches_measurement()
         print("ok")

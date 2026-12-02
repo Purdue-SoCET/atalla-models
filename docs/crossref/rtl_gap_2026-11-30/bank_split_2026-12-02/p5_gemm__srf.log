@@ -1,0 +1,45 @@
+~/Documents/GitHub/aihw/sem-close/rtl-crosscheck/kernel_images/p5_gemm.in: 6854 cycles (1.1 s)
+machine: atalla-0x01: MEISSA, 16 lanes, 16 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-row scratchpad order
+
+6854 cycles
+
+where the cycles went:
+  frontend:refill            2495   36.4%
+  issue                      1120   16.3%
+  stall:regfile              1007   14.7%
+  frontend:icache             734   10.7%
+  stall:hazard:scalar_alu      611    8.9%
+  stall:hazard:sdma           349    5.1%
+  stall:hazard:branch         135    2.0%
+  stall:hazard:scalar_load      121    1.8%
+  halt:drain                  114    1.7%
+  stall:hazard:scalar_muldiv       67    1.0%
+  stall:ex4                    52    0.8%
+  stall:scpad_order            49    0.7%
+
+issue: 1120 packets (0.163/cycle), 1220 ops (0.178/cycle), slots 27.2% full
+instruction mix: scalar_alu 615, branch 202, vreg_load 96, scalar_muldiv 76, vector_lane 52, weight_load 32, convert 32, gemm 32, vreg_store 32, scalar_load 22, sdma_load 20, scalar_store 4, sdma_store 4, halt 1
+
+unit busy:
+  gsau               1248   18.2%
+  array              1024   14.9%
+  dram_channel        728   10.6%
+  vlsu0               512    7.5%
+  sdma0               325    4.7%
+  dcache              261    3.8%
+  vlsu1               256    3.7%
+  ex4                 152    2.2%
+  sdma1               148    2.2%
+  lsu                 126    1.8%
+  lanes               104    1.5%
+  ex2                  32    0.5%
+
+DRAM: 5824 bytes in 728 bursts, 0.85 B/cycle of 8 peak, channel busy 10.6%
+  icache      600 bursts     4800 bytes  waited 5 cycles
+  dcache       32 bursts      256 bytes  waited 8 cycles
+  scpad0       64 bursts      512 bytes  waited 7 cycles
+  scpad1       32 bursts      256 bytes  waited 0 cycles
+
+work: 67200 FLOPs (lanes 1664, array 65536), 9.8 FLOP/cycle, array MAC use 0.47%
+arithmetic intensity: 11.54 FLOP/DRAM byte
+
