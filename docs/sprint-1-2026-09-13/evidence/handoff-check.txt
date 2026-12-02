@@ -1,0 +1,7 @@
+Input: relu.in
+SHA256: 69d602e822f94d43226cc7e9951de8f520b1e611ac925db883600f03b853d8ce
+Check: merged_in_to_ram_hex.mem_to_flat_bytes(Memory(input))
+REPRODUCED COMPATIBILITY REJECTION
+Data word at 0x3C (bytes 0x3C..0x3F) overlaps instruction packet at 0x3C..0x4F. Check .data vs instr section in the merged .in.
+
+This checks unified flat RAM conversion, not ReLU arithmetic or actual RTL execution.

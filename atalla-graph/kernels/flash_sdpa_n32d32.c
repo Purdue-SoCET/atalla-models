@@ -7,10 +7,15 @@
 /*
  * Flash-attention matched contract (N=32, D=32, non-causal):
  *   Q @ K^T -> row softmax -> (softmax probs) @ V
- * DRAM addresses:
- *   scale (f32) @ 0x0C00, Q @ 0x1000, K @ 0x3000, V @ 0x5000, O @ 0x7000
- * Scratchpad:
- *   sid0 row 0 used for single-row DMA / vector loads.
+ * DRAM layout (see codegen/c_emitter.py::emit_sdpa, docs/flash_sdpa_investigation.md):
+ *   scale (f32) @ 0x0C00, Q @ 0x1000 (N,D row-major), K @ 0x3000 (N,D row-major),
+ *   V @ 0x5000 stored TRANSPOSED (V^T, (D,N) row-major), O @ 0x7000 (N,D row-major).
+ * Weight contract of the functional sim's gemm.vv: lane j of the output is the dot
+ * product of the activation with the j-th stationary weight column; the reversed
+ * load loop below (idx = 31 - col, in shift mode) puts scratchpad row j into column j.
+ * So the K tile is used row-major (s[j] = q . K[j,:]) and the V tile must hold V^T
+ * (o[j] = p . V[:,j]).  All scratchpad traffic uses SP0 (sid 0): the K/V tiles are
+ * DMA'd with sid 0 and must be read back with sid 0 (vector_load 4th arg = sid).
  *
  * Keep Unix (LF) line endings — CRLF breaks atalla_cc / ppci and yields wrong code.
  * The emitter packs Q/K row-major and V transposed. Reverse row loads into
@@ -31,7 +36,9 @@ int main() {
     volatile int sdma_ctl_row = SDMA_RS3(0, 1, N, N);
     volatile int sdma_ctl_tile = SDMA_RS3(0, N, N, N);
 
-    /* Match flash generator: warm weight FIFO before first real block load. */
+    /* Warm the weight buffer with 32 loads.  Needed only by functional_sim <= f159f0d
+     * (fill-then-shift lw.vi); since d3bff9d every lw.vi shifts in at column 0, so the
+     * 32 real loads below fully displace these and the warm-up is redundant but harmless. */
     scpad_load(sp, Q_GMEM, sdma_ctl_row);
     vec warm = vector_load(sp, 0, N_M1, 0);
     int w = 0;

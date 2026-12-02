@@ -13,6 +13,10 @@ from graph.fx_capture import capture
 from graph.tile_planner import plan_tiles
 import run_graph as runner
 
+# Written for the standalone runtime-configured kernels (ATALLA_KERNEL_SOURCE=runtime);
+# see conftest.py.
+pytestmark = pytest.mark.usefixtures("runtime_kernels")
+
 
 class PoolThenAdd(torch.nn.Module):
     def __init__(self, options, functional=False):

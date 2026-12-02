@@ -1,0 +1,47 @@
+{
+ "backend": "cycle-accurate",
+ "atol": 0.01,
+ "rtol": 0.03,
+ "passed": true,
+ "results": [
+  {
+   "node": "matmul",
+   "operation": "matmul",
+   "passed": true,
+   "cosine_similarity": 0.9999999999999999,
+   "max_abs": 0.0,
+   "mean_abs": 0.0,
+   "rel_l2": 0.0,
+   "rel_max": 0.0,
+   "elems": 32,
+   "finite": true
+  },
+  {
+   "node": "add",
+   "operation": "add",
+   "passed": true,
+   "cosine_similarity": 1.0,
+   "max_abs": 0.0,
+   "mean_abs": 0.0,
+   "rel_l2": 0.0,
+   "rel_max": 0.0,
+   "elems": 32,
+   "finite": true
+  },
+  {
+   "node": "layer_norm",
+   "operation": "layernorm",
+   "passed": true,
+   "cosine_similarity": 0.9999940817413392,
+   "max_abs": 0.015625,
+   "mean_abs": 0.00171661376953125,
+   "rel_l2": 0.003748944544185295,
+   "rel_max": 0.006060606060606061,
+   "elems": 32,
+   "finite": true
+  }
+ ],
+ "elf_sha256": "0185c723b4cdc3061b5067b952ad9cf7d1e29a53a4db6295dc3c51935054d4bb",
+ "cycles": 12668,
+ "matches_upstream_numerical_report": true
+}

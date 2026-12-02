@@ -5,6 +5,10 @@ import sys
 
 import pytest
 
+# Written for the standalone runtime-configured kernels (ATALLA_KERNEL_SOURCE=runtime);
+# see conftest.py.
+pytestmark = pytest.mark.usefixtures("runtime_kernels")
+
 ROOT = Path(__file__).resolve().parents[1] / 'atalla-graph' / 'kernels'
 PACKAGE = '_kernel_source_tests'
 spec = importlib.util.spec_from_file_location(PACKAGE,ROOT/'__init__.py',submodule_search_locations=[str(ROOT)])

@@ -1,0 +1,197 @@
+{
+  "x": {
+    "address": 524288,
+    "shape": [
+      1,
+      32
+    ],
+    "bytes": 2048,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "weights_0": {
+    "address": 526336,
+    "shape": [
+      32,
+      32
+    ],
+    "bytes": 2048,
+    "storage_layout": 1,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "biases_0": {
+    "address": 528384,
+    "shape": [
+      32
+    ],
+    "bytes": 2048,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "matmul": {
+    "address": 530432,
+    "shape": [
+      1,
+      32
+    ],
+    "bytes": 2048,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "add": {
+    "address": 532480,
+    "shape": [
+      1,
+      32
+    ],
+    "bytes": 2048,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "relu": {
+    "address": 534528,
+    "shape": [
+      1,
+      32
+    ],
+    "bytes": 2048,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "weights_1": {
+    "address": 536576,
+    "shape": [
+      32,
+      32
+    ],
+    "bytes": 2048,
+    "storage_layout": 1,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "biases_1": {
+    "address": 538624,
+    "shape": [
+      32
+    ],
+    "bytes": 2048,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "matmul_1": {
+    "address": 540672,
+    "shape": [
+      1,
+      32
+    ],
+    "bytes": 2048,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "add_1": {
+    "address": 542720,
+    "shape": [
+      1,
+      32
+    ],
+    "bytes": 2048,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "relu_1": {
+    "address": 544768,
+    "shape": [
+      1,
+      32
+    ],
+    "bytes": 2048,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "mul": {
+    "address": 546816,
+    "shape": [
+      1,
+      32
+    ],
+    "bytes": 2048,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "add_2": {
+    "address": 548864,
+    "shape": [
+      1,
+      32
+    ],
+    "bytes": 2048,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "output_weight": {
+    "address": 550912,
+    "shape": [
+      32,
+      32
+    ],
+    "bytes": 2048,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "transpose": {
+    "address": 552960,
+    "shape": [
+      32,
+      32
+    ],
+    "bytes": 2048,
+    "storage_layout": 1,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "matmul_2": {
+    "address": 555008,
+    "shape": [
+      1,
+      32
+    ],
+    "bytes": 2048,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "output_bias": {
+    "address": 557056,
+    "shape": [
+      32
+    ],
+    "bytes": 2048,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "add_3": {
+    "address": 559104,
+    "shape": [
+      1,
+      32
+    ],
+    "bytes": 2048,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  }
+}

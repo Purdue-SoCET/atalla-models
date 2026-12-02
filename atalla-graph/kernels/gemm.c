@@ -17,12 +17,17 @@ void load_weight_tile(int sp_w, int w_addr, int sdma_ctl_w) {
         vector_store(zrow, sp_w, wn, 31, 1);
         wn = wn + 1;
     }
-    int wi = 0;
-    while (wi < tile_sz) {
+    /* Push the tile's rows last-to-first: since functional_sim PR #3 (30d9f2c, pinned
+     * as d3bff9d) every lw.vi inserts at systolic column 0 and shifts older columns
+     * right, so after tile_sz loads column j holds weight row j (same order and idiom
+     * as the generated kernel in gemm.py; do not write `while (wi >= 0)`, the
+     * simulator compares branch operands as unsigned). */
+    int wi = tile_sz;
+    while (wi > 0) {
+        wi = wi - 1;
         vec wvec = vector_load(sp_w, wi, 31, 1);
         vec clean_w = vec_op_masked("+", wvec, zrow, k_mask, zrow);
         load_weights(clean_w);
-        wi = wi + 1;
     }
 }
 

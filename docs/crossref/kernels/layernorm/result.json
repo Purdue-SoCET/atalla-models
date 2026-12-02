@@ -1,0 +1,63 @@
+{
+ "kernel": "layernorm",
+ "source": "atalla-sim/third_party/aihw-ppci-compiler/test_validation_kernels/layernorm.c",
+ "source_sha256": "35a440c13fc11007bd46c497df6548ca6178f543f0d6c81ac6d901d329aba181",
+ "compile_flags": "atalla_cc --machine atalla -O 2 -p -S",
+ "asm_sha256": "112276240885b3345e8f81f5504bcfc439b9ce790aef32635b9c4b40e6b20881",
+ "image_sha256": "fdd81415a74defe798c8e3ff0254889bbb9f2138896ef94bbcab36d2da677060",
+ "seeded_dram_words": 68,
+ "atalla_sim_default": {
+  "machine": "atalla-0x01: MEISSA, 16 lanes, 16 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-row scratchpad order",
+  "cycles": 1377,
+  "packets_issued": 121,
+  "ops_issued": 136,
+  "cycle_breakdown": {
+   "frontend:icache": 904,
+   "halt:drain": 154,
+   "issue": 121,
+   "frontend:refill": 83,
+   "stall:hazard:sdma": 49,
+   "stall:hazard:scalar_load": 28,
+   "stall:regfile": 23,
+   "stall:hazard:scalar_alu": 12,
+   "stall:hazard:move": 3
+  },
+  "dram_bytes": 5760,
+  "packet_rule_violations": 0,
+  "dependency_findings": 0
+ },
+ "numpy_reference": {
+  "result": "PASS",
+  "message": "matches the numpy reference",
+  "known_compiler_bug": null
+ },
+ "dram_final_nonzero_words": 69,
+ "dram_final_sha256": "735cb13cc291b2e6b7247dbb7b133a1ce67c468a73797594ade45d3a6f411f8a",
+ "functional_sim": {
+  "packets_executed": 250,
+  "packets_executed_non_nop": 121,
+  "instructions_executed": 136,
+  "packets_static_total": 257,
+  "bytes_moved": 512.0,
+  "final_state_differences_vs_atalla_sim": 0,
+  "first_differences": []
+ },
+ "atalla_sim_rtl_like": {
+  "machine": "atalla-0x01-rtl-like: MEISSA, 16 lanes, 8 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-pad scratchpad order",
+  "cycles": 1377,
+  "packets_issued": 121,
+  "cycle_breakdown": {
+   "frontend:icache": 904,
+   "halt:drain": 154,
+   "issue": 121,
+   "frontend:refill": 83,
+   "stall:hazard:sdma": 49,
+   "stall:hazard:scalar_load": 28,
+   "stall:regfile": 23,
+   "stall:hazard:scalar_alu": 12,
+   "stall:hazard:move": 3
+  },
+  "dram_final_sha256": "735cb13cc291b2e6b7247dbb7b133a1ce67c468a73797594ade45d3a6f411f8a",
+  "dram_equals_default": true
+ }
+}

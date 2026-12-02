@@ -1,0 +1,194 @@
+[
+ {
+  "index": 0,
+  "abi_symbol": "conv_kernel",
+  "tensors": [
+   "x",
+   "conv1_weight",
+   "conv1_bias",
+   "conv2d"
+  ]
+ },
+ {
+  "index": 1,
+  "abi_symbol": "relu_kernel",
+  "tensors": [
+   "conv2d",
+   "relu"
+  ]
+ },
+ {
+  "index": 2,
+  "abi_symbol": "maxpool_kernel",
+  "tensors": [
+   "relu",
+   "pool"
+  ]
+ },
+ {
+  "index": 3,
+  "abi_symbol": "conv_kernel",
+  "tensors": [
+   "pool",
+   "conv2_weight",
+   "conv2_bias",
+   "conv2d_1"
+  ]
+ },
+ {
+  "index": 4,
+  "abi_symbol": "relu_kernel",
+  "tensors": [
+   "conv2d_1",
+   "relu_1"
+  ]
+ },
+ {
+  "index": 5,
+  "abi_symbol": "maxpool_kernel",
+  "tensors": [
+   "relu_1",
+   "pool_1"
+  ]
+ },
+ {
+  "index": 6,
+  "abi_symbol": "conv_kernel",
+  "tensors": [
+   "pool_1",
+   "conv3_weight",
+   "conv3_bias",
+   "conv2d_2"
+  ]
+ },
+ {
+  "index": 7,
+  "abi_symbol": "relu_kernel",
+  "tensors": [
+   "conv2d_2",
+   "relu_2"
+  ]
+ },
+ {
+  "index": 8,
+  "abi_symbol": "conv_kernel",
+  "tensors": [
+   "relu_2",
+   "conv4_weight",
+   "conv4_bias",
+   "conv2d_3"
+  ]
+ },
+ {
+  "index": 9,
+  "abi_symbol": "relu_kernel",
+  "tensors": [
+   "conv2d_3",
+   "relu_3"
+  ]
+ },
+ {
+  "index": 10,
+  "abi_symbol": "conv_kernel",
+  "tensors": [
+   "relu_3",
+   "conv5_weight",
+   "conv5_bias",
+   "conv2d_4"
+  ]
+ },
+ {
+  "index": 11,
+  "abi_symbol": "relu_kernel",
+  "tensors": [
+   "conv2d_4",
+   "relu_4"
+  ]
+ },
+ {
+  "index": 12,
+  "abi_symbol": "maxpool_kernel",
+  "tensors": [
+   "relu_4",
+   "pool_2"
+  ]
+ },
+ {
+  "index": 13,
+  "abi_symbol": "flatten_kernel",
+  "tensors": [
+   "pool_2",
+   "flatten"
+  ]
+ },
+ {
+  "index": 14,
+  "abi_symbol": "matmul_kernel",
+  "tensors": [
+   "flatten",
+   "transpose",
+   "matmul"
+  ]
+ },
+ {
+  "index": 15,
+  "abi_symbol": "add_kernel",
+  "tensors": [
+   "matmul",
+   "fc1_bias",
+   "add"
+  ]
+ },
+ {
+  "index": 16,
+  "abi_symbol": "relu_kernel",
+  "tensors": [
+   "add",
+   "relu_5"
+  ]
+ },
+ {
+  "index": 17,
+  "abi_symbol": "matmul_kernel",
+  "tensors": [
+   "relu_5",
+   "transpose_1",
+   "matmul_1"
+  ]
+ },
+ {
+  "index": 18,
+  "abi_symbol": "add_kernel",
+  "tensors": [
+   "matmul_1",
+   "fc2_bias",
+   "add_1"
+  ]
+ },
+ {
+  "index": 19,
+  "abi_symbol": "relu_kernel",
+  "tensors": [
+   "add_1",
+   "relu_6"
+  ]
+ },
+ {
+  "index": 20,
+  "abi_symbol": "matmul_kernel",
+  "tensors": [
+   "relu_6",
+   "transpose_2",
+   "matmul_2"
+  ]
+ },
+ {
+  "index": 21,
+  "abi_symbol": "add_kernel",
+  "tensors": [
+   "matmul_2",
+   "fc3_bias",
+   "add_2"
+  ]
+ }
+]

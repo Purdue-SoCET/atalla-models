@@ -1,0 +1,47 @@
+Schedule: 484 lines, 14 kernel calls -> <scratch>/per_model_cycles/work/gpt2_attn/build/graph_schedule.c
+  if (layernorm_kernel((GlobalTile *)&tensor_x_ref, (GlobalTile *)&tensor_ln_1_weight_ref, (GlobalTile
+  if (matmul_kernel((GlobalTile *)&tensor_layer_norm_ref, (GlobalTile *)&tensor_transpose_1_ref, (Glob
+  if (add_kernel((GlobalTile *)&tensor_matmul_2_ref, (GlobalTile *)&tensor_q_proj_bias_ref, (GlobalTil
+  if (matmul_kernel((GlobalTile *)&tensor_layer_norm_ref, (GlobalTile *)&tensor_transpose_2_ref, (Glob
+  if (add_kernel((GlobalTile *)&tensor_matmul_3_ref, (GlobalTile *)&tensor_k_proj_bias_ref, (GlobalTil
+  if (matmul_kernel((GlobalTile *)&tensor_layer_norm_ref, (GlobalTile *)&tensor_transpose_3_ref, (Glob
+  if (add_kernel((GlobalTile *)&tensor_matmul_4_ref, (GlobalTile *)&tensor_v_proj_bias_ref, (GlobalTil
+  if (matmul_dynamic_kernel((GlobalTile *)&tensor_add_2_ref, (GlobalTile *)&tensor_add_3_ref, (GlobalT
+  ... (6 more)
+Kernel source bindings: 15; 
+Kernel capability report: <scratch>/per_model_cycles/work/gpt2_attn/build/kernel_manifest.json: Schedule emitted; run build_model.py to compile and link its ELF.
+<class 'ppci.arch.atalla.arch.AtallaArch'>
+Linked <scratch>/per_model_cycles/work/gpt2_attn/build/output.elf (128472 bytes); DRAM payload 63488 bytes at 0x80000
+Schedule: 484 lines, 14 kernel calls -> <scratch>/per_model_cycles/work/gpt2_attn/build/graph_schedule.c
+  if (layernorm_kernel((GlobalTile *)&tensor_x_ref, (GlobalTile *)&tensor_ln_1_weight_ref, (GlobalTile
+  if (matmul_kernel((GlobalTile *)&tensor_layer_norm_ref, (GlobalTile *)&tensor_transpose_1_ref, (Glob
+  if (add_kernel((GlobalTile *)&tensor_matmul_2_ref, (GlobalTile *)&tensor_q_proj_bias_ref, (GlobalTil
+  if (matmul_kernel((GlobalTile *)&tensor_layer_norm_ref, (GlobalTile *)&tensor_transpose_2_ref, (Glob
+  if (add_kernel((GlobalTile *)&tensor_matmul_3_ref, (GlobalTile *)&tensor_k_proj_bias_ref, (GlobalTil
+  if (matmul_kernel((GlobalTile *)&tensor_layer_norm_ref, (GlobalTile *)&tensor_transpose_3_ref, (Glob
+  if (add_kernel((GlobalTile *)&tensor_matmul_4_ref, (GlobalTile *)&tensor_v_proj_bias_ref, (GlobalTil
+  if (matmul_dynamic_kernel((GlobalTile *)&tensor_add_2_ref, (GlobalTile *)&tensor_add_3_ref, (GlobalT
+  ... (6 more)
+Kernel source bindings: 15; 
+Kernel capability report: <scratch>/per_model_cycles/work/gpt2_attn/build/kernel_manifest.json: Schedule emitted; run build_model.py to compile and link its ELF.
+Linked <scratch>/per_model_cycles/work/gpt2_attn/build/output.elf (128472 bytes); DRAM payload 63488 bytes at 0x80000
+PASS layer_norm: cos 0.999994; max abs 0.015625; mean abs 0.00162882; isolated PASS max abs 0.015625
+PASS matmul_2: cos 0.999993; max abs 0.0078125; mean abs 0.00148845; isolated PASS max abs 0
+PASS add_2: cos 0.999992; max abs 0.0078125; mean abs 0.00147507; isolated PASS max abs 0
+PASS matmul_3: cos 0.999992; max abs 0.0078125; mean abs 0.00149473; isolated PASS max abs 0
+PASS add_3: cos 0.999991; max abs 0.0078125; mean abs 0.0015099; isolated PASS max abs 0
+PASS matmul_4: cos 0.999991; max abs 0.0078125; mean abs 0.00152761; isolated PASS max abs 0
+PASS add_4: cos 0.999990; max abs 0.0117188; mean abs 0.00153971; isolated PASS max abs 0
+FAIL matmul: cos 0.999983; max abs 0.03125; mean abs 0.00833643; isolated PASS max abs 0
+PASS add: cos 1.000000; max abs 0.0078125; mean abs 0.000820681; isolated PASS max abs 0.00390625
+PASS softmax: cos 0.999995; max abs 0.00195312; mean abs 7.14064e-05; isolated PASS max abs 0.00195312
+PASS matmul_1: cos 0.999987; max abs 0.0078125; mean abs 0.000872415; isolated PASS max abs 0
+PASS matmul_5: cos 0.999983; max abs 0.00390625; mean abs 0.00058186; isolated PASS max abs 0
+PASS add_5: cos 0.999985; max abs 0.00390625; mean abs 0.000593185; isolated PASS max abs 0
+PASS add_1: cos 0.999999; max abs 0.015625; mean abs 0.000620127; isolated PASS max abs 0
+gpt2_attn: FAIL (13/14 layers end-to-end, 14/14 isolated); 75,775 cycles; status 0
+cycles: 75775
+functional_packets: None
+elf_sha256: 9ac57acc18f0c947c05898ff3cd73d2a859f9785b99d9ebd155b8e9b6b6be00e
+layer attribution cycle_accurate: valid=True 
+cycle-accurate: FAIL 13/14 layers

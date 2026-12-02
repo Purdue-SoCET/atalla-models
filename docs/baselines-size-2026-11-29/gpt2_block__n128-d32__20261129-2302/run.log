@@ -1,0 +1,4 @@
+$ /Users/robertzhang/.venvs/atalla/bin/python run_graph.py --model gpt2_block --mode validate --out-dir /Users/robertzhang/Documents/GitHub/aihw/sem-close/size-push/out/size/tf/gpt2_block__n128-d32__20261129-2302/out --metrics-json /Users/robertzhang/Documents/GitHub/aihw/sem-close/size-push/out/size/tf/gpt2_block__n128-d32__20261129-2302/metrics.json --layer-metrics-csv /Users/robertzhang/Documents/GitHub/aihw/sem-close/size-push/out/size/tf/gpt2_block__n128-d32__20261129-2302/layers.csv --seed 42 --quiet --tokens 128 --dim 32
+  COVERAGE (validate): 29 operators = 21 emulated on the simulator, 1 host NumPy, 0 skipped, 7 passthrough (7 layout-only, 0 PyTorch reference / not executed)
+    layout-only passthrough (host reshape/alias/cast of the chained value): transpose x7
+    host NumPy: gelu x1

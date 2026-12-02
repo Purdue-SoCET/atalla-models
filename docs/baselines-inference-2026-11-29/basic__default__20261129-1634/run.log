@@ -1,0 +1,45 @@
+$ /Users/robertzhang/.pyenv/versions/3.11.6/bin/python /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest/bench/inference/sb_stack_runner.py --inference-root /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/stack/atalla-inference --sim-root /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/stack/atalla-sim --functional-root /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/stack/atalla-functional-sim --seed 42 --atol 0.01 --rtol 0.03 --limit 20000000 --backends cycle-accurate,functional --work-dir /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/basic__default__20261129-1634 --raw-dir /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest/docs/baselines-inference-2026-11-29/basic__default__20261129-1634/raw --model basic --scale 0.01
+Schedule: 269 lines, 9 kernel calls -> /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/basic__default__20261129-1634/build/graph_schedule.c
+  if (matmul_kernel((GlobalTile *)&tensor_x_ref, (GlobalTile *)&tensor_weights_0_ref, (GlobalTile *)&t
+  if (add_kernel((GlobalTile *)&tensor_matmul_ref, (GlobalTile *)&tensor_biases_0_ref, (GlobalTile *)&
+  if (relu_kernel((GlobalTile *)&tensor_add_ref, (GlobalTile *)&tensor_relu_ref, NULL) != 0) return -1
+  if (matmul_kernel((GlobalTile *)&tensor_relu_ref, (GlobalTile *)&tensor_weights_1_ref, (GlobalTile *
+  if (add_kernel((GlobalTile *)&tensor_matmul_1_ref, (GlobalTile *)&tensor_biases_1_ref, (GlobalTile *
+  if (relu_kernel((GlobalTile *)&tensor_add_1_ref, (GlobalTile *)&tensor_relu_1_ref, NULL) != 0) retur
+  if (add_kernel((GlobalTile *)&tensor_relu_1_ref, (GlobalTile *)&tensor_relu_ref, (GlobalTile *)&tens
+  if (matmul_kernel((GlobalTile *)&tensor_add_2_ref, (GlobalTile *)&tensor_transpose_ref, (GlobalTile 
+  ... (1 more)
+Kernel source bindings: 10; 
+Kernel capability report: /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/basic__default__20261129-1634/build/kernel_manifest.json: Schedule emitted; run build_model.py to compile and link its ELF.
+<class 'ppci.arch.atalla.arch.AtallaArch'>
+Linked /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/basic__default__20261129-1634/build/output.elf (74232 bytes); DRAM payload 36864 bytes at 0x80000
+Schedule: 269 lines, 9 kernel calls -> /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/basic__default__20261129-1634/build/graph_schedule.c
+  if (matmul_kernel((GlobalTile *)&tensor_x_ref, (GlobalTile *)&tensor_weights_0_ref, (GlobalTile *)&t
+  if (add_kernel((GlobalTile *)&tensor_matmul_ref, (GlobalTile *)&tensor_biases_0_ref, (GlobalTile *)&
+  if (relu_kernel((GlobalTile *)&tensor_add_ref, (GlobalTile *)&tensor_relu_ref, NULL) != 0) return -1
+  if (matmul_kernel((GlobalTile *)&tensor_relu_ref, (GlobalTile *)&tensor_weights_1_ref, (GlobalTile *
+  if (add_kernel((GlobalTile *)&tensor_matmul_1_ref, (GlobalTile *)&tensor_biases_1_ref, (GlobalTile *
+  if (relu_kernel((GlobalTile *)&tensor_add_1_ref, (GlobalTile *)&tensor_relu_1_ref, NULL) != 0) retur
+  if (add_kernel((GlobalTile *)&tensor_relu_1_ref, (GlobalTile *)&tensor_relu_ref, (GlobalTile *)&tens
+  if (matmul_kernel((GlobalTile *)&tensor_add_2_ref, (GlobalTile *)&tensor_transpose_ref, (GlobalTile 
+  ... (1 more)
+Kernel source bindings: 10; 
+Kernel capability report: /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/basic__default__20261129-1634/build/kernel_manifest.json: Schedule emitted; run build_model.py to compile and link its ELF.
+Linked /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/basic__default__20261129-1634/build/output.elf (74232 bytes); DRAM payload 36864 bytes at 0x80000
+PASS matmul: cos 1.000000; max abs 0; mean abs 0
+PASS add: cos 1.000000; max abs 0; mean abs 0
+PASS relu: cos 1.000000; max abs 0; mean abs 0
+PASS matmul_1: cos 1.000000; max abs 0; mean abs 0
+PASS add_1: cos 1.000000; max abs 0; mean abs 0
+PASS relu_1: cos 1.000000; max abs 0; mean abs 0
+PASS add_2: cos 1.000000; max abs 0; mean abs 0
+PASS matmul_2: cos 1.000000; max abs 0; mean abs 0
+PASS add_3: cos 1.000000; max abs 0; mean abs 0
+basic: PASS; 36,940 cycles; status 0
+cycles: 36940
+functional_packets: 16393
+elf_sha256: 07c162815f9873a71b4425707120be8b4e8f18ca07bff50d794b5418a979dc6c
+layer attribution cycle_accurate: valid=True 
+layer attribution functional: valid=True 
+cycle-accurate: PASS 9/9 layers
+functional: PASS 9/9 layers

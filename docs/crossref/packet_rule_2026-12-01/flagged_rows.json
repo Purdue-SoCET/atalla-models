@@ -1,0 +1,1606 @@
+[
+ {
+  "image": "add.in",
+  "pc": "0x28",
+  "mix": [
+   "lui.s",
+   "muli.s",
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 4",
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 3,
+  "rules": [
+   "rtl:EX1 slots 3 > 1"
+  ]
+ },
+ {
+  "image": "add.in",
+  "pc": "0x78",
+  "mix": [
+   "sw.s",
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 5",
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "add.in",
+  "pc": "0x4b0",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "add.in",
+  "pc": "0x4d8",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "add.in",
+  "pc": "0x550",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "add.in",
+  "pc": "0x780",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "add_1.in",
+  "pc": "0x28",
+  "mix": [
+   "lui.s",
+   "muli.s",
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 4",
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 3,
+  "rules": [
+   "rtl:EX1 slots 3 > 1"
+  ]
+ },
+ {
+  "image": "add_1.in",
+  "pc": "0x78",
+  "mix": [
+   "sw.s",
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 5",
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "add_1.in",
+  "pc": "0x4b0",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "add_1.in",
+  "pc": "0x4d8",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "add_1.in",
+  "pc": "0x550",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "add_1.in",
+  "pc": "0x780",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "add_2.in",
+  "pc": "0x28",
+  "mix": [
+   "lui.s",
+   "muli.s",
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 4",
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 3,
+  "rules": [
+   "rtl:EX1 slots 3 > 1"
+  ]
+ },
+ {
+  "image": "add_2.in",
+  "pc": "0x78",
+  "mix": [
+   "sw.s",
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 5",
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "add_2.in",
+  "pc": "0x4b0",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "add_2.in",
+  "pc": "0x4d8",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "add_2.in",
+  "pc": "0x550",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "add_2.in",
+  "pc": "0x780",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "add_3.in",
+  "pc": "0x28",
+  "mix": [
+   "lui.s",
+   "muli.s",
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 4",
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 3,
+  "rules": [
+   "rtl:EX1 slots 3 > 1"
+  ]
+ },
+ {
+  "image": "add_3.in",
+  "pc": "0x78",
+  "mix": [
+   "sw.s",
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 5",
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "add_3.in",
+  "pc": "0x4b0",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "add_3.in",
+  "pc": "0x4d8",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "add_3.in",
+  "pc": "0x550",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "add_3.in",
+  "pc": "0x780",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "matmul.in",
+  "pc": "0x28",
+  "mix": [
+   "addi.s",
+   "addi.s",
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1",
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 4,
+  "rules": [
+   "rtl:EX1 slots 4 > 1"
+  ]
+ },
+ {
+  "image": "matmul.in",
+  "pc": "0x78",
+  "mix": [
+   "sw.s",
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 5",
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "matmul.in",
+  "pc": "0x1f4",
+  "mix": [
+   "vreg.ld",
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "vec/other:vreg.ld",
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "matmul.in",
+  "pc": "0x2d0",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "matmul.in",
+  "pc": "0x44c",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "matmul.in",
+  "pc": "0x474",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "matmul.in",
+  "pc": "0x4c4",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "matmul.in",
+  "pc": "0x53c",
+  "mix": [
+   "lui.s",
+   "muli.s",
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 4",
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 3,
+  "rules": [
+   "rtl:EX1 slots 3 > 1"
+  ]
+ },
+ {
+  "image": "matmul.in",
+  "pc": "0x58c",
+  "mix": [
+   "sw.s",
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 5",
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "matmul.in",
+  "pc": "0x11f8",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "matmul.in",
+  "pc": "0x125c",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "matmul.in",
+  "pc": "0x1284",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "matmul.in",
+  "pc": "0x12ac",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "matmul.in",
+  "pc": "0x1338",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "matmul.in",
+  "pc": "0x148c",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "matmul_1.in",
+  "pc": "0x28",
+  "mix": [
+   "addi.s",
+   "addi.s",
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1",
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 4,
+  "rules": [
+   "rtl:EX1 slots 4 > 1"
+  ]
+ },
+ {
+  "image": "matmul_1.in",
+  "pc": "0x78",
+  "mix": [
+   "sw.s",
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 5",
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "matmul_1.in",
+  "pc": "0x1f4",
+  "mix": [
+   "vreg.ld",
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "vec/other:vreg.ld",
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "matmul_1.in",
+  "pc": "0x2d0",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "matmul_1.in",
+  "pc": "0x44c",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "matmul_1.in",
+  "pc": "0x474",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "matmul_1.in",
+  "pc": "0x4c4",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "matmul_1.in",
+  "pc": "0x53c",
+  "mix": [
+   "lui.s",
+   "muli.s",
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 4",
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 3,
+  "rules": [
+   "rtl:EX1 slots 3 > 1"
+  ]
+ },
+ {
+  "image": "matmul_1.in",
+  "pc": "0x58c",
+  "mix": [
+   "sw.s",
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 5",
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "matmul_1.in",
+  "pc": "0x11f8",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "matmul_1.in",
+  "pc": "0x125c",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "matmul_1.in",
+  "pc": "0x1284",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "matmul_1.in",
+  "pc": "0x12ac",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "matmul_1.in",
+  "pc": "0x1338",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "matmul_1.in",
+  "pc": "0x148c",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "matmul_2.in",
+  "pc": "0x28",
+  "mix": [
+   "addi.s",
+   "addi.s",
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1",
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 4,
+  "rules": [
+   "rtl:EX1 slots 4 > 1"
+  ]
+ },
+ {
+  "image": "matmul_2.in",
+  "pc": "0x78",
+  "mix": [
+   "sw.s",
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 5",
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "matmul_2.in",
+  "pc": "0x1f4",
+  "mix": [
+   "vreg.ld",
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "vec/other:vreg.ld",
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "matmul_2.in",
+  "pc": "0x2d0",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "matmul_2.in",
+  "pc": "0x44c",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "matmul_2.in",
+  "pc": "0x474",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "matmul_2.in",
+  "pc": "0x4c4",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "matmul_2.in",
+  "pc": "0x53c",
+  "mix": [
+   "lui.s",
+   "muli.s",
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 4",
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 3,
+  "rules": [
+   "rtl:EX1 slots 3 > 1"
+  ]
+ },
+ {
+  "image": "matmul_2.in",
+  "pc": "0x58c",
+  "mix": [
+   "sw.s",
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 5",
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "matmul_2.in",
+  "pc": "0x11f8",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "matmul_2.in",
+  "pc": "0x125c",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "matmul_2.in",
+  "pc": "0x1284",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "matmul_2.in",
+  "pc": "0x12ac",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "matmul_2.in",
+  "pc": "0x1338",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "matmul_2.in",
+  "pc": "0x148c",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "mul.in",
+  "pc": "0x28",
+  "mix": [
+   "lui.s",
+   "muli.s",
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 4",
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 3,
+  "rules": [
+   "rtl:EX1 slots 3 > 1"
+  ]
+ },
+ {
+  "image": "mul.in",
+  "pc": "0x78",
+  "mix": [
+   "sw.s",
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 5",
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "mul.in",
+  "pc": "0x460",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "mul.in",
+  "pc": "0x4c4",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "mul.in",
+  "pc": "0x4ec",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "mul.in",
+  "pc": "0x514",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "mul.in",
+  "pc": "0x58c",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "mul.in",
+  "pc": "0x7d0",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "relu.in",
+  "pc": "0x28",
+  "mix": [
+   "lui.s",
+   "muli.s",
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 4",
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 3,
+  "rules": [
+   "rtl:EX1 slots 3 > 1"
+  ]
+ },
+ {
+  "image": "relu.in",
+  "pc": "0x78",
+  "mix": [
+   "sw.s",
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 5",
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "relu.in",
+  "pc": "0x26c",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "relu.in",
+  "pc": "0x294",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "relu.in",
+  "pc": "0x460",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "relu.in",
+  "pc": "0x488",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "relu.in",
+  "pc": "0x4b0",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "relu.in",
+  "pc": "0x5c8",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "relu.in",
+  "pc": "0x7bc",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "relu_1.in",
+  "pc": "0x28",
+  "mix": [
+   "lui.s",
+   "muli.s",
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 4",
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 3,
+  "rules": [
+   "rtl:EX1 slots 3 > 1"
+  ]
+ },
+ {
+  "image": "relu_1.in",
+  "pc": "0x78",
+  "mix": [
+   "sw.s",
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 5",
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "relu_1.in",
+  "pc": "0x26c",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "relu_1.in",
+  "pc": "0x294",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "relu_1.in",
+  "pc": "0x460",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "relu_1.in",
+  "pc": "0x488",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "relu_1.in",
+  "pc": "0x4b0",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "relu_1.in",
+  "pc": "0x5c8",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ },
+ {
+  "image": "relu_1.in",
+  "pc": "0x7bc",
+  "mix": [
+   "addi.s",
+   "addi.s"
+  ],
+  "units": [
+   "Unit 1",
+   "Unit 1"
+  ],
+  "unit1": 2,
+  "rules": [
+   "rtl:EX1 slots 2 > 1"
+  ]
+ }
+]

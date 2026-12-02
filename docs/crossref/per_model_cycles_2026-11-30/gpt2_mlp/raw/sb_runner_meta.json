@@ -1,0 +1,147 @@
+{
+ "versions": {
+  "python": "3.11.6",
+  "python_exe": "/Users/robertzhang/.venvs/atalla/bin/python",
+  "torch": "2.15.0",
+  "numpy": "2.4.6"
+ },
+ "ppci_file": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/elf-transformers/atalla-inference/aihw-ppci-compiler/ppci/__init__.py",
+ "compiler_opt_level": 2,
+ "compiler_policy": "atalla-inference compile_kernels.py: ppci api atalla_c_to_ir -> optimize(level) -> ir_to_object(packetize=True); callee-save x9,x11,x18-x27; CFG CleanPass omitted for conv_2d_nchw_fchw.c, pooling_nchw_max.c, layout.c, graph_tiles.c",
+ "argv": [
+  "--inference-root",
+  "/Users/robertzhang/Documents/GitHub/aihw/sem-close/elf-transformers/atalla-inference",
+  "--sim-root",
+  "/Users/robertzhang/Documents/GitHub/aihw/sem-close/elf-transformers/atalla-inference/atalla-sim",
+  "--functional-root",
+  "/Users/robertzhang/Documents/GitHub/aihw/sem-close/elf-transformers/atalla-inference/atalla-functional-sim",
+  "--model",
+  "gpt2_mlp",
+  "--scale",
+  "0.01",
+  "--seed",
+  "42",
+  "--backends",
+  "cycle-accurate",
+  "--work-dir",
+  "/private/tmp/claude-501/-Users-robertzhang-Documents-GitHub-aihw-atalla-models/43002a6e-c4c9-42dc-946d-da035146a080/scratchpad/per_model_cycles/work/gpt2_mlp",
+  "--raw-dir",
+  "/private/tmp/claude-501/-Users-robertzhang-Documents-GitHub-aihw-atalla-models/43002a6e-c4c9-42dc-946d-da035146a080/scratchpad/per_model_cycles/gpt2_mlp/raw"
+ ],
+ "timings": {
+  "build_s": 4.034,
+  "cycle_accurate_s": 15.129
+ },
+ "notes": [],
+ "errors": [],
+ "atol": 0.01,
+ "rtol": 0.03,
+ "limit": 20000000,
+ "backends": [
+  "cycle-accurate"
+ ],
+ "elf_sha256": "ea74b4ce3250116fda28bd8493c1c43a13a214ed9ff383d57033e694c9ab7cbb",
+ "elf_bytes": 118824,
+ "model_class": "GPT2MLPBlock",
+ "input_shape": [
+  32,
+  32
+ ],
+ "atalla_sim_config": {
+  "atalla_sim_version": "1.3.0",
+  "isa_fingerprint": "79 opcodes, table 391c503f15",
+  "platform_builder": "atalla.atalla_platform.build_atalla_platform",
+  "platform_kwargs_passed_by_atalla_inference": {
+   "strict": true
+  },
+  "platform_kwargs_effective": {
+   "data": null,
+   "systolic_array": "meissa",
+   "lane_count": 16,
+   "dram_latency": 6,
+   "burst_bytes": 8,
+   "warm_icache": false,
+   "perf": false,
+   "perf_timeline": false,
+   "activity": false,
+   "check": false,
+   "profile": false,
+   "trace": false,
+   "sdma_log": false,
+   "init_sregs": null,
+   "describe_pc": null,
+   "dram_channel": null,
+   "axi": null,
+   "axi_params": null,
+   "strict": true
+  },
+  "icache": {
+   "lines": 128,
+   "line_bytes": 64,
+   "size_bytes": 8192,
+   "mapping": "direct-mapped",
+   "starts": "cold"
+  },
+  "dcache": {
+   "size_bytes": 4096,
+   "ways": 4,
+   "line_bytes": 64,
+   "mshrs": 8
+  },
+  "dram_model": "fixed latency, 6 cycles",
+  "dram_burst_bytes": 8,
+  "axi_bus": false,
+  "systolic_array": "meissa",
+  "systolic_array_size": 32,
+  "lane_count": 16,
+  "vector_len": 32,
+  "scratchpads": 4,
+  "default_config_file": "atalla-0x01",
+  "default_config": {
+   "name": "atalla-0x01",
+   "description": "the default machine: MEISSA array, 16 lanes, fixed-latency DRAM",
+   "core": {
+    "lane_count": 16,
+    "systolic_array": "meissa",
+    "lsu_depth": 4,
+    "warm_icache": false,
+    "icache_first_beat_wait": 0,
+    "icache_beat_wait": 0,
+    "ex_latency": {}
+   },
+   "dcache": {
+    "size_bytes": 4096,
+    "ways": 4,
+    "line_bytes": 64,
+    "mshrs": 8,
+    "targets_per_mshr": 8,
+    "sram_read_latency": 1,
+    "sram_write_latency": 4,
+    "beat_bytes": 8,
+    "first_beat_wait": 0,
+    "write_wait": 0
+   },
+   "memory": {
+    "dram": "fixed",
+    "dram_latency": 6,
+    "burst_bytes": 8,
+    "axi": "auto",
+    "ramulator_config": "rtl",
+    "ramulator": {},
+    "axi_params": {
+     "ar_depth": 4,
+     "aw_depth": 3,
+     "w_depth": 31,
+     "driver_beats": 4,
+     "drain_per_cycle": 8,
+     "burst_slots": 8192,
+     "single_depth": 8192,
+     "beat_bytes": 8
+    }
+   }
+  },
+  "native_extension": "not built (pure Python models)"
+ },
+ "cycles": 93953,
+ "perf_monitor_cycles": 93953
+}

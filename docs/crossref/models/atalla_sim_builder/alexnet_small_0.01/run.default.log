@@ -1,0 +1,93 @@
+output.elf: 4436782 cycles (2634.2 s)
+machine: atalla-0x01: MEISSA, 16 lanes, 16 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-row scratchpad order
+
+4436782 cycles
+
+where the cycles went:
+  issue                   1455686   32.8%
+  stall:hazard:scalar_alu  1198896   27.0%
+  frontend:refill          636463   14.3%
+  frontend:icache          334884    7.5%
+  stall:hazard:scalar_load   287413    6.5%
+  stall:hazard:branch      110514    2.5%
+  stall:regfile            109153    2.5%
+  stall:hazard:move         98379    2.2%
+  stall:hazard:scalar_muldiv    88218    2.0%
+  stall:hazard:sdma         70098    1.6%
+  stall:scpad_order         12672    0.3%
+  stall:ex4                 11382    0.3%
+  stall:hazard:vector_lane     8421    0.2%
+  stall:hazard:vreg_load     7176    0.2%
+  stall:ex1                  3960    0.1%
+  stall:ex2                  2898    0.1%
+  halt:drain                  319    0.0%
+  stall:ex5                   250    0.0%
+
+issue: 1455686 packets (0.328/cycle), 1671494 ops (0.377/cycle), slots 28.7% full
+instruction mix: scalar_alu 959349, branch 286088, scalar_load 133725, scalar_muldiv 127486, vector_lane 63191, convert 56795, scalar_store 20435, vreg_load 11081, vreg_store 5888, sdma_store 2135, weight_load 1728, gemm 1728, move 1728, sdma_load 136, halt 1
+
+unit busy:
+  lsu              516494   11.6%
+  dcache           498088   11.2%
+  dram_channel     311080    7.0%
+  ex4              254898    5.7%
+  lanes            126382    2.8%
+  ex2               71249    1.6%
+  gsau              67392    1.5%
+  array             55296    1.2%
+  vlsu0             32360    0.7%
+  vlsu1             26880    0.6%
+  sdma3             23785    0.5%
+  sdma0             18068    0.4%
+  sdma2             17664    0.4%
+  vlsu3             17264    0.4%
+  vlsu2             12144    0.3%
+  sdma1              5177    0.1%
+
+DRAM: 2488640 bytes in 311080 bursts, 0.56 B/cycle of 8 peak, channel busy 7.0%
+  icache   249408 bursts  1995264 bytes  waited 406 cycles
+  dcache    30264 bursts   242112 bytes  waited 1265 cycles
+  scpad0    13312 bursts   106496 bytes  waited 8359 cycles
+  scpad1     3840 bursts    30720 bytes  waited 2249 cycles
+  scpad2    11776 bursts    94208 bytes  waited 4416 cycles
+  scpad3     2480 bursts    19840 bytes  waited 141 cycles
+
+work: 5561056 FLOPs (lanes 2022112, array 3538944), 1.3 FLOP/cycle, array MAC use 0.04%
+arithmetic intensity: 2.23 FLOP/DRAM byte
+
+performance report written to perf.default.json
+dependency check: nothing found
+where the cycles went, by packet (top 15 of 2401 packets; 4436782 cycles):
+  cycles      %   issued  pc                        packet / waits
+  132933   3.0%    11776  0xcb48 (atalla_stage_row_block3+120)  bne.s x11, x11, x14, 60
+                                                      stall:hazard:scalar_load 121147, frontend:icache 10
+   58834   1.3%    11776  0xd160 (atalla_stage_row_block11+80)  sll.s x10, x14, x10
+                                                      stall:regfile 23552, stall:hazard:scalar_alu 23460, frontend:icache 46
+   52957   1.2%     8366  0xcd14 (atalla_stage_row_block6+160)  sra.s x9, x9, x11
+                                                      stall:hazard:scalar_load 36220, frontend:refill 8361, frontend:icache 10
+   47119   1.1%    11776  0xcbfc (atalla_stage_row_block5+100)  add.s x9, x12, x9 | add.vs v1, v2, x11, m1
+                                                      stall:hazard:move 35313, frontend:icache 30
+   47104   1.1%    11776  0xcae4 (atalla_stage_row_block3+20)  sub.s x14, x0, x14
+                                                      stall:hazard:scalar_alu 23547, frontend:refill 11725, frontend:icache 56
+   47104   1.1%    11776  0xcdc8 (atalla_stage_row_block7+120)  lw.s x14, x9, 0 | add.vs v1, v2, x11, m1
+                                                      stall:hazard:scalar_alu 23542, stall:hazard:move 11776, frontend:icache 10
+   47104   1.1%    11776  0xcfa8 (atalla_stage_row_block9+120)  lw.s x14, x9, 0 | add.vs v1, v2, x11, m1
+                                                      stall:hazard:scalar_alu 23547, stall:hazard:move 11776, frontend:icache 5
+   47104   1.1%    11776  0xd188 (atalla_stage_row_block11+120)  addi.s x10, x9, 0 | add.vs v1, v2, x11, m1
+                                                      stall:hazard:move 35236, frontend:icache 92
+   41252   0.9%    13248  0xcaa8 (atalla_stage_row_block2+20)  blt.s x10, x10, x9, 8
+                                                      stall:hazard:scalar_alu 26486, frontend:refill 1467, frontend:icache 51
+   39158   0.9%    11776  0xcf58 (atalla_stage_row_block9+40)  muli.s x9, x9, 4 | addi.s x16, x0, 1
+                                                      stall:hazard:scalar_alu 23542, frontend:refill 3835, frontend:icache 5
+   39004   0.9%    11776  0xcd78 (atalla_stage_row_block7+40)  muli.s x9, x9, 4 | addi.s x16, x0, 1
+                                                      stall:hazard:scalar_alu 23542, frontend:refill 3651, frontend:icache 35
+   38809   0.9%    11776  0xcbc0 (atalla_stage_row_block5+40)  muli.s x9, x9, 4 | addi.s x15, x0, 1
+                                                      stall:hazard:scalar_alu 23542, frontend:refill 3451, frontend:icache 40
+   38231   0.9%    13248  0xca94 (atalla_stage_row_block2)  addi.s x9, x0, 32
+                                                      stall:hazard:branch 23460, frontend:refill 1467, frontend:icache 56
+   35466   0.8%    11776  0xd174 (atalla_stage_row_block11+100)  mv.stm m1, x10
+                                                      stall:hazard:scalar_alu 23460, frontend:icache 184, frontend:refill 46
+   35358   0.8%    11776  0xcf80 (atalla_stage_row_block9+80)  sll.s x15, x16, x15
+                                                      stall:hazard:scalar_alu 23542, frontend:icache 40
+output 0xa3000 (bf16): shape 1x10, min -0.1562, max 0.2041, mean -0.06025: [-0.1113, -0.1562, 0.001465, -0.1465, 0.2041, -0.02368, ...]
+  saved to out_add_2.npy

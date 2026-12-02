@@ -1,0 +1,162 @@
+{
+ "versions": {
+  "python": "3.11.6",
+  "python_exe": "/Users/robertzhang/.pyenv/versions/3.11.6/bin/python",
+  "torch": "2.10.0",
+  "numpy": "2.2.4"
+ },
+ "ppci_file": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/stack/atalla-inference/aihw-ppci-compiler/ppci/__init__.py",
+ "compiler_opt_level": 2,
+ "compiler_policy": "atalla-inference compile_kernels.py: ppci api atalla_c_to_ir -> optimize(level) -> ir_to_object(packetize=True); callee-save x9,x11,x18-x27; CFG CleanPass omitted for conv_2d_nchw_fchw.c, pooling_nchw_max.c, layout.c, graph_tiles.c",
+ "argv": [
+  "--inference-root",
+  "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/stack/atalla-inference",
+  "--sim-root",
+  "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/stack/atalla-sim",
+  "--functional-root",
+  "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/stack/atalla-functional-sim",
+  "--seed",
+  "42",
+  "--atol",
+  "0.01",
+  "--rtol",
+  "0.03",
+  "--limit",
+  "20000000",
+  "--backends",
+  "cycle-accurate,functional",
+  "--work-dir",
+  "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/basic__default__20261129-1634",
+  "--raw-dir",
+  "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest/docs/baselines-inference-2026-11-29/basic__default__20261129-1634/raw",
+  "--model",
+  "basic",
+  "--scale",
+  "0.01"
+ ],
+ "timings": {
+  "build_s": 6.882,
+  "cycle_accurate_s": 18.4,
+  "functional_s": 0.902
+ },
+ "notes": [],
+ "errors": [],
+ "atol": 0.01,
+ "rtol": 0.03,
+ "limit": 20000000,
+ "backends": [
+  "cycle-accurate",
+  "functional"
+ ],
+ "elf_sha256": "07c162815f9873a71b4425707120be8b4e8f18ca07bff50d794b5418a979dc6c",
+ "elf_bytes": 74232,
+ "model_class": "BasicModule",
+ "input_shape": [
+  1,
+  32
+ ],
+ "functional_packets": 16393,
+ "atalla_sim_config": {
+  "atalla_sim_version": "1.3.0",
+  "isa_fingerprint": "79 opcodes, table 391c503f15",
+  "platform_builder": "atalla.atalla_platform.build_atalla_platform",
+  "platform_kwargs_passed_by_atalla_inference": {
+   "strict": true
+  },
+  "platform_kwargs_effective": {
+   "data": null,
+   "systolic_array": "meissa",
+   "lane_count": 16,
+   "dram_latency": 6,
+   "burst_bytes": 8,
+   "warm_icache": false,
+   "perf": false,
+   "perf_timeline": false,
+   "activity": false,
+   "check": false,
+   "profile": false,
+   "trace": false,
+   "sdma_log": false,
+   "init_sregs": null,
+   "describe_pc": null,
+   "dram_channel": null,
+   "axi": null,
+   "axi_params": null,
+   "strict": true
+  },
+  "icache": {
+   "lines": 128,
+   "line_bytes": 64,
+   "size_bytes": 8192,
+   "mapping": "direct-mapped",
+   "starts": "cold"
+  },
+  "dcache": {
+   "size_bytes": 4096,
+   "ways": 4,
+   "line_bytes": 64,
+   "mshrs": 8
+  },
+  "dram_model": "fixed latency, 6 cycles",
+  "dram_burst_bytes": 8,
+  "axi_bus": false,
+  "systolic_array": "meissa",
+  "systolic_array_size": 32,
+  "lane_count": 16,
+  "vector_len": 32,
+  "scratchpads": 4,
+  "default_config_file": "atalla-0x01",
+  "default_config": {
+   "name": "atalla-0x01",
+   "description": "the default machine: MEISSA array, 16 lanes, fixed-latency DRAM",
+   "core": {
+    "lane_count": 16,
+    "systolic_array": "meissa",
+    "lsu_depth": 4,
+    "warm_icache": false,
+    "icache_first_beat_wait": 0,
+    "icache_beat_wait": 0,
+    "ex_latency": {}
+   },
+   "dcache": {
+    "size_bytes": 4096,
+    "ways": 4,
+    "line_bytes": 64,
+    "mshrs": 8,
+    "targets_per_mshr": 8,
+    "sram_read_latency": 1,
+    "sram_write_latency": 4,
+    "beat_bytes": 8,
+    "first_beat_wait": 0,
+    "write_wait": 0
+   },
+   "memory": {
+    "dram": "fixed",
+    "dram_latency": 6,
+    "burst_bytes": 8,
+    "axi": "auto",
+    "ramulator_config": "rtl",
+    "ramulator": {},
+    "axi_params": {
+     "ar_depth": 4,
+     "aw_depth": 3,
+     "w_depth": 31,
+     "driver_beats": 4,
+     "drain_per_cycle": 8,
+     "burst_slots": 8192,
+     "single_depth": 8192,
+     "beat_bytes": 8
+    }
+   }
+  },
+  "native_extension": "not built (pure Python models)"
+ },
+ "cycles": 36940,
+ "perf_monitor_cycles": 36940,
+ "functional_sim_config": {
+  "runner": "atalla-inference inference.run_functional_elf",
+  "scratchpads": 4,
+  "slots_per_bank": 32,
+  "adapter": "atalla-inference functional_fourpad.fourpad_run (load-time source patch of src.functional_sim.run for SP2/SP3; the simulator checkout is not modified)"
+ }
+}

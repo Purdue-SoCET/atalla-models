@@ -1,0 +1,51 @@
+--- a/ci/packet_legality.py	2026-11-29 23:04:41
++++ b/ci/packet_legality.py	2026-11-29 23:04:41
+@@ -94,7 +94,31 @@
+     ("mask", "mr_ports", packet_checker.mr_limit),
+ )
+ 
++# Issue resources the RTL shares between several of the checker's functional
++# units (atalla FA26_integration_memory):
++#   EX1    scalar ALU and control (jal, jalr, branches) are one execute unit:
++#          xbar_4x5_exec_comb.sv decode_dest sends scalar_type_enable 0000 and
++#          0001 to EX1 and keeps only the first slot that asks for it.
++#   EX2    mv.stm (mask_reg_write) is routed to EX2 with the divider and the
++#          BF16 conversions (same function, second branch).
++#   lanes  every vector op that is not GSAU, VLSU or a move goes to one of
++#          vector_pkg::LANE_ISSUE_W = 2 lane issue ports (scheduler_core.sv).
++SHARED_LIMITS = (
++    ("EX1 (ALU.S + CONTROL)", {"ALU.S", "CONTROL"}, 1),
++    ("EX2 (DIV.S + WBSTOM)", {"DIV.S", "WBSTOM"}, 1),
++    ("vector lanes", {"ALU.V", "MULT.V", "EXP.V", "SQRT.V", "SHIFT"}, 2),
++)
+ 
++
++def _shared_errors(resources):
++    demand = Counter(INSTRUCTIONS[name]["fu"] for name in resources)
++    return [
++        f"{label} slots {count} > {limit}"
++        for label, units, limit in SHARED_LIMITS
++        if (count := sum(demand[unit] for unit in units)) > limit
++    ]
++
++
+ def _resource_error(mnemonics, resources):
+     meta = [INSTRUCTIONS[name] for name in resources]
+     demand = Counter(row["fu"] for row in meta)
+@@ -107,6 +131,7 @@
+         count = sum(row[key] for row in meta)
+         if count > limit:
+             errors.append(f"{label} ports {count} > {limit}")
++    errors.extend(_shared_errors(resources))
+     reasons = ", ".join(errors) or "operation exclusion rule"
+     return f"{', '.join(mnemonics)}: {reasons}"
+ 
+@@ -133,7 +158,7 @@
+         ]
+         if unmodelled:
+             error = "no resource model for " + ", ".join(unmodelled)
+-        elif not packet_checker.is_valid_packet(
++        elif _shared_errors(resources) or not packet_checker.is_valid_packet(
+             resources, INSTRUCTIONS, FU_LIMITS, *(limit for _, _, limit in PORTS)
+         ):
+             error = _resource_error(mnemonics, resources)

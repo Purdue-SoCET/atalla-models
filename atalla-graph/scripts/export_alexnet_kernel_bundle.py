@@ -72,7 +72,7 @@ def main() -> None:
     torch.manual_seed(42)
     np.random.seed(42)
 
-    model, x = load_model("alexnet_small", scale=args.scale)
+    model, x, *_ = load_model("alexnet_small", scale=args.scale)
     gm = build_graph(model, x, verbose=True)
 
     bundle = Path(args.out_bundle)

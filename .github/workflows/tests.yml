@@ -1,0 +1,65 @@
+# Pure-Python tests only.
+#
+# The compiler and functional simulator are git submodules hosted on Purdue's
+# GitHub Enterprise (github.itap.purdue.edu), which a github.com runner cannot
+# fetch. So this workflow does NOT initialise submodules and runs only the
+# tests that need torch and nothing else:
+#   - atalla-graph/tests/test_frontend_nosim.py  (trace -> lower -> normalize -> plan tiles)
+#   - bench/test_run_benchmark.py                (summary.json schema and roll-ups, incl. the
+#                                                  packetizer / packet_rtl_legal fields)
+#   - atalla-graph/tests/test_packet_legality_nosim.py  (default packetizer is the compiler's,
+#                                                  legacy is opt-in and never stamped legal, checker
+#                                                  messages -> per-rule counts, strict-verdict reasons)
+# The packet-legality checks that need the toolchain (the audit itself, the negative
+# tests, the pin-bump tripwire against atalla-graph/codegen/packet_rules_pin.json and
+# all seven models) are tests/kernels/test_packet_legality.py and
+# atalla-graph/tests/test_packet_legality_models.py; the `packet-legality` job below
+# runs them when it is started by hand on a runner that can reach the ITaP submodules.
+# The emulator-backed suites (atalla-graph/tests/test_backward_graph.py,
+# test_overrides_inspect.py, tests/kernels/, bench/ui/test_server.py) are run
+# locally at the pinned submodules; see docs/ENVIRONMENT.md section 4.
+name: tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pure-python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4      # submodules intentionally not fetched
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install test dependencies (CPU-only torch)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install torch numpy --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install pytest
+      - name: Run tests that need no submodules
+        run: >
+          python -m pytest atalla-graph/tests/test_frontend_nosim.py bench/test_run_benchmark.py
+          atalla-graph/tests/test_packet_legality_nosim.py -q
+
+  # Needs the compiler and functional-simulator submodules (github.itap.purdue.edu), so it
+  # only runs on demand (Actions -> tests -> Run workflow) on a self-hosted runner that has
+  # ssh access to them. A default run with any packet row that breaks the RTL packet rules,
+  # or a submodule bump that changes the rule set without a reviewed pin, fails here.
+  packet-legality:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: [self-hosted, atalla-itap]
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: Packet legality on the pinned toolchain (negative tests, tripwire, 7 models)
+        run: >
+          python -m pytest tests/kernels/test_packet_legality.py
+          atalla-graph/tests/test_packet_legality_models.py -q

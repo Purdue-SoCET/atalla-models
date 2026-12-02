@@ -16,14 +16,14 @@ from run_graph import load_model
     ('vit_micro', (1, 32, 32), (1, 32, 32)),
 ])
 def test_loader_returns_model_and_executable_input(name, input_shape, output_shape):
-    model, x = load_model(name)
+    model, x, *_ = load_model(name)   # (model, example_input, expected_output)
     assert tuple(x.shape) == input_shape
     with torch.no_grad():
         assert tuple(model(x).shape) == output_shape
 
 
 def test_alexnet_scale_is_used():
-    model, _ = load_model('alexnet_small', scale=0.125)
+    model, *_ = load_model('alexnet_small', scale=0.125)
     assert model.conv1.out_channels == 8
 
 
@@ -52,10 +52,14 @@ def test_cli_uses_forward_loader_without_training_dependencies(monkeypatch, tmp_
     runner.main()
     assert 'example_target' not in captured['capture_kwargs']
     assert 'include_backward' not in captured['capture_kwargs']
-    assert 'expected_output' not in captured['validation_kwargs']
-    assert 'training' not in captured['validation_kwargs']
+    # The merged CLI (close/fa26-final) always passes the training arguments;
+    # a forward run must leave them off.
+    assert captured['validation_kwargs'].get('expected_output') is None
+    assert not captured['validation_kwargs'].get('training')
 
 
+@pytest.mark.xfail(run=False, reason="atalla-linalg-kernels was forward-only; close/fa26-final adds the "
+                   "--training CLI, so the flag is accepted after the merge")
 def test_kernel_cli_rejects_training_flag(monkeypatch):
     import run_graph as runner
     monkeypatch.setattr(sys, 'argv', ['run_graph.py', '--training'])

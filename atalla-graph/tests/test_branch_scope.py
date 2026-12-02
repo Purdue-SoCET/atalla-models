@@ -41,4 +41,5 @@ def test_forward_json_keeps_strict_metrics_without_training_fields(tmp_path):
     assert saved['strict_pass'] is True
     assert saved['end_to_end'] == result['end_to_end']
     assert saved['strict_fail_reasons'] == []
-    assert 'training_metrics' not in saved
+    # close/fa26-final always writes the key; a forward run has no training metrics.
+    assert saved.get('training_metrics') is None

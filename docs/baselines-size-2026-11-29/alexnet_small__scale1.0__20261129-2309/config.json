@@ -1,0 +1,246 @@
+{
+  "run_id": "alexnet_small__scale1.0__20261129-2309",
+  "model": "alexnet_small",
+  "model_class": "AlexNetSmall",
+  "tag": "scale1.0",
+  "scale": 1.0,
+  "seed": 42,
+  "seed_effective": 42,
+  "extra_args": "",
+  "env": {},
+  "mode": "validate",
+  "validate_inputs": "chained",
+  "command": "/Users/robertzhang/.venvs/atalla/bin/python run_graph.py --model alexnet_small --mode validate --out-dir /Users/robertzhang/Documents/GitHub/aihw/sem-close/size-push/out/size/post/alexnet_small__scale1.0__20261129-2309/out --metrics-json /Users/robertzhang/Documents/GitHub/aihw/sem-close/size-push/out/size/post/alexnet_small__scale1.0__20261129-2309/metrics.json --layer-metrics-csv /Users/robertzhang/Documents/GitHub/aihw/sem-close/size-push/out/size/post/alexnet_small__scale1.0__20261129-2309/layers.csv --scale 1.0 --seed 42 --quiet",
+  "cwd": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/size-push/atalla-graph",
+  "returncode": 0,
+  "elapsed_s": 1615.627,
+  "timestamp_utc": "2026-11-29T23:09:31.507350+00:00",
+  "hostname": "Roberts-MacBook-Pro-3",
+  "platform": "macOS-26.0.1-arm64-arm-64bit",
+  "versions": {
+    "python": "3.11.6",
+    "python_exe": "/Users/robertzhang/.venvs/atalla/bin/python",
+    "torch": "2.15.0",
+    "numpy": "2.4.6"
+  },
+  "git": {
+    "atalla_models": {
+      "path": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/size-push",
+      "sha": "9f4932ad863a9ac5db77ac8a28e2954873e532d7",
+      "short_sha": "9f4932a",
+      "branch": "close/size-push",
+      "dirty": false
+    },
+    "compiler": {
+      "path": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/size-push/aihw-ppci-compiler",
+      "sha": "a9f5d529f1665e78581533acaaa90c01012537ed",
+      "short_sha": "a9f5d529",
+      "branch": "HEAD",
+      "dirty": false
+    },
+    "functional_sim": {
+      "path": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/size-push/functional_sim",
+      "sha": "d3bff9db335eee6ff8e3c2bcd352f5d5d041db3c",
+      "short_sha": "d3bff9d",
+      "branch": "HEAD",
+      "dirty": false
+    }
+  },
+  "shapes": [
+    {
+      "node": "conv2d",
+      "op": "conv",
+      "shape": [
+        1,
+        64,
+        32,
+        32
+      ]
+    },
+    {
+      "node": "relu",
+      "op": "relu",
+      "shape": [
+        1,
+        64,
+        32,
+        32
+      ]
+    },
+    {
+      "node": "pool",
+      "op": "maxpool",
+      "shape": [
+        1,
+        64,
+        16,
+        16
+      ]
+    },
+    {
+      "node": "conv2d_1",
+      "op": "conv",
+      "shape": [
+        1,
+        192,
+        16,
+        16
+      ]
+    },
+    {
+      "node": "relu_1",
+      "op": "relu",
+      "shape": [
+        1,
+        192,
+        16,
+        16
+      ]
+    },
+    {
+      "node": "pool_1",
+      "op": "maxpool",
+      "shape": [
+        1,
+        192,
+        8,
+        8
+      ]
+    },
+    {
+      "node": "conv2d_2",
+      "op": "conv",
+      "shape": [
+        1,
+        384,
+        8,
+        8
+      ]
+    },
+    {
+      "node": "relu_2",
+      "op": "relu",
+      "shape": [
+        1,
+        384,
+        8,
+        8
+      ]
+    },
+    {
+      "node": "conv2d_3",
+      "op": "conv",
+      "shape": [
+        1,
+        256,
+        8,
+        8
+      ]
+    },
+    {
+      "node": "relu_3",
+      "op": "relu",
+      "shape": [
+        1,
+        256,
+        8,
+        8
+      ]
+    },
+    {
+      "node": "conv2d_4",
+      "op": "conv",
+      "shape": [
+        1,
+        256,
+        8,
+        8
+      ]
+    },
+    {
+      "node": "relu_4",
+      "op": "relu",
+      "shape": [
+        1,
+        256,
+        8,
+        8
+      ]
+    },
+    {
+      "node": "pool_2",
+      "op": "maxpool",
+      "shape": [
+        1,
+        256,
+        4,
+        4
+      ]
+    },
+    {
+      "node": "matmul",
+      "op": "matmul",
+      "shape": [
+        1,
+        4096
+      ]
+    },
+    {
+      "node": "add",
+      "op": "add",
+      "shape": [
+        1,
+        4096
+      ]
+    },
+    {
+      "node": "relu_5",
+      "op": "relu",
+      "shape": [
+        1,
+        4096
+      ]
+    },
+    {
+      "node": "matmul_1",
+      "op": "matmul",
+      "shape": [
+        1,
+        4096
+      ]
+    },
+    {
+      "node": "add_1",
+      "op": "add",
+      "shape": [
+        1,
+        4096
+      ]
+    },
+    {
+      "node": "relu_6",
+      "op": "relu",
+      "shape": [
+        1,
+        4096
+      ]
+    },
+    {
+      "node": "matmul_2",
+      "op": "matmul",
+      "shape": [
+        1,
+        10
+      ]
+    },
+    {
+      "node": "add_2",
+      "op": "add",
+      "shape": [
+        1,
+        10
+      ]
+    }
+  ],
+  "notes": []
+}

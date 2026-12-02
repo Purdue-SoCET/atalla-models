@@ -11,6 +11,10 @@ from torch.fx.passes.shape_prop import ShapeProp
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import run_graph as runner
 
+# Written for the standalone runtime-configured kernels (ATALLA_KERNEL_SOURCE=runtime);
+# see conftest.py.
+pytestmark = pytest.mark.usefixtures("runtime_kernels")
+
 
 def graph_for(target, x, **kwargs):
     graph = Graph()

@@ -1,0 +1,11 @@
+[system_tb] Loading HEX file: /w/t0_serial.hex
+[system_tb] DRAM init done at 49000
+[system_tb] Image loaded at 8752000; starting the core
+[system_tb] Halted and flushed after 204 cycles
+[system_tb] Memory dumped to /w/t0_serial.dump
+- /work/obj_dir/system_vl/patch/system_tb.sv:236: Verilog $finish
+AXI: 259 AR, 2072 R beats, 257 AW, 2056 W beats, 257 B
+AXI bursts by master: SP0-3 AR 0/0/0/0 AW 0/0/0/0, D$ AR 257 AW 257, I$ AR 2
+- S i m u l a t i o n   R e p o r t: Verilator 5.028 2024-08-21
+- Verilator: $finish at 16us; walltime 6.375 s; speed 2.519 us/s
+- Verilator: cpu 6.330 s on 1 threads; alloced 115 MB
