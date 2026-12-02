@@ -16,7 +16,9 @@ from run_graph import load_model
     ('vit_micro', (1, 32, 32), (1, 32, 32)),
 ])
 def test_loader_returns_model_and_executable_input(name, input_shape, output_shape):
-    model, x, *_ = load_model(name)   # (model, example_input, expected_output)
+    # main's loader returns (model, example_input, expected_output); the third
+    # element is the training target and is not used here.
+    model, x, *_ = load_model(name)
     assert tuple(x.shape) == input_shape
     with torch.no_grad():
         assert tuple(model(x).shape) == output_shape
@@ -52,13 +54,16 @@ def test_cli_uses_forward_loader_without_training_dependencies(monkeypatch, tmp_
     runner.main()
     assert 'example_target' not in captured['capture_kwargs']
     assert 'include_backward' not in captured['capture_kwargs']
-    # The merged CLI (close/fa26-final) always passes the training arguments;
-    # a forward run must leave them off.
+    # Relaxed when main was merged in (was: neither key present in the kwargs).
+    # main's CLI always passes both arguments to run_validate; a forward run must
+    # pass them empty (expected_output=None, training=False).
     assert captured['validation_kwargs'].get('expected_output') is None
     assert not captured['validation_kwargs'].get('training')
 
 
-@pytest.mark.xfail(run=False, reason="atalla-linalg-kernels was forward-only; close/fa26-final adds the "
+# Not run after the merge with main, and kept so the owners can decide its fate: it
+# pins the forward-only CLI of atalla-linalg-kernels, and main's CLI has --training.
+@pytest.mark.xfail(run=False, reason="atalla-linalg-kernels was forward-only; main adds the "
                    "--training CLI, so the flag is accepted after the merge")
 def test_kernel_cli_rejects_training_flag(monkeypatch):
     import run_graph as runner
