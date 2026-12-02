@@ -10,6 +10,14 @@
 #   - atalla-graph/tests/test_packet_legality_nosim.py  (default packetizer is the compiler's,
 #                                                  legacy is opt-in and never stamped legal, checker
 #                                                  messages -> per-rule counts, strict-verdict reasons)
+#   - bench/harness/tests                        (the unified harness, bench/atalla_bench.py: support
+#                                                  matrix vs docs/HARNESS.md, exit codes, cross-check and
+#                                                  verify rules, adapter decisions on canned tool output;
+#                                                  fakes only, no simulator, no Docker)
+#   - bench/inference/tests                      (ELF-path ingest on a recorded raw/ directory)
+#   - bench/ui/test_groups.py                    (the workbench's harness layer, without fastapi: request
+#                                                  validation, group / run rows, one real launch of a
+#                                                  statically refused combination)
 # The packet-legality checks that need the toolchain (the audit itself, the negative
 # tests, the pin-bump tripwire against atalla-graph/codegen/packet_rules_pin.json and
 # all seven models) are tests/kernels/test_packet_legality.py and
@@ -45,7 +53,8 @@ jobs:
       - name: Run tests that need no submodules
         run: >
           python -m pytest atalla-graph/tests/test_frontend_nosim.py bench/test_run_benchmark.py
-          atalla-graph/tests/test_packet_legality_nosim.py -q
+          atalla-graph/tests/test_packet_legality_nosim.py bench/harness/tests bench/inference/tests
+          bench/ui/test_groups.py -q
 
   # Needs the compiler and functional-simulator submodules (github.itap.purdue.edu), so it
   # only runs on demand (Actions -> tests -> Run workflow) on a self-hosted runner that has
