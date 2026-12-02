@@ -4,9 +4,14 @@ from __future__ import annotations
 import datetime as _dt
 import hashlib
 import json
+import os
 import shlex
+import signal
 import subprocess
+import time
 from pathlib import Path
+
+RC_TIMEOUT = 124            # run_logged: the command was killed at the wall-clock limit
 
 
 def git(repo: Path, *args: str) -> str | None:
@@ -84,15 +89,35 @@ def quote(cmd) -> str:
     return " ".join(shlex.quote(str(c)) for c in cmd)
 
 
+def kill_group(proc, sig=signal.SIGKILL) -> None:
+    """Signal the process group of a child this process started with its own
+    session (``start_new_session=True``), so its children go too. Falls back to
+    the child alone when it is not the leader of its own group."""
+    try:
+        if os.getpgid(proc.pid) == proc.pid:
+            os.killpg(proc.pid, sig)
+            return
+    except (ProcessLookupError, PermissionError, OSError):
+        pass
+    try:
+        proc.send_signal(sig)
+    except (ProcessLookupError, OSError):
+        pass
+
+
 def run_logged(cmd, log_path, *, cwd=None, env=None, timeout=None, on_start=None) -> int:
     """Run ``cmd`` appending its command line and output to ``log_path``; returns rc.
+
+    The child gets its own session, so a timeout or a cancel can stop it together
+    with whatever it started. ``timeout`` is wall-clock seconds; when it expires the
+    whole group is killed and the return code is :data:`RC_TIMEOUT` (124).
     ``on_start(proc)`` lets the caller remember the process (e.g. to stop it)."""
     with open(log_path, "ab") as lf:
         lf.write(("$ " + quote(cmd) + "\n").encode())
         lf.flush()
         try:
             proc = subprocess.Popen([str(c) for c in cmd], cwd=str(cwd) if cwd else None, env=env,
-                                    stdout=lf, stderr=subprocess.STDOUT)
+                                    stdout=lf, stderr=subprocess.STDOUT, start_new_session=True)
         except OSError as e:
             lf.write(f"could not start: {e}\n".encode())
             return 127
@@ -101,10 +126,56 @@ def run_logged(cmd, log_path, *, cwd=None, env=None, timeout=None, on_start=None
         try:
             return proc.wait(timeout=timeout)
         except subprocess.TimeoutExpired:
-            proc.kill()
+            kill_group(proc)
             proc.wait()
-            lf.write(f"killed after {timeout} s\n".encode())
-            return 124
+            lf.write(f"killed after {timeout:g} s (wall-clock limit)\n".encode())
+            return RC_TIMEOUT
+
+
+class Deadline:
+    """A wall-clock budget shared by the commands of one group."""
+
+    def __init__(self, seconds: float | None):
+        self.seconds = seconds
+        self.t0 = time.time()
+
+    def left(self) -> float | None:
+        """Seconds left (at least 1, so a command started late still gets a kill), or None = no limit."""
+        if not self.seconds:
+            return None
+        return max(1.0, self.seconds - (time.time() - self.t0))
+
+    def message(self) -> str:
+        return f"killed after the {self.seconds:g} s wall-clock limit of the group (--wall-timeout)"
+
+
+def portable_path(value, bases=()) -> str:
+    """A path as it may be written into a file that gets committed: relative to the
+    first of ``bases`` (then the current directory) that contains it, else its name
+    only. Never an absolute path."""
+    p = Path(str(value)).expanduser()
+    if not p.is_absolute():
+        return str(p)
+    for base in [*bases, Path.cwd()]:
+        try:
+            return str(p.resolve().relative_to(Path(base).resolve()))
+        except ValueError:
+            continue
+    return p.name
+
+
+def portable_command(argv, bases=()) -> str:
+    """A command line with every absolute path argument (bare or ``--flag=/abs``) made portable."""
+    out = []
+    for a in argv:
+        a = str(a)
+        head, eq, tail = a.partition("=")
+        if a.startswith(("/", "~")):
+            a = portable_path(a, bases)
+        elif eq and head.startswith("-") and tail.startswith(("/", "~")):
+            a = head + "=" + portable_path(tail, bases)
+        out.append(a)
+    return quote(out)
 
 
 def tail(path, n: int = 6, width: int = 300) -> str:

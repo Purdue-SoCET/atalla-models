@@ -39,6 +39,7 @@ class RunSpec:
     mlir_inputs: Path | None = None
     mlir_expected: Path | None = None
     mlir_kernels: str = "accel"
+    wall_timeout_s: float | None = 7200.0      # wall-clock budget of the whole group; None/0 = no limit
 
     def size_args(self) -> dict:
         return {k: getattr(self, k) for k in ("tokens", "dim", "hidden", "blocks")
@@ -91,6 +92,22 @@ class BuildContext:
     group_id: str = ""
     progress: Callable[[dict], None] | None = None     # orchestrator's event sink, or None
     active: dict = field(default_factory=dict)         # what is running now ("container": name), for cancel
+    notes: list = field(default_factory=list)          # the group's notes; an adapter may append to them
+    echo: Callable[[str], None] = lambda _msg: None    # one line to the person running the command
+    deadline: object = None                            # util.Deadline of the group, or None
+
+    def time_left(self) -> float | None:
+        """Wall-clock seconds a command started now may take (None = no limit)."""
+        return self.deadline.left() if self.deadline is not None else None
+
+    def note(self, text: str) -> None:
+        if text not in self.notes:
+            self.notes.append(text)
+
+    def say(self, text: str) -> None:
+        """A progress line: to the group log and to whoever is watching the command."""
+        self.log(text)
+        self.echo(text)
 
 
 @dataclass
@@ -102,6 +119,7 @@ class LegResult:
     tensors: Path | None = None
     returncode: int | None = None
     elapsed_s: float | None = None
+    notes: list = field(default_factory=list)   # shown under the leg's line and added to the group's notes
 
 
 class BuildError(Exception):

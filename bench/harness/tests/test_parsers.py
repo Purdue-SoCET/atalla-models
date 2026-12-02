@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from bench.harness import targets_cycle, targets_rtl
+import json
+
+from bench.harness import paths_mlir, targets_cycle, targets_rtl
 from bench.harness.config import load
 
 RTL_LOG = """[system_tb] Loading HEX file: /out/prog.hex
@@ -57,3 +59,27 @@ def test_docker_command_mounts_the_rtl_tree_read_only_and_names_its_own_containe
     assert "/rtl/tree:/rtl:ro" in cmd and f"{tmp_path / 'leg'}:/out" in cmd and "img:1" in cmd
     assert cmd[-1] == "/rtl/obj/Vtb +memfile=/out/prog.hex +dumpfile=/out/rtl.dump +ranges=/out/prog.ranges +timeout=123"
     assert "pull" not in cmd and "build" not in cmd
+
+
+def test_mlir_report_ingest_from_a_synthetic_summary(tmp_path):
+    summary = {"model": "x.mlir", "kernels": "accel", "runs": [
+        {"backend": "functional", "status": 0, "cycles": None, "dynamic_packets": 9236, "passed": True,
+         "outputs": [{"index": 0, "elements": 6, "host_bit_mismatches": 0, "golden_bit_mismatches": 0}]},
+        {"backend": "cycle-accurate", "status": 0, "cycles": 30499, "dynamic_packets": None, "passed": False,
+         "outputs": [{"index": 0, "elements": 6, "host_bit_mismatches": 1, "golden_bit_mismatches": None}]},
+        {"backend": "cycle-accurate", "status": 3, "cycles": None, "dynamic_packets": None, "passed": None,
+         "outputs": []}]}
+    p = tmp_path / "summary_accel.json"
+    p.write_text(json.dumps(summary))
+    runs = json.loads(p.read_text())["runs"]
+    f = paths_mlir.summary_from_report(runs[0], "fsim")
+    assert f == {"ran": True, "count": 9236, "passed": True, "reason": None,
+                 "detail": "output 0: host mismatches 0/6, golden mismatches 0"}
+    c = paths_mlir.summary_from_report(runs[1], "cycle")
+    # a FAIL from run_model.py stays a FAIL: the leg ran, the verdict is passed through
+    assert c["ran"] is True and c["count"] == 30499 and c["passed"] is False
+    assert c["detail"] == "output 0: host mismatches 1/6"
+    x = paths_mlir.summary_from_report(runs[2], "cycle")
+    assert x["ran"] is False and "status 3" in x["reason"] and x["passed"] is None
+    assert paths_mlir._backend(("fsim", "cycle", "rtl")) == "both" and paths_mlir._backend(("cycle",)) == "cycle-accurate"
+    assert paths_mlir._backend(("rtl",)) == "functional"       # only to obtain output.elf; never --emit-only

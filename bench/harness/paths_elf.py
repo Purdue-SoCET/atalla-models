@@ -56,11 +56,29 @@ def leg_command(spec: RunSpec, cfg, backend: str, leg_dir: Path, work_root: Path
            "--atol", str(spec.atol), "--rtol", str(spec.rtol), "--limit", str(spec.limit),
            "--backends", backend, "--expect", "none", "--tag", spec.tag, "--run-dir", str(leg_dir),
            "--work-root", str(work_root), "--python", cfg.get("python.elf"), "--dump-tensors"]
-    slot = r["inference"] / "atalla-sim"
-    if r["sim"] is not None and (not slot.exists() or slot.resolve() != r["sim"].resolve()):
-        # the configured atalla-sim is not the one atalla-inference pins: run it, and say so
+    if sim_is_not_the_slot(cfg):
+        # The configured atalla-sim is not atalla-inference's own atalla-sim directory. The stack
+        # runner refuses that unless told to go on; run_leg() then puts the difference on the leg's
+        # line and in the group's notes, so the substitution is visible without opening a summary.
         cmd.append("--allow-sha-mismatch")
     return cmd
+
+
+def sim_is_not_the_slot(cfg) -> bool:
+    r = _roots(cfg)
+    slot = r["inference"] / "atalla-sim"
+    return r["sim"] is not None and (not slot.exists() or slot.resolve() != r["sim"].resolve())
+
+
+def pin_notes(summary: dict) -> list[str]:
+    """What the stack runner recorded about a simulator that is not the commit atalla-inference pins."""
+    out = []
+    for n in summary.get("notes") or []:
+        n = str(n)
+        if n.startswith("ALLOWED MISMATCH") or ("differs from atalla-inference's pin" in n
+                                                and n.startswith(("atalla_sim", "functional_sim"))):
+            out.append(n)
+    return out
 
 
 class ElfPath(PathAdapter):
@@ -95,9 +113,11 @@ class ElfPath(PathAdapter):
         cmd = build_command(spec, cfg, work)
         ctx.log("elf build: " + util.quote(cmd))
         rc = util.run_logged(cmd, ctx.group_dir / "group.log", cwd=r["inference"], env=_env(ctx.env),
-                             on_start=lambda p: ctx.active.__setitem__("proc", p))
+                             timeout=ctx.time_left(), on_start=lambda p: ctx.active.__setitem__("proc", p))
         elf = work / "build" / "output.elf"
         meta = util.read_json(work / "raw" / "sb_runner_meta.json") or {}
+        if rc == util.RC_TIMEOUT:
+            raise BuildError("the atalla-inference build was " + ctx.deadline.message())
         if rc != 0 or not elf.is_file():
             raise BuildError(f"atalla-inference build failed (exit code {rc}): "
                              + util.tail(ctx.group_dir / "group.log", 3))
@@ -135,9 +155,11 @@ def run_leg(artifact: ProgramArtifact, spec: RunSpec, ctx: BuildContext, leg_dir
     ctx.log(f"elf {target} leg: " + util.quote(cmd))
     t0 = time.time()
     rc = util.run_logged(cmd, ctx.group_dir / "group.log", cwd=cfg.repo_root, env=_env(ctx.env),
-                         on_start=lambda p: ctx.active.__setitem__("proc", p))
+                         timeout=ctx.time_left(), on_start=lambda p: ctx.active.__setitem__("proc", p))
     summary = util.read_json(leg_dir / "summary.json")
     if summary is None:
+        if rc == util.RC_TIMEOUT:
+            raise RuntimeError("run_inference_benchmark.py was " + ctx.deadline.message())
         raise RuntimeError(f"run_inference_benchmark.py wrote no summary.json (exit code {rc}): "
                            + util.tail(ctx.group_dir / "group.log", 3))
     status, reason = summary.get("leg_status", "failed"), summary.get("leg_status_reason")
@@ -159,7 +181,8 @@ def run_leg(artifact: ProgramArtifact, spec: RunSpec, ctx: BuildContext, leg_dir
                 "read_tensor for node(s) " + ", ".join(bad) + "; RTL output checks of this model are suspect")
     if summary.get("scale") is None:
         summary["scale"] = artifact.model_meta.get("scale")
-    return LegResult(target, status, reason, summary, tensors, rc, round(time.time() - t0, 3))
+    return LegResult(target, status, reason, summary, tensors, rc, round(time.time() - t0, 3),
+                     notes=pin_notes(summary))
 
 
 register_path(ElfPath())

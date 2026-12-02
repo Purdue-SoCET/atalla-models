@@ -393,11 +393,18 @@ def _v14_fields(s: dict, targets: list[str], meta: dict, repos: dict, reports: d
     used = [reports[k] for k in (("sb_functional",) if targets == ["fsim"] else
                                  ("sb_cycle", "upstream") if targets == ["cycle"] else
                                  ("sb_cycle", "upstream", "sb_functional")) if reports.get(k) is not None]
-    if used:
+    compared = sum(len(rep.get("results") or []) for rep in used)
+    if used and compared == 0:
+        # a report with no row compared nothing: all([]) is True, but that is not a pass
+        check = {"verdict": "not_checked", "reference": None, "method": None,
+                 "source": "bench/inference/sb_stack_runner.py compare_layers", "atol": None, "rtol": None,
+                 "nodes_total": 0, "nodes_passed": 0, "failing_nodes": [], "final_cosine": None,
+                 "reason": "the accuracy report compared no node"}
+    elif used:
         main = used[0]
         res = main.get("results") or []
         failing = sorted({r["node"] for rep in used for r in (rep.get("results") or []) if not r.get("passed")})
-        ok = all(bool(rep.get("passed")) for rep in used)
+        ok = all(bool(rep.get("passed")) and bool(rep.get("results")) for rep in used)
         check = {"verdict": "pass" if ok else "fail",
                  "reference": "PyTorch bfloat16 activations of the traced graph (torch.fx Interpreter)",
                  "method": "per node, |actual - expected| <= atol + rtol * |expected| (numpy.allclose)",
@@ -407,7 +414,8 @@ def _v14_fields(s: dict, targets: list[str], meta: dict, repos: dict, reports: d
                  "atol": main.get("atol"), "rtol": main.get("rtol"),
                  "nodes_total": len(res), "nodes_passed": sum(1 for r in res if r.get("passed")),
                  "failing_nodes": failing, "final_cosine": s.get("final_cosine"),
-                 "reason": None if ok else "outside tolerance: " + ", ".join(failing)}
+                 "reason": None if ok else ("outside tolerance: " + ", ".join(failing)) if failing
+                 else "a report used for the verdict compared no node"}
     else:
         check = {"verdict": "not_checked", "reference": None, "method": None,
                  "source": "bench/inference/sb_stack_runner.py compare_layers", "atol": None, "rtol": None,
@@ -451,7 +459,9 @@ def _v14_fields(s: dict, targets: list[str], meta: dict, repos: dict, reports: d
         "target": "+".join(targets),
         "run_group": None,
         "leg_status": "failed" if missing else "ran",
-        "leg_status_reason": reason if missing else None,
+        # runner errors (a comparison or a tensor dump that raised) are kept even when the simulator
+        # produced its count: the harness fails a leg whose driver exited non-zero without a fail verdict
+        "leg_status_reason": reason if (missing or errors) else None,
         "opt_level": None if opt is None else f"O{opt}",
         "program": {"kind": "elf", "builder": "atalla-inference build_model.py", "linked": True, "count": 1,
                     "sha256": s["provenance"].get("elf_sha256"), "bytes": s["provenance"].get("elf_bytes")},
@@ -468,6 +478,35 @@ def _v14_fields(s: dict, targets: list[str], meta: dict, repos: dict, reports: d
         "output_check": check,
         "cross_checks": None,
     }
+
+
+def _relative_to_inference(path, repos: dict):
+    """A path as it may be committed: relative to the atalla-inference checkout when it is
+    inside it (``.`` for the checkout itself), else its directory or file name only. Never
+    absolute (schema 1.4: no filesystem paths in ``tools`` or ``provenance``)."""
+    if not path:
+        return None
+    p = Path(str(path))
+    if not p.is_absolute():
+        return str(p)
+    root = (repos.get("atalla_inference") or {}).get("path")
+    if root:
+        try:
+            return str(p.relative_to(root))
+        except ValueError:
+            pass
+    return p.name
+
+
+def portable_repos(repos: dict) -> dict:
+    """``config.repos`` with each ``path`` made portable (see :func:`_relative_to_inference`)."""
+    out = {}
+    for name, info in (repos or {}).items():
+        info = dict(info or {})
+        if info.get("path"):
+            info["path"] = _relative_to_inference(info["path"], repos)
+        out[name] = info
+    return out
 
 
 def summarize(raw_dir, config: dict | None = None) -> dict:
@@ -628,13 +667,13 @@ def summarize(raw_dir, config: dict | None = None) -> dict:
         "atalla_sim_sha": (repos.get("atalla_sim") or {}).get("sha"),
         "datasets_sha": (repos.get("datasets") or {}).get("sha"),
         "kernel_revision_in_manifest": manifest.get("kernel_revision"),
-        "repos": repos,
+        "repos": portable_repos(repos),
         "elf_sha256": meta.get("elf_sha256") or (upstream or {}).get("elf_sha256"),
         "elf_bytes": meta.get("elf_bytes"),
         "dram_bytes": manifest.get("dram_bytes"),
         "compiler_opt_level": meta.get("compiler_opt_level"),
         "compiler_policy": meta.get("compiler_policy"),
-        "ppci_imported_from": meta.get("ppci_file"),
+        "ppci_imported_from": _relative_to_inference(meta.get("ppci_file"), repos),
         "atalla_sim_config": meta.get("atalla_sim_config"),
         "functional_sim_config": meta.get("functional_sim_config"),
         "weights": config.get("weights"),
@@ -720,6 +759,10 @@ def summarize(raw_dir, config: dict | None = None) -> dict:
     for n in meta.get("notes") or []:
         if n not in notes:
             notes.append(n)
+    for e in meta.get("errors") or []:
+        last = str(e).strip().splitlines()[-1] if str(e).strip() else ""
+        if last:
+            notes.append("runner error (the stack runner exited non-zero): " + last)
     s["notes"] = notes
     return s
 

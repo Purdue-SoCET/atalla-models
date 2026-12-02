@@ -7,11 +7,13 @@ File format::
     {"format": "atalla-tensors/1", "program_sha256": str|null,
      "layout": "tile32-bf16" | "flat-bf16", "source": str, "output": str|null,
      "tensors": [{"node", "operation", "address", "shape", "bf16": [u16, ...],
-                  "dram_bf16": [u16, ...] (optional)}]}
+                  "dram_bf16": [u16, ...] (optional), "unknown_bytes": int (optional)}]}
 
 ``bf16`` holds the logical values in C order. ``dram_bf16`` (optional) holds the raw
 halfwords of the tensor's DRAM region ``[address, address + bytes)`` in storage order,
-so two legs can be compared without knowing the layout.
+so two legs can be compared without knowing the layout. ``unknown_bytes`` (RTL dumps
+only) counts the bytes of that region the simulator printed as ``x``: they are stored
+as 0 in the lists, and a tensor that has any fails every check and every comparison.
 
 ``tile32-bf16`` is atalla-inference's layout: per plane, per 32x32 block of the last
 two dimensions, one full 32x32 tile of little-endian bf16 halfwords (2048 bytes); a
@@ -19,6 +21,7 @@ two dimensions, one full 32x32 tile of little-endian bf16 halfwords (2048 bytes)
 """
 from __future__ import annotations
 
+import bisect
 import json
 import math
 import struct
@@ -68,15 +71,24 @@ def cosine(a_bits, b_bits) -> float | None:
 # memory images
 # --------------------------------------------------------------------------- #
 class Memory:
-    """Byte memory made of ``(base address, bytes)`` segments."""
+    """Byte memory made of ``(base address, bytes)`` segments. ``unknown`` holds the
+    addresses whose value the source did not know (``x`` digits of an RTL dump);
+    those bytes read as 0 and :meth:`unknown_in` counts them."""
 
-    def __init__(self, segments=None):
+    def __init__(self, segments=None, unknown=None):
         self.segments: list[tuple[int, bytearray]] = sorted(
             ((int(a), bytearray(b)) for a, b in (segments or [])), key=lambda s: s[0])
+        self.unknown: list[int] = sorted(unknown or [])
 
     @property
     def nbytes(self) -> int:
         return sum(len(b) for _, b in self.segments)
+
+    def unknown_in(self, address: int, n: int) -> int:
+        """How many bytes of ``[address, address + n)`` are unknown."""
+        if not self.unknown:
+            return 0
+        return bisect.bisect_left(self.unknown, address + n) - bisect.bisect_left(self.unknown, address)
 
     def read(self, address: int, n: int) -> bytes:
         out = bytearray()
@@ -100,20 +112,32 @@ def read_system_tb_dump(path) -> Memory:
     """The RTL testbench's memory dump: ``@<hex address>`` lines, each followed by
     lines of hex bytes (8 per line) that continue from that address."""
     segments: list[tuple[int, bytearray]] = []
-    cur = None
+    unknown: list[int] = []
+    cur, base = None, 0
     with open(path, "r", errors="replace") as f:
         for raw in f:
             line = raw.strip()
             if not line or line.startswith("//"):
                 continue
             if line.startswith("@"):
-                cur = bytearray()
-                segments.append((int(line[1:], 16), cur))
+                cur, base = bytearray(), int(line[1:], 16)
+                segments.append((base, cur))
                 continue
             if cur is None:
                 raise ValueError(f"{path}: data before the first @address line")
-            cur += bytes.fromhex(line.replace(" ", "").replace("x", "0").replace("X", "0"))
-    return Memory(segments)
+            digits = line.replace(" ", "")
+            if "x" in digits or "X" in digits or "z" in digits or "Z" in digits:
+                # an undriven byte: keep the position (it reads as 0) so no check can pass on it
+                for i in range(0, len(digits) - 1, 2):
+                    pair = digits[i:i + 2]
+                    if any(c in "xXzZ" for c in pair):
+                        unknown.append(base + len(cur))
+                        cur.append(0)
+                    else:
+                        cur.append(int(pair, 16))
+            else:
+                cur += bytes.fromhex(digits)
+    return Memory(segments, unknown)
 
 
 def halfwords(raw: bytes) -> list[int]:
@@ -176,6 +200,16 @@ def read_flat(mem: Memory, address: int, n: int) -> list[int]:
     return halfwords(mem.read(address, 2 * n))
 
 
+def region_bytes(layout: str, shape) -> int:
+    """Bytes of the DRAM region one tensor occupies."""
+    if layout == "tile32-bf16":
+        return tile32_bytes(shape)
+    n = 1
+    for v in shape:
+        n *= int(v)
+    return 2 * n
+
+
 def read_tensor(mem: Memory, layout: str, address: int, shape) -> tuple[list[int], list[int]]:
     """(logical bf16 values, raw DRAM halfwords of the region) for one tensor."""
     if layout == "tile32-bf16":
@@ -212,8 +246,12 @@ def from_memory(mem: Memory, reference: dict, source: str, program_sha256=None) 
     out = []
     for t in reference["tensors"]:
         logical, raw = read_tensor(mem, reference["layout"], t["address"], t["shape"])
-        out.append({"node": t["node"], "operation": t.get("operation"), "address": t["address"],
-                    "shape": t["shape"], "bf16": logical, "dram_bf16": raw})
+        row = {"node": t["node"], "operation": t.get("operation"), "address": t["address"],
+               "shape": t["shape"], "bf16": logical, "dram_bf16": raw}
+        x = mem.unknown_in(t["address"], region_bytes(reference["layout"], t["shape"]))
+        if x:
+            row["unknown_bytes"] = x
+        out.append(row)
     return tensor_file(program_sha256 or reference.get("program_sha256"), reference["layout"], source, out,
                        reference.get("output"))
 
@@ -236,17 +274,34 @@ def layout_disagreements(data: dict) -> list[str]:
     return bad
 
 
+def unknown_bytes(data: dict) -> dict:
+    """node -> count of unknown (``x``) bytes, for the nodes that have any."""
+    return {t["node"]: t["unknown_bytes"] for t in data["tensors"] if t.get("unknown_bytes")}
+
+
+def inconsistent_nodes(data: dict) -> list[str]:
+    """Nodes whose logical values contradict their own raw region (see :func:`layout_disagreements`)."""
+    return layout_disagreements(data)
+
+
 def check_against_reference(actual: dict, reference: dict, atol: float, rtol: float) -> dict:
     """Per-node tolerance check of a leg's tensors against expected values.
 
-    Returns ``{verdict, nodes_total, nodes_passed, failing_nodes, final_cosine, per_node}``;
-    a node missing from ``actual`` or of a different size fails."""
+    Returns ``{verdict, reason, nodes_total, nodes_passed, failing_nodes, final_cosine,
+    per_node}``. A node missing from ``actual``, of a different size, or with unknown
+    (``x``) bytes in its region fails. A reference that lists no tensor gives verdict
+    ``not_checked``: nothing was compared, so nothing passed."""
+    if not reference["tensors"]:
+        return {"verdict": "not_checked", "reason": "the reference lists no tensor", "nodes_total": 0,
+                "nodes_passed": 0, "failing_nodes": [], "final_cosine": None, "per_node": []}
     by_node = {t["node"]: t for t in actual["tensors"]}
     per_node, failing = [], []
     for ref in reference["tensors"]:
         got = by_node.get(ref["node"])
         if got is None or len(got["bf16"]) != len(ref["bf16"]):
             bad, worst = len(ref["bf16"]), None
+        elif got.get("unknown_bytes"):
+            bad, worst = len(ref["bf16"]), None      # undriven memory is not a value
         else:
             bad, worst = 0, 0.0
             for a, e in zip(got["bf16"], ref["bf16"]):
@@ -263,6 +318,12 @@ def check_against_reference(actual: dict, reference: dict, atol: float, rtol: fl
     if final in by_node:
         ref_final = next(t for t in reference["tensors"] if t["node"] == final)
         cos = cosine(by_node[final]["bf16"], ref_final["bf16"])
-    return {"verdict": "pass" if not failing else "fail", "nodes_total": len(per_node),
+    x = {n: c for n, c in unknown_bytes(actual).items() if n in failing}
+    reason = None
+    if failing:
+        reason = "outside tolerance: " + ", ".join(failing)
+        if x:
+            reason += " (unknown 'x' bytes in the dump: " + ", ".join(f"{n} {c}" for n, c in x.items()) + ")"
+    return {"verdict": "pass" if not failing else "fail", "reason": reason, "nodes_total": len(per_node),
             "nodes_passed": len(per_node) - len(failing), "failing_nodes": failing, "final_cosine": cos,
             "per_node": per_node}

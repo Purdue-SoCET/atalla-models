@@ -115,3 +115,22 @@ def test_sb_ingest_summaries_validate(tmp_path):
     assert cyc["target"] == "cycle" and schema.validate(cyc) == []
     assert sb.summarize(tmp_path / "empty", {})["leg_status"] == "failed"
     assert schema.validate(sb.summarize(tmp_path / "empty", {})) == []
+
+
+def test_no_filesystem_path_in_tools_or_provenance():
+    s = schema.blank_summary()
+    schema.stamp(s, path="elf", target="cycle", leg_status="ran",
+                 program=schema.program_block("elf", "b", linked=True, count=1),
+                 tools=schema.tools_block(), target_metrics=schema.target_metrics("cycle"),
+                 output_check=schema.output_check("pass", source="t"))
+    s["provenance"] = {"elf_sha256": "a" * 64, "repos": {"compiler": {"path": "aihw-ppci-compiler", "sha": "b" * 40}},
+                       "ppci_imported_from": "aihw-ppci-compiler/ppci/__init__.py", "ratio": "3/4"}
+    assert schema.validate(s) == []
+    s["provenance"]["repos"]["compiler"]["path"] = "/srv/checkouts/aihw-ppci-compiler"
+    s["provenance"]["ppci_imported_from"] = "~/x/ppci/__init__.py"
+    problems = schema.validate(s)
+    assert len(problems) == 2 and all("carries a filesystem path" in p for p in problems)
+    assert "provenance.repos.compiler.path" in problems[0]
+    s["provenance"] = {}
+    s["tools"]["rtl"] = {"sha": None, "binary": "/rtl/obj_dir/Vsystem_tb"}
+    assert any("tools.rtl carries a filesystem path" in p for p in schema.validate(s))

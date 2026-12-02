@@ -11,6 +11,7 @@ the reference tensors' DRAM regions from the dump.
 """
 from __future__ import annotations
 
+import datetime as _dt
 import json
 import os
 import re
@@ -26,7 +27,7 @@ WALL_RE = re.compile(r"walltime ([\d.]+) s")
 VERILATOR_RE = re.compile(r"Verilator (\d+\.\d+)")
 STACK_BASE = doctor.RTL_STACK_BASE
 STACK_RANGE = doctor.RTL_STACK_RANGE
-MEMORY_MODEL = "behavioural DDR model, patched to 4 MB in the local build"
+MEMORY_MODEL = matrix.RTL_MEMORY_MODEL
 NO_FIT = "image does not fit the 4 MB RTL memory map"
 MLIR_NOT_CHECKED = ("no reference tensor file for MLIR programs in v1 (one manual check exists: outputs at "
                     "plan.json offset equal the golden)")
@@ -63,6 +64,30 @@ def parse_log(text: str) -> dict:
 
 def container_name() -> str:
     return f"atalla-bench-rtl-{os.getpid()}"
+
+
+def binary_facts(rtl: Path, binary: Path) -> tuple[dict, list[str]]:
+    """What ties a result to the testbench binary that produced it: its SHA-256 and
+    modification time, plus notes when the checkout does not describe it. The binary is
+    prebuilt; the checkout's HEAD is only where it sits, not proof of what it was built from."""
+    facts = {"binary_sha256": None, "binary_mtime_utc": None}
+    notes = ["tools.rtl.sha is the HEAD of the RTL checkout the prebuilt testbench sits in; the binary "
+             "itself is identified by tools.rtl.binary_sha256"]
+    try:
+        st = binary.stat()
+        facts["binary_sha256"] = util.sha256_file(binary)
+        facts["binary_mtime_utc"] = _dt.datetime.fromtimestamp(st.st_mtime, _dt.timezone.utc).isoformat()
+    except OSError:
+        notes.append("the testbench binary could not be read to fingerprint it")
+        return facts, notes
+    head_time = util.git(rtl, "log", "-1", "--format=%ct")
+    if head_time and head_time.isdigit() and st.st_mtime < int(head_time):
+        notes.append("the testbench binary is older than the RTL checkout's HEAD commit: it was not built "
+                     "from the commit recorded in tools.rtl.sha")
+    if (util.git_info(rtl) or {}).get("dirty"):
+        notes.append("the RTL checkout has uncommitted changes to tracked files: tools.rtl.sha does not "
+                     "fully describe the source the binary was built from")
+    return facts, notes
 
 
 def docker_command(cfg, leg_dir: Path, timeout_cycles: int, name: str) -> list[str]:
@@ -104,12 +129,17 @@ class RtlTarget(TargetAdapter):
                         "verilator_wall_s": None, "verilator": None, "axi_summary": None, "axi_by_master": None}
         status, reason, dump_bytes, tensors_path = "failed", None, None, None
         check = None
+        docker_wall_s = None
+        timed_out_wall = False
         elf = artifact.files["elf"]
 
         rc = util.run_logged([cfg.get("python.default"), rtl / "tb" / "elf" / "elf2mem.py", elf, "-o", leg_dir / "prog"],
-                             log, cwd=leg_dir, env={**ctx.env, "PYTHONDONTWRITEBYTECODE": "1"})
+                             log, cwd=leg_dir, env={**ctx.env, "PYTHONDONTWRITEBYTECODE": "1"},
+                             timeout=ctx.time_left())
         ranges_file = leg_dir / "prog.ranges"
-        if rc != 0 or not ranges_file.is_file() or not (leg_dir / "prog.hex").is_file():
+        if rc == util.RC_TIMEOUT:
+            reason, timed_out_wall = "elf2mem.py was " + ctx.deadline.message(), True
+        elif rc != 0 or not ranges_file.is_file() or not (leg_dir / "prog.hex").is_file():
             reason = f"elf2mem.py failed (exit code {rc}): " + util.tail(log, 2)
         else:
             ranges = parse_ranges(ranges_file.read_text())
@@ -121,15 +151,30 @@ class RtlTarget(TargetAdapter):
                 name = container_name()
                 cmd = docker_command(cfg, leg_dir, spec.rtl_timeout_cycles, name)
                 ctx.active["container"] = name
+                left = ctx.time_left()
+                ctx.say(f"rtl   started: docker container {name} (image {cfg.get('rtl.docker_image')}), "
+                        f"+timeout={spec.rtl_timeout_cycles} cycles, wall-clock limit "
+                        + (f"{left:.0f} s" if left else "none"))
+                if ctx.progress:
+                    ctx.progress({"event": "rtl_container", "target": "rtl", "name": name, "wall_limit_s": left})
+                d0 = time.time()
                 try:
-                    rc = util.run_logged(cmd, leg_dir / "rtl.log", on_start=lambda p: ctx.active.__setitem__("proc", p))
+                    rc = util.run_logged(cmd, leg_dir / "rtl.log", timeout=left,
+                                         on_start=lambda p: ctx.active.__setitem__("proc", p))
+                    if rc == util.RC_TIMEOUT:
+                        # killing the docker client does not stop the container: stop ours, by its name
+                        timed_out_wall = True
+                        cfg.runner(["docker", "kill", name], timeout=10.0)
                 finally:
                     ctx.active.pop("container", None)
+                docker_wall_s = round(time.time() - d0, 3)
                 text = (leg_dir / "rtl.log").read_text(errors="replace")
                 with open(log, "a") as f:
                     f.write(text)
                 parsed = parse_log(text)
-                if parsed["axi_model_error"]:
+                if timed_out_wall:
+                    reason = "the docker step was " + ctx.deadline.message()
+                elif parsed["axi_model_error"]:
                     reason = "memory model too small; RTL build lacks the 4 MB DDR patch?"
                 elif parsed["timed_out"]:
                     reason = f"RTL testbench timed out after {spec.rtl_timeout_cycles} cycles without reaching halt"
@@ -161,6 +206,11 @@ class RtlTarget(TargetAdapter):
                     else:
                         tensors_path = leg_dir / "tensors.json"
                         tensors_path.write_text(json.dumps(actual) + "\n")
+                        xs = T.unknown_bytes(actual)
+                        if xs:
+                            notes.append("the RTL dump has unknown ('x') bytes inside %d tensor region(s) "
+                                         "(%d bytes): those tensors fail the output check and every "
+                                         "cross-check" % (len(xs), sum(xs.values())))
                         res = T.check_against_reference(actual, ref, spec.atol, spec.rtol)
                         check = schema.output_check(
                             res["verdict"], source="bench/harness/tensors.py check_against_reference",
@@ -169,9 +219,7 @@ class RtlTarget(TargetAdapter):
                                    "from the RTL memory dump",
                             atol=spec.atol, rtol=spec.rtol, nodes_total=res["nodes_total"],
                             nodes_passed=res["nodes_passed"], failing_nodes=res["failing_nodes"],
-                            final_cosine=res["final_cosine"],
-                            reason=None if res["verdict"] == "pass" else
-                            "outside tolerance: " + ", ".join(res["failing_nodes"]))
+                            final_cosine=res["final_cosine"], reason=res["reason"])
         if check is None:
             check = schema.output_check("not_checked", source="bench/harness/targets_rtl.py",
                                         reason="the RTL run did not finish")
@@ -180,14 +228,18 @@ class RtlTarget(TargetAdapter):
         rc_img, image_id = cfg.runner(["docker", "image", "inspect", "--format", "{{.Id}}",
                                        cfg.get("rtl.docker_image")], timeout=10.0)
         patched = not any("DDR patch" in w for w in doctor.warnings(doctor.probe_rtl(cfg)))
+        facts, binary_notes = binary_facts(rtl, rtl / str(cfg.get("rtl.binary")))
+        notes += binary_notes
         tools = dict(artifact.tools)
         tools["simulator"] = None
         tools["rtl"] = {"sha": info.get("sha"), "short_sha": info.get("short_sha"), "dirty": info.get("dirty"),
                         "verilator": parsed["verilator"], "docker_image": cfg.get("rtl.docker_image"),
                         "image_id": image_id.strip() if rc_img == 0 else None,
                         "testbench": "system_tb (" + Path(str(cfg.get("rtl.binary"))).name + "), prebuilt",
+                        **facts,
                         "memory_model": MEMORY_MODEL if patched else
-                        "behavioural DDR model; the 4 MB patch was not found in the build script"}
+                        "behavioural DDR model; `MEM_BYTES = 1 << 22` was not found in the RTL build script, "
+                        "so the binary may use the 64 KB model (the binary itself is not inspected)"}
         meta = artifact.model_meta
         s = schema.blank_summary()
         s.update(model=spec.model, model_class=meta.get("model_class"), tag=spec.tag, scale=meta.get("scale"),
@@ -206,18 +258,23 @@ class RtlTarget(TargetAdapter):
             target_metrics=schema.target_metrics(
                 "rtl", cycles=parsed["cycles"] if status == "ran" else None, timed_out=parsed["timed_out"],
                 timeout_cycles=spec.rtl_timeout_cycles, verilator_wall_s=parsed["verilator_wall_s"],
+                docker_wall_s=docker_wall_s,
                 axi_summary=parsed["axi_summary"], axi_by_master=parsed["axi_by_master"],
                 dump_bytes=dump_bytes, scope=schema.SCOPE_ELF),
             output_check=check)
         s["notes"] = notes + [
             "RTL cycles are in target_metrics.rtl.cycles; top-level cycles stays null (atalla-sim only)",
             MEMORY_MODEL + "; Verilator in Docker",
-            "no register state is dumped: the program's exit status is not observable on RTL"]
+            "no register state is dumped: the program's exit status is not observable on RTL",
+            "docker_wall_s is the wall time of the whole `docker run` step (container start included); "
+            "verilator_wall_s is what Verilator printed for the simulation alone"]
         util.write_json(leg_dir / "config.json", {
             "run_id": leg_dir.name, "model": spec.model, "tag": spec.tag, "mode": "linked ELF on the RTL testbench",
             "elf_sha256": artifact.sha256, "rtl_timeout_cycles": spec.rtl_timeout_cycles,
             "docker_image": cfg.get("rtl.docker_image"), "timestamp_utc": started.isoformat(), "notes": []})
-        return LegResult("rtl", status, reason, s, tensors_path, rc, round(time.time() - t0, 3))
+        return LegResult("rtl", status, reason, s, tensors_path,
+                         util.RC_TIMEOUT if timed_out_wall else rc if status == "ran" else 1,
+                         round(time.time() - t0, 3))
 
 
 register_target(RtlTarget())

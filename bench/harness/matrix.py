@@ -21,6 +21,9 @@ ELF_SIZE_REASON = ("atalla-inference build_model.py takes only --scale and --see
 ELF_BRANCH_HINT = ("the transformer models need the feat/transformer-blocks branches of "
                    "atalla-inference and atalla-kernels")
 
+RTL_MEMORY_MODEL = ("behavioural DDR model; the RTL build script sets MEM_BYTES = 1 << 22 (4 MB), "
+                    "the prebuilt binary itself is not inspected")
+
 # (path, target) -> level, what the leg reports, limits the tool prints
 STATIC: dict[tuple[str, str], dict] = {
     ("fx", "fsim"): {
@@ -37,7 +40,7 @@ STATIC: dict[tuple[str, str], dict] = {
             "Legacy-packetized images are rejected by atalla-sim.",
             "An unexplained DRAM difference near the vector-spill area was seen under --golden, "
             "so there is no full-memory parity claim.",
-            "Run so far only on atalla-sim a7f2209 and on basic.",
+            "Run so far on basic only (atalla-sim a7f2209 on 2026-12-01, 42245aa on 2026-12-02).",
         ),
     },
     ("fx", "rtl"): {"level": "unsupported", "reports": "n/a", "limits": (FX_RTL_REASON,)},
@@ -59,7 +62,9 @@ STATIC: dict[tuple[str, str], dict] = {
         "reports": "RTL cycles (\"Halted and flushed after N\"), AXI burst lines, memory dump, "
                    "per-tensor output check vs the PyTorch reference",
         "limits": (
-            "behavioural DDR model, patched to 4 MB in the local build; Verilator in Docker",
+            RTL_MEMORY_MODEL + "; Verilator in Docker",
+            "The testbench binary is prebuilt: results carry its SHA-256, not a proof of which RTL "
+            "commit it was built from.",
             "Only programs whose image stays below 0x1f0000.",
             "No register state is dumped, so the program's exit status is not observable.",
             "RTL and atalla-sim cycle counts are reported side by side and not expected to match.",
@@ -92,21 +97,22 @@ STATIC: dict[tuple[str, str], dict] = {
         "reports": "RTL cycles; output check not_checked in v1",
         "limits": (
             "One ad hoc run exists (outputs matched the golden by hand); there is no checker.",
-            "behavioural DDR model, patched to 4 MB in the local build; Verilator in Docker",
+            RTL_MEMORY_MODEL + "; Verilator in Docker",
         ),
     },
 }
 
 # pair, path -> what a cross-check compares and what decides its verdict
 CROSS_CHECKS = [
-    ("fsim-cycle", "elf", "same ELF sha; per-tensor bf16 bits from both legs", "bit equality"),
-    ("cycle-rtl", "elf", "same ELF sha; per-tensor bf16 bits (atalla-sim leg vs RTL dump); cycle "
-     "delta and ratio", "bit equality only; the cycle gap is informational"),
-    ("fsim-rtl", "elf", "same ELF sha; per-tensor bf16 bits (functional-sim leg vs RTL dump)",
-     "bit equality"),
+    ("fsim-cycle", "elf", "same ELF sha; raw DRAM halfwords of every tensor region from both legs",
+     "bit equality of the same tensor set"),
+    ("cycle-rtl", "elf", "same ELF sha; raw DRAM halfwords of every tensor region (atalla-sim leg vs "
+     "RTL dump); cycle delta and ratio", "bit equality only; the cycle gap is informational"),
+    ("fsim-rtl", "elf", "same ELF sha; raw DRAM halfwords of every tensor region (functional-sim leg "
+     "vs RTL dump)", "bit equality of the same tensor set"),
     ("fsim-cycle", "fx", "same images hash; cycles listed",
-     "not_comparable: values are not read back from atalla-sim for FX programs"),
-    ("any", "mlir", "program sha and cycles only", "not_comparable in v1 (no tensor files)"),
+     "not_comparable (exit 4): values are not read back from atalla-sim for FX programs"),
+    ("any", "mlir", "program sha and cycles only", "not_comparable (exit 4) in v1: no tensor files"),
     ("across paths (compare)", "fx vs elf vs mlir", "headline numbers side by side",
      "no value compare: different programs and different compiler commits"),
 ]
@@ -126,6 +132,12 @@ NOT_IN_V1 = [
      "ELF legs run atalla-inference's verify_model.py, which uses the simulator's default config; "
      "the config is recorded, not selectable"),
 ]
+
+
+def known_model(spec) -> bool:
+    """True when some path knows the model name: a registry model, or free MLIR text
+    (``--path mlir --mlir-file``, where the name only labels the run)."""
+    return spec.model in models.ALL_MODELS or (spec.path == "mlir" and spec.mlir_file is not None)
 
 
 def level(path: str, target: str) -> str:
@@ -171,6 +183,8 @@ def render(data: dict) -> str:
         out.append(line)
     seen = []
     for r in data["rows"]:
+        if r["level"] == "unsupported":
+            continue
         for c in r["caveats"]:
             key = (r["path"], r["target"], c)
             if key not in seen:

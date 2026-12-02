@@ -168,3 +168,94 @@ def test_provenance_is_null_for_a_directory_that_is_not_its_own_checkout(tmp_pat
     finally:
         rb.SUBMODULES.clear()
         rb.SUBMODULES.update(old)
+
+
+def test_only_a_strict_pass_is_an_output_check_pass():
+    """run_graph's four outcomes -> output_check. The check names the strict thresholds, so a
+    relaxed pass (only final cosine > 0.95 held) is a fail with that reason, never a pass."""
+    cfg = {**CONFIG, "opt_level": "O0"}
+    why = ["rel_l2 0.04 > 0.02", "cos 0.9981 < 0.999"]
+
+    def check(verdict, **extra):
+        s = rb.summarize({**METRICS, "verdict": verdict, **extra}, cfg)
+        return s["verdict"], s["output_check"]
+
+    top, oc = check("pass")
+    assert (top, oc["verdict"], oc["reason"]) == ("pass", "pass", None)
+
+    top, oc = check("fail", strict_pass=False, strict_fail_reasons=why)
+    assert (top, oc["verdict"]) == ("fail", "fail")
+    assert oc["reason"] == "strict thresholds missed: rel_l2 0.04 > 0.02; cos 0.9981 < 0.999"
+
+    top, oc = check("relaxed_pass", strict_pass=False, strict_fail_reasons=why)
+    assert top == "relaxed_pass"                      # run_graph's own word is kept at the top level
+    assert oc["verdict"] == "fail"                    # ... and never becomes a pass of the strict check
+    assert "strict thresholds missed: rel_l2 0.04 > 0.02" in oc["reason"]
+    assert "only the relaxed gate (final cosine > 0.95) passed" in oc["reason"]
+    assert "cos >= 0.999" in oc["method"]             # the method text and the verdict now agree
+
+    for unknown in ("PASS", "ok", "maybe", 1):
+        top, oc = check(unknown)
+        assert oc["verdict"] == "not_checked" and "unknown run_graph verdict" in oc["reason"]
+        assert repr(unknown) in oc["reason"]
+
+    assert rb.output_verdict("relaxed_pass", [])["verdict"] == "fail"
+    assert "no reason recorded" in rb.output_verdict("fail", None)["reason"]
+    # every case still validates as schema 1.4
+    from bench.harness import schema
+    for v in ("pass", "fail", "relaxed_pass", "weird", None):
+        s = rb.summarize({**METRICS, "verdict": v}, cfg)
+        s["notes"] = []
+        assert schema.validate(s) == [], v
+
+
+def test_toolchain_comes_from_env_then_submodule_then_harness_config(tmp_path):
+    comp, sim = tmp_path / "comp", tmp_path / "sim"
+    (comp / "atalla_cc").mkdir(parents=True)
+    (sim / "src").mkdir(parents=True)
+    old = dict(rb.SUBMODULES)
+    try:
+        rb.SUBMODULES["compiler"] = tmp_path / "empty-compiler"       # submodules not initialised
+        rb.SUBMODULES["functional_sim"] = tmp_path / "empty-sim"
+        # nothing anywhere: both are named, with what to do about it
+        env, notes, missing = rb.toolchain_env({}, config_file="/dev/null")
+        assert missing == ["compiler", "functional_sim"]
+        msg = rb.toolchain_error(missing)
+        assert "git submodule update --init" in msg and "ATALLA_COMPILER_PATH" in msg and "ATALLA_SIM_PATH" in msg
+        assert "bench/harness.local.toml" in msg
+        # the environment wins and needs no config
+        env, notes, missing = rb.toolchain_env({"ATALLA_COMPILER_PATH": str(comp), "ATALLA_SIM_PATH": str(sim)},
+                                               config_file="/dev/null")
+        assert missing == [] and notes == [] and env["ATALLA_COMPILER_PATH"] == str(comp)
+        # the harness config fills what is missing, and the run notes that it did
+        cfg = tmp_path / "h.toml"
+        cfg.write_text(f'[checkouts]\ncompiler = "{comp}"\nfunctional_sim = "{sim}"\n')
+        env, notes, missing = rb.toolchain_env({}, config_file=cfg)
+        assert missing == [] and env["ATALLA_COMPILER_PATH"] == str(comp) and env["ATALLA_SIM_PATH"] == str(sim)
+        assert len(notes) == 2 and all("from the harness config (h.toml)" in n for n in notes)
+        # a config that points at something that is not a compiler does not count
+        cfg.write_text(f'[checkouts]\ncompiler = "{tmp_path}"\nfunctional_sim = "{sim}"\n')
+        assert rb.toolchain_env({}, config_file=cfg)[2] == ["compiler"]
+        # a populated submodule needs neither
+        rb.SUBMODULES["compiler"], rb.SUBMODULES["functional_sim"] = comp, sim
+        assert rb.toolchain_env({}, config_file="/dev/null") == ({}, [], [])
+    finally:
+        rb.SUBMODULES.clear()
+        rb.SUBMODULES.update(old)
+
+
+def test_main_stops_with_exit_2_and_creates_nothing_without_a_toolchain(tmp_path, capsys, monkeypatch):
+    old = dict(rb.SUBMODULES)
+    try:
+        rb.SUBMODULES["compiler"] = tmp_path / "empty-compiler"
+        rb.SUBMODULES["functional_sim"] = tmp_path / "empty-sim"
+        monkeypatch.setenv("ATALLA_BENCH_CONFIG", "/dev/null")
+        monkeypatch.delenv("ATALLA_COMPILER_PATH", raising=False)
+        monkeypatch.delenv("ATALLA_SIM_PATH", raising=False)
+        rc = rb.main(["--model", "basic", "--run-dir", str(tmp_path / "run")])
+        assert rc == 2 and not (tmp_path / "run").exists()
+        err = capsys.readouterr().err
+        assert "cannot run" in err and "submodules not initialised" in err
+    finally:
+        rb.SUBMODULES.clear()
+        rb.SUBMODULES.update(old)

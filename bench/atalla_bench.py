@@ -16,11 +16,19 @@ support matrix; `matrix` and `doctor` print what works on this machine.
 
 A combination that cannot run is reported as unsupported with the reason; it is
 never replaced by another simulator.
+
+Exit codes of ``run`` (first match wins): 2 usage error, 5 the build or a leg failed
+to execute, 1 an output check or a requested cross-check failed, 3 a requested target
+is unsupported or unavailable, 4 a requested cross-check compared nothing, 0 otherwise.
+``verify``: 1 a check failed, 4 nothing was (or a requested pair could not be)
+re-evaluated, 0 otherwise. ``compare``: 1 a pair differs, 4 with --strict when a pair
+is not comparable, 0 otherwise.
 """
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import shlex
 import sys
 from pathlib import Path
@@ -30,9 +38,11 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from bench import harness  # noqa: E402,F401  (registers the adapters)
-from bench.harness import adapters, config as hconfig, doctor, matrix, orchestrator  # noqa: E402
+from bench.harness import adapters, config as hconfig, doctor, matrix, models, orchestrator, util  # noqa: E402
 
-DEFAULT_OUT_ROOT = REPO_ROOT / "docs" / "baselines"
+# docs/baselines, or $ATALLA_BENCH_OUT_ROOT (the workbench reads the same variable)
+DEFAULT_OUT_ROOT = Path(os.environ["ATALLA_BENCH_OUT_ROOT"]).expanduser() \
+    if os.environ.get("ATALLA_BENCH_OUT_ROOT") else REPO_ROOT / "docs" / "baselines"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -60,6 +70,9 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--rtol", type=float, default=0.03)
     r.add_argument("--limit", type=int, default=20_000_000, help="cycle / packet limit per program")
     r.add_argument("--rtl-timeout", type=int, default=20_000_000, help="RTL testbench +timeout (cycles)")
+    r.add_argument("--wall-timeout", type=float, default=7200.0, metavar="SECONDS",
+                   help="wall-clock budget of the whole group (build and every leg); a command still "
+                        "running then is killed and its leg is failed. 0 = no limit (default 7200)")
     g = r.add_mutually_exclusive_group()
     g.add_argument("--strict", dest="strict", action="store_const", const=True, default=None,
                    help="fx: pass --strict-end to run_graph.py")
@@ -73,7 +86,8 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--mlir-expected", default=None)
     r.add_argument("--mlir-kernels", choices=("accel", "scalar"), default="accel")
     r.add_argument("--allow-unsupported", action="store_true",
-                   help="exit 0 instead of 3 when a requested target is unsupported or unavailable")
+                   help="exit 0 instead of 3 when a requested target is unsupported or unavailable, and "
+                        "instead of 4 when a requested cross-check compared nothing (both stay recorded)")
     r.add_argument("--progress-jsonl", default=None, help="append group progress events to this file")
     r.add_argument("--dry-run", action="store_true")
     r.add_argument("--quiet", action="store_true")
@@ -112,7 +126,7 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
-def cmd_run(a, cfg) -> int:
+def cmd_run(a, cfg, argv=None) -> int:
     targets = orchestrator.parse_targets(a.targets)
     pairs = orchestrator.parse_pairs(a.cross_check, targets)
     env = {}
@@ -129,17 +143,23 @@ def cmd_run(a, cfg) -> int:
         mlir_file=Path(a.mlir_file).resolve() if a.mlir_file else None,
         mlir_inputs=Path(a.mlir_inputs).resolve() if a.mlir_inputs else None,
         mlir_expected=Path(a.mlir_expected).resolve() if a.mlir_expected else None,
-        mlir_kernels=a.mlir_kernels)
+        mlir_kernels=a.mlir_kernels, wall_timeout_s=a.wall_timeout if a.wall_timeout and a.wall_timeout > 0 else None)
+    orchestrator.check_names(spec, a.group_id)
+    if not matrix.known_model(spec):
+        raise orchestrator.UsageError(
+            f"unknown model {a.model!r}; choose from {', '.join(models.ALL_MODELS)} "
+            "(or give MLIR text with --path mlir --mlir-file FILE)")
     quiet = a.quiet or a.json
     code, group = orchestrator.run_group(
         spec, cfg, out_root=Path(a.out_root).resolve(), group_id=a.group_id, pairs=pairs,
         allow_unsupported=a.allow_unsupported, progress_jsonl=a.progress_jsonl, dry_run=a.dry_run,
-        command=" ".join(shlex.quote(x) for x in [Path(sys.argv[0]).name, *sys.argv[1:]]),
+        command=util.portable_command([Path(sys.argv[0]).name, *(sys.argv[1:] if argv is None else argv)],
+                                      (cfg.repo_root,)),
         echo=(lambda *_: None) if quiet else print)
     if a.json:
         print(json.dumps(group, indent=2))
     elif not a.quiet and not a.dry_run:
-        print(f"group: {Path(a.out_root) / group['group_id']}  status {group['status']}, exit code {code}")
+        print(f"group: {Path(a.out_root) / group['group_id']}")
     return code
 
 
@@ -181,6 +201,8 @@ def main(argv=None) -> int:
     a = build_parser().parse_args(argv)
     try:
         cfg = hconfig.load(a.config)
+        if a.command == "run":
+            return cmd_run(a, cfg, argv)
         return COMMANDS[a.command](a, cfg)
     except (orchestrator.UsageError, FileNotFoundError) as e:
         print(f"error: {e}", file=sys.stderr)

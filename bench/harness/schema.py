@@ -53,8 +53,8 @@ FSIM_METRIC_KEYS = ("dyn_packets", "dyn_packets_non_nop", "retired_instructions"
                     "bytes_written", "bytes_total", "flops", "programs_run", "scope")
 CYCLE_METRIC_KEYS = ("cycles", "stalls", "cycle_breakdown", "cycles_by_function", "per_program",
                      "programs_run", "programs_failed", "nodes_not_simulated", "limit", "scope")
-RTL_METRIC_KEYS = ("cycles", "timed_out", "timeout_cycles", "verilator_wall_s", "axi_summary",
-                   "axi_by_master", "dump_bytes", "scope")
+RTL_METRIC_KEYS = ("cycles", "timed_out", "timeout_cycles", "verilator_wall_s", "docker_wall_s",
+                   "axi_summary", "axi_by_master", "dump_bytes", "scope")
 METRIC_KEYS = {"fsim": FSIM_METRIC_KEYS, "cycle": CYCLE_METRIC_KEYS, "rtl": RTL_METRIC_KEYS}
 
 SCOPE_ELF = "one linked ELF, whole model"
@@ -136,6 +136,22 @@ def stamp(summary: dict, **fields) -> dict:
     return summary
 
 
+def _is_abs_path(v) -> bool:
+    return isinstance(v, str) and (v.startswith("/") or v.startswith("~/") or v == "~")
+
+
+def _walk(obj, where: str):
+    """(dotted location, leaf value) of every leaf under ``obj``."""
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            yield from _walk(v, f"{where}.{k}")
+    elif isinstance(obj, (list, tuple)):
+        for i, v in enumerate(obj):
+            yield from _walk(v, f"{where}[{i}]")
+    else:
+        yield where, obj
+
+
 def validate(summary: dict) -> list[str]:
     """Problems with the 1.4 part of a summary (empty list = valid)."""
     p: list[str] = []
@@ -178,8 +194,11 @@ def validate(summary: dict) -> list[str]:
                 p.append(f"tools.{name} must be an object or null")
                 continue
             for v in block.values():
-                if isinstance(v, str) and (v.startswith("/") or v.startswith("~")):
+                if _is_abs_path(v):
                     p.append(f"tools.{name} carries a filesystem path: {v!r}")
+    for where, v in _walk(summary.get("provenance") or {}, "provenance"):
+        if _is_abs_path(v):
+            p.append(f"{where} carries a filesystem path: {v!r}")
     tm = summary["target_metrics"]
     want = {"fsim", "cycle"} if legacy else {target}
     if not isinstance(tm, dict) or set(tm) != want:

@@ -6,6 +6,7 @@ import os
 import pytest
 
 from bench.harness import orchestrator as orch, schema, util
+from bench.harness.adapters import RunSpec
 
 from harness_fakes import FakePath, FakeTarget, fake_runner, spec_for
 
@@ -50,16 +51,109 @@ def test_unsupported_target_gets_no_directory_and_exit_3(cfg, make_registry, tmp
     names = [p.name for p in (tmp_path / "runs").iterdir()]
     assert not any(n.endswith("-rtl") for n in names)
     assert "rtl   unsupported: never loaded on RTL" in lines
-    assert group["status"] == "done"
-    code2, _, _ = run(cfg, reg, tmp_path, ("fsim", "rtl"), allow_unsupported=True)
-    assert code2 == 0
+    assert group["status"] == "partial"             # one leg ran, one was refused: not "done"
+    assert lines[-1].startswith("status partial, exit code 3: 1 of 2 requested leg(s) ran; 1 refused as unsupported")
+    code2, group2, _ = run(cfg, reg, tmp_path, ("fsim", "rtl"), allow_unsupported=True)
+    assert code2 == 0 and group2["status"] == "partial"     # the exit code is waived, the record is not
+
+
+def test_a_group_in_which_nothing_ran_is_refused_not_done(cfg, make_registry, tmp_path):
+    reg = make_registry(rtl=FakeTarget("rtl", level="unsupported", available=False, reason="never loaded on RTL"))
+    code, group, lines = run(cfg, reg, tmp_path, ("rtl",))
+    assert code == 3 and group["status"] == "refused" and group["build"]["status"] == "skipped"
+    assert "status refused, exit code 3: 0 of 1 requested leg(s) ran" in lines[-1]
+    assert json.loads((tmp_path / "runs" / group["group_id"] / "group.json").read_text())["status"] == "refused"
+
+
+def test_names_that_would_leave_the_out_root_are_usage_errors(cfg, make_registry, tmp_path):
+    reg = make_registry()
+    for kw in ({"model": "../x"}, {"model": "a/b"}, {"model": "a__b"}, {"model": ""}, {"model": ".hidden"}):
+        with pytest.raises(orch.UsageError):
+            run(cfg, reg, tmp_path, **kw)
+    for tag in ("a/b", "..", "x__y", "-lead", "with space"):
+        with pytest.raises(orch.UsageError):
+            orch.run_group(spec_for(tag=tag), cfg, out_root=tmp_path / "runs", registry=reg, echo=lambda *_: None)
+    for gid in ("../escape", "a/b", "/abs", ".."):
+        with pytest.raises(orch.UsageError):
+            run(cfg, reg, tmp_path, group_id=gid)
+    assert not (tmp_path / "runs").exists() and not (tmp_path / "escape").exists()
+    orch.check_names(spec_for(model="gpt2_block", tag="scale0.01-v2_b"), "gpt2_block__t__20261202-0000")
+
+
+class RcTarget(FakeTarget):
+    """A leg whose driver exits with ``rc`` while its summary says it ran."""
+
+    def __init__(self, name, rc, **kw):
+        super().__init__(name, **kw)
+        self.rc = rc
+
+    def run(self, artifact, spec, ctx, leg_dir):
+        res = super().run(artifact, spec, ctx, leg_dir)
+        res.returncode = self.rc
+        return res
+
+
+def test_a_driver_that_exits_nonzero_without_a_fail_verdict_fails_the_leg(cfg, make_registry, tmp_path):
+    # exit 1 + verdict pass: nothing explains the exit code, so the numbers are not trusted
+    code, group, lines = run(cfg, make_registry(cycle=RcTarget("cycle", 1)), tmp_path, ("cycle",))
+    leg = group["legs"][0]
+    assert code == 5 and leg["status"] == "failed" and leg["verdict"] is None and leg["cycles"] is None
+    assert "exited 1 without a fail verdict" in leg["reason"]
+    s = json.loads((tmp_path / "runs" / leg["run_id"] / "summary.json").read_text())
+    assert s["leg_status"] == "failed" and schema.validate(s) == []
+    # exit 1 + not_checked: same
+    code, group, _ = run(cfg, make_registry(cycle=RcTarget("cycle", 3, verdict="not_checked")), tmp_path, ("cycle",))
+    assert code == 5 and group["legs"][0]["status"] == "failed"
+    # exit 1 + verdict fail: the strict gate explains it; the leg ran and the run exits 1
+    code, group, _ = run(cfg, make_registry(cycle=RcTarget("cycle", 1, verdict="fail")), tmp_path, ("cycle",))
+    assert code == 1 and group["legs"][0]["status"] == "ran" and group["legs"][0]["cycles"] == 1000
+
+
+def test_a_leg_killed_at_the_wall_clock_limit_is_failed(cfg, make_registry, tmp_path):
+    reg = make_registry(cycle=RcTarget("cycle", util.RC_TIMEOUT))
+    code, group = orch.run_group(RunSpec(model="m", path="elf", targets=("cycle",), tag="t", wall_timeout_s=30),
+                                 cfg, out_root=tmp_path / "runs", registry=reg, echo=lambda *_: None)
+    assert code == 5 and group["legs"][0]["status"] == "failed"
+    assert "30 s wall-clock limit" in group["legs"][0]["reason"]
+    assert group["spec"]["wall_timeout_s"] == 30
+
+
+def test_run_logged_kills_the_whole_process_group_at_the_limit(tmp_path):
+    import sys
+    import time
+    marker = tmp_path / "grandchild-survived"
+    grandchild = tmp_path / "grandchild.py"
+    grandchild.write_text("import sys, time, pathlib\ntime.sleep(3)\npathlib.Path(sys.argv[1]).write_text('x')\n")
+    child = tmp_path / "child.py"
+    child.write_text("import subprocess, sys, time\n"
+                     "subprocess.Popen([sys.executable, sys.argv[1], sys.argv[2]])\ntime.sleep(30)\n")
+    t0 = time.time()
+    rc = util.run_logged([sys.executable, child, grandchild, marker], tmp_path / "log", timeout=1.0)
+    assert rc == util.RC_TIMEOUT and time.time() - t0 < 10
+    assert "killed after 1 s" in (tmp_path / "log").read_text()
+    time.sleep(3.5)
+    assert not marker.exists()                      # the grandchild went with its parent
+    d = util.Deadline(None)
+    assert d.left() is None and util.Deadline(0).left() is None and 0 < util.Deadline(5).left() <= 5
+
+
+def test_group_json_carries_no_absolute_path(cfg, make_registry, tmp_path):
+    spec = RunSpec(model="m", path="elf", targets=("fsim",), tag="t", overrides=tmp_path / "ov" / "plan.json",
+                   mlir_file=cfg.repo_root / "fixtures" / "x.mlir")
+    _, group = orch.run_group(spec, cfg, out_root=tmp_path / "runs", registry=make_registry(), echo=lambda *_: None,
+                              command=util.portable_command(["atalla_bench.py", "run", "--out-root", str(tmp_path / "runs"),
+                                                             f"--overrides={tmp_path / 'ov' / 'plan.json'}"], (cfg.repo_root,)))
+    assert group["spec"]["overrides"] == "plan.json" and group["spec"]["mlir_file"] == "fixtures/x.mlir"
+    text = (tmp_path / "runs" / group["group_id"] / "group.json").read_text()
+    assert str(tmp_path) not in text and '"/' not in text and "=/" not in text
 
 
 def test_supported_but_unavailable_is_reported_as_such(cfg, make_registry, tmp_path):
     reg = make_registry(cycle=FakeTarget("cycle", available=False, reason="no atalla-sim checkout"))
     code, group, lines = run(cfg, reg, tmp_path, ("cycle",))
     assert code == 3 and group["legs"][0]["status"] == "unsupported"
-    assert group["legs"][0]["reason"] == "supported, not available here: no atalla-sim checkout"
+    assert group["legs"][0]["reason"] == ("not available on this machine (the combination itself is "
+                                          "supported): no atalla-sim checkout")
     assert reg.get_path("elf").builds == 0          # nothing can run, so nothing is built
     assert group["build"]["status"] == "skipped"
 

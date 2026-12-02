@@ -106,3 +106,45 @@ def test_flat_reader_and_file_checks(tmp_path):
     broken = json.loads(json.dumps(actual))
     broken["tensors"][0]["bf16"][0] ^= 1
     assert T.layout_disagreements(broken) == ["a"]
+
+
+def test_unknown_digits_in_a_dump_are_counted_not_read_as_zero(tmp_path):
+    p = tmp_path / "x.dump"
+    p.write_text("@00080000\n80 3f xx xx 40 40 80 40\n00 00 XX 00 zz 00 00 00\n@00090000\n01 02\n")
+    mem = T.read_system_tb_dump(p)
+    assert mem.nbytes == 18 and mem.unknown == [0x80002, 0x80003, 0x8000A, 0x8000C]
+    assert mem.read(0x80000, 4) == bytes([0x80, 0x3F, 0, 0])            # they read as 0 ...
+    assert mem.unknown_in(0x80000, 8) == 2 and mem.unknown_in(0x80008, 8) == 2      # ... and are counted
+    assert mem.unknown_in(0x80004, 4) == 0 and mem.unknown_in(0x90000, 2) == 0
+    ref = T.tensor_file("s", "flat-bf16", "ref", [
+        {"node": "a", "operation": "x", "address": 0x80000, "shape": [4], "bf16": [0x3F80, 0, 0x4040, 0x4080]},
+        {"node": "b", "operation": "x", "address": 0x90000, "shape": [1], "bf16": [0x0201]}])
+    actual = T.from_memory(mem, ref, "dump")
+    assert T.unknown_bytes(actual) == {"a": 2} and "unknown_bytes" not in actual["tensors"][1]
+    # the reference expects exactly 0.0 where the dump has xx: it must still fail
+    res = T.check_against_reference(actual, ref, 0.01, 0.03)
+    assert res["verdict"] == "fail" and res["failing_nodes"] == ["a"] and res["nodes_passed"] == 1
+    assert "unknown 'x' bytes in the dump: a 2" in res["reason"]
+    clean = tmp_path / "clean.dump"
+    clean.write_text("@00080000\n80 3f 00 00 40 40 80 40\n@00090000\n01 02\n")
+    ok = T.check_against_reference(T.from_memory(T.read_system_tb_dump(clean), ref, "dump"), ref, 0.01, 0.03)
+    assert ok["verdict"] == "pass" and ok["reason"] is None and T.read_system_tb_dump(clean).unknown == []
+
+
+def test_a_reference_without_tensors_checks_nothing():
+    ref = T.tensor_file("s", "flat-bf16", "ref", [])
+    actual = T.tensor_file("s", "flat-bf16", "leg", [
+        {"node": "a", "operation": "x", "address": 0, "shape": [1], "bf16": [1], "dram_bf16": [1]}])
+    res = T.check_against_reference(actual, ref, 0.01, 0.03)
+    assert res["verdict"] == "not_checked" and res["reason"] == "the reference lists no tensor"
+    assert (res["nodes_total"], res["nodes_passed"], res["failing_nodes"]) == (0, 0, [])
+
+
+def test_a_file_whose_logical_values_contradict_its_raw_region_is_detected():
+    t = {"node": "a", "operation": "x", "address": 0x100, "shape": [2], "bf16": [5, 6], "dram_bf16": [5, 6]}
+    good = T.tensor_file("s", "flat-bf16", "leg", [dict(t)])
+    assert T.inconsistent_nodes(good) == []
+    edited = T.tensor_file("s", "flat-bf16", "leg", [{**t, "bf16": [5, 7]}])
+    assert T.inconsistent_nodes(edited) == ["a"]
+    no_raw = T.tensor_file("s", "flat-bf16", "leg", [{k: v for k, v in t.items() if k != "dram_bf16"}])
+    assert T.inconsistent_nodes(no_raw) == []          # nothing to contradict

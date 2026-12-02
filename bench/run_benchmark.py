@@ -28,7 +28,15 @@ failing run is recorded with ``strict_pass: false``, ``verdict: "fail"`` and
 is the compiler's, every image is audited, and a violating row fails the run.
 ``--env ATALLA_PACKETIZER=legacy`` is the explicit opt-in to the old scheduler; such
 a run is recorded with ``packet_rtl_legal: false`` and a note. ``--extra-args="--relaxed-end"`` restores the old exit-0
-"RELAXED PASS" behaviour for output cos > 0.95.
+"RELAXED PASS" behaviour for output cos > 0.95; the run is then recorded with
+``verdict: "relaxed_pass"`` and ``output_check.verdict: "fail"`` (the strict
+thresholds the check names were missed), never as a pass.
+
+Compiler and functional simulator: ``ATALLA_COMPILER_PATH`` / ``ATALLA_SIM_PATH`` when
+set, else the two submodule directories, else ``checkouts.compiler`` /
+``checkouts.functional_sim`` of the unified harness's config file
+(bench/harness.local.toml or ``$ATALLA_BENCH_CONFIG``; see docs/HARNESS.md). When none
+of these has them the script stops with exit code 2 before creating anything.
 """
 from __future__ import annotations
 
@@ -126,6 +134,62 @@ def effective_dirs(env=None) -> dict:
     if sim and (Path(sim) / "src").exists():
         dirs["functional_sim"] = Path(sim)
     return dirs
+
+
+TOOLCHAIN = {      # name -> (environment variable, marker inside the directory, harness config key)
+    "compiler": ("ATALLA_COMPILER_PATH", "atalla_cc", "checkouts.compiler"),
+    "functional_sim": ("ATALLA_SIM_PATH", "src", "checkouts.functional_sim"),
+}
+
+
+def toolchain_env(env=None, config_file=None) -> tuple[dict, list[str], list[str]]:
+    """Where run_graph.py will find the compiler and the functional simulator.
+
+    Returns ``(env, notes, missing)``. Order per tool: the environment variable, the
+    submodule directory, then the unified harness's config file, so this script and
+    ``bench/atalla_bench.py`` behave the same in one checkout. ``missing`` names the
+    tools that none of the three provides."""
+    env = dict(os.environ if env is None else env)
+    notes, missing, cfg, cfg_error = [], [], None, None
+
+    def has(directory, marker) -> bool:
+        return bool(directory) and (Path(directory) / marker).exists()
+
+    for name, (var, marker, key) in TOOLCHAIN.items():
+        if has(env.get(var), marker) or has(SUBMODULES[name], marker):
+            continue
+        if cfg is None and cfg_error is None:
+            try:
+                if str(REPO_ROOT) not in sys.path:
+                    sys.path.insert(0, str(REPO_ROOT))
+                from bench.harness import config as hconfig
+                cfg = hconfig.load(config_file, env=env)
+            except Exception as e:  # noqa: BLE001  (a broken config must not hide the real problem)
+                cfg_error = f"{type(e).__name__}: {e}"
+        value = cfg.get(key) if cfg is not None else None
+        if has(value, marker):
+            env[var] = str(value)
+            notes.append(f"{name}: the submodule directory is empty and {var} is not set; using {key} "
+                         f"from the harness config ({cfg.config_file.name if cfg.config_file else 'discovery'})")
+        else:
+            missing.append(name)
+    if missing and cfg_error:
+        notes.append("the harness config could not be read: " + cfg_error)
+    return env, notes, missing
+
+
+def toolchain_error(missing: list[str]) -> str:
+    lines = ["error: cannot run: " + " and ".join(
+        {"compiler": "the AtallaC compiler", "functional_sim": "the functional simulator"}[m] for m in missing)
+        + " not found."]
+    for m in missing:
+        var, marker, key = TOOLCHAIN[m]
+        lines.append(f"  {m}: no {marker}/ in ${var}, in the submodule directory "
+                     f"{SUBMODULES[m].name}/ (empty: submodules not initialised?), or in {key} of the harness config")
+    lines.append("  fix: `git submodule update --init`, or export ATALLA_COMPILER_PATH / ATALLA_SIM_PATH, or set "
+                 "checkouts.compiler / checkouts.functional_sim in bench/harness.local.toml "
+                 "(bench/harness.example.toml; `bench/atalla_bench.py doctor` shows what is resolved)")
+    return "\n".join(lines)
 
 
 def git_provenance(env=None) -> dict:
@@ -377,6 +441,26 @@ def _tool(cfg: dict, repo: str, **extra):
             "dirty": g.get("dirty"), **extra}
 
 
+def output_verdict(verdict, strict_fail_reasons=None) -> dict:
+    """run_graph.py's end-to-end verdict -> ``output_check`` verdict and reason.
+
+    The output check names the strict thresholds (cos >= 0.999, rel-L2 <= 0.02,
+    rel-max <= 0.05, packet legality), so only run_graph's ``pass`` is a pass. A
+    ``relaxed_pass`` missed them (only final cosine > 0.95 held) and is recorded as
+    ``fail`` with that reason; the top-level ``verdict`` key keeps run_graph's own word.
+    An unknown value is ``not_checked``, never a pass."""
+    strict_miss = "; ".join(strict_fail_reasons or []) or "no reason recorded by run_graph.py"
+    if verdict == "pass":
+        return {"verdict": "pass", "reason": None}
+    if verdict == "fail":
+        return {"verdict": "fail", "reason": "strict thresholds missed: " + strict_miss}
+    if verdict == "relaxed_pass":
+        return {"verdict": "fail",
+                "reason": "strict thresholds missed: %s; only the relaxed gate (final cosine > 0.95) "
+                          "passed, which is not what this check asserts" % strict_miss}
+    return {"verdict": "not_checked", "reason": "unknown run_graph verdict %r" % (verdict,)}
+
+
 def _v14_fields(metrics: dict, config: dict, s: dict) -> dict:
     """The schema-1.4 keys for a stand-alone FX run on the functional simulator."""
     ran = bool(metrics.get("kernel_metrics")) or bool(metrics.get("end_to_end"))
@@ -389,11 +473,7 @@ def _v14_fields(metrics: dict, config: dict, s: dict) -> dict:
         check = {"verdict": "not_checked",
                  "reason": "run_graph.py reported no end-to-end verdict (oracle inputs or an old run_graph.py)"}
     else:
-        strict_miss = "; ".join(metrics.get("strict_fail_reasons") or []) or None
-        check = {"verdict": "fail" if verdict == "fail" else "pass",
-                 "reason": None if verdict == "pass" else
-                 ("relaxed gate only (final cosine > 0.95); strict thresholds missed: %s" % strict_miss
-                  if verdict == "relaxed_pass" else strict_miss)}
+        check = output_verdict(verdict, metrics.get("strict_fail_reasons"))
     return {
         "path": "fx",
         "target": "fsim",
@@ -484,10 +564,12 @@ def main(argv=None) -> int:
         run_id = run_dir.name
     else:
         run_id = f"{args.model}__{args.tag}__{stamp.strftime('%Y%m%d-%H%M')}"
-        run_dir = Path(args.out_root) / run_id
+        # resolved: run_graph.py runs with cwd = atalla-graph/, so a relative --out-root would
+        # otherwise send its outputs there while this script looks for them here
+        run_dir = Path(args.out_root).resolve() / run_id
     cmd = build_cmd(args, run_dir)
     extra_env = dict(kv.split("=", 1) for kv in args.env if "=" in kv)
-    env = {**os.environ, **extra_env}
+    env, tool_notes, tool_missing = toolchain_env({**os.environ, **extra_env})
 
     if args.dry_run:
         print(f"cwd: {GRAPH_DIR}")
@@ -497,8 +579,13 @@ def main(argv=None) -> int:
         print(f"run_dir: {run_dir}")
         return 0
 
+    if tool_missing:
+        print(toolchain_error(tool_missing), file=sys.stderr)
+        for n in tool_notes:
+            print("note:", n, file=sys.stderr)
+        return 2
     run_dir.mkdir(parents=True, exist_ok=True)
-    notes = []
+    notes = list(tool_notes)
     t0 = time.time()
     log_path = run_dir / "run.log"
 

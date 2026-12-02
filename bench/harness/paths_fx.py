@@ -106,16 +106,24 @@ class FxPath(PathAdapter):
             thread.start()
         try:
             rc = util.run_logged(cmd, ctx.group_dir / "group.log", cwd=cfg.repo_root,
-                                 env=_config.fx_env(cfg, ctx.env),
+                                 env=_config.fx_env(cfg, ctx.env), timeout=ctx.time_left(),
                                  on_start=lambda p: ctx.active.__setitem__("proc", p))
         finally:
             stop.set()
             if thread is not None:
                 thread.join(timeout=5)
+        if rc == util.RC_TIMEOUT:
+            raise BuildError("run_graph.py was " + ctx.deadline.message())
         summary = util.read_json(run_dir / "summary.json")
         metrics = util.read_json(run_dir / "metrics.json")
         if not summary or not metrics or not metrics.get("kernel_metrics"):
             raise BuildError(f"run_graph.py produced no usable metrics.json (exit code {rc}): "
+                             + (util.tail(run_dir / "run.log", 3) or util.tail(ctx.group_dir / "group.log", 3)))
+        verdict = (summary.get("output_check") or {}).get("verdict")
+        if rc != 0 and verdict != "fail":
+            # run_graph.py exits non-zero on a strict miss (verdict fail). Any other non-zero exit
+            # means it stopped early: the node programs on disk may be an incomplete set.
+            raise BuildError(f"run_graph.py exited {rc} without a fail verdict that explains it: "
                              + (util.tail(run_dir / "run.log", 3) or util.tail(ctx.group_dir / "group.log", 3)))
         programs, missing = [], []
         for row in summary.get("layers") or []:

@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import models
+from . import models, util
 
 OK, MISSING, WARN = "OK", "MISSING", "WARN"
 RTL_STACK_BASE = 0x1F0000
@@ -52,7 +52,9 @@ def has_modules(cfg, python: str | None, mods: tuple[str, ...]) -> tuple[bool, s
         if rc == 0:
             return True, "found"
         if rc == 1:
-            return False, "missing module(s): " + (out.strip() or "?")
+            # the probe prints the names it could not find; if it printed nothing, say which were asked for
+            return False, "missing module(s): " + (out.strip() or "one or more of " + ", ".join(mods)
+                                                   + " (the probe exited 1 without naming any)")
         return False, f"interpreter did not run (rc {rc}): {out.strip()[:120]}"
     return _cached(cfg, ("mods", python, mods), check)
 
@@ -223,6 +225,25 @@ def all_probes(cfg) -> list[Probe]:
             + probe_cycle_fx(cfg) + probe_rtl(cfg) + probe_mlir(cfg))
 
 
+def checkout_facts(cfg) -> dict:
+    """key -> ``{short_sha, branch, dirty}`` of each configured checkout (None when it is not the top
+    of a git checkout), so a reader can tell from ``doctor`` which builds the numbers will come from."""
+    out = {}
+    for key in ("checkouts.compiler", "checkouts.functional_sim", "checkouts.atalla_inference",
+                "checkouts.atalla_sim", "checkouts.rtl", "checkouts.mlir"):
+        info = util.git_info(cfg.path(key)) if cfg.get(key) else None
+        out[key] = None if info is None else {k: info.get(k) for k in ("sha", "short_sha", "branch", "dirty")}
+    inf = cfg.path("checkouts.atalla_inference")
+    if inf is not None:
+        for slot in ELF_SLOTS:
+            info = util.git_info(inf / slot)
+            out[f"checkouts.atalla_inference/{slot}"] = None if info is None else \
+                {k: info.get(k) for k in ("sha", "short_sha", "branch", "dirty")}
+    out["this repository"] = (lambda i: None if i is None else {k: i.get(k) for k in ("sha", "short_sha", "branch", "dirty")})(
+        util.git_info(cfg.repo_root))
+    return out
+
+
 def report(cfg) -> dict:
     from . import config as _config, matrix
     probes = all_probes(cfg)
@@ -236,11 +257,17 @@ def report(cfg) -> dict:
         "config_file": str(cfg.config_file) if cfg.config_file else None,
         "values": {k: {"value": cfg.get(k), "source": cfg.source(k), "env": _config.KEYS[k][0]}
                    for k in _config.KEYS},
+        "checkouts": checkout_facts(cfg),
         "probes": [p.__dict__ for p in probes],
         "elf_models_in_checkout": list(elf) if elf is not None else None,
         "usable": usable,
         "fx_fsim_usable": any(k.startswith("fx -> fsim") for k in usable),
-        "notes": ["RTL target: Docker only in v1 (no native Verilator runner)."],
+        "notes": ["RTL target: Docker only in v1 (no native Verilator runner).",
+                  "The cycle simulator is checkouts.atalla_sim. Unset, it is the atalla-sim directory inside "
+                  "the atalla-inference checkout (the commit atalla-inference pins), so cycle counts depend "
+                  "on that commit: the short SHA above is printed with every cycle number.",
+                  "The RTL testbench binary is prebuilt; the RTL checkout's SHA is where it sits, and each "
+                  "RTL leg records the binary's own SHA-256."],
     }
 
 
@@ -251,6 +278,13 @@ def render(rep: dict) -> str:
     out.append("configured values (value  [source]):")
     for k, v in rep["values"].items():
         out.append(f"  {k:<28} {v['value'] or '(unset)'}  [{v['source']}]")
+    out.append("")
+    out.append("checkout commits (short SHA, branch, uncommitted changes to tracked files):")
+    for k, g in (rep.get("checkouts") or {}).items():
+        if g is None:
+            out.append(f"  {k:<50} (not a git checkout, or unset)")
+        else:
+            out.append(f"  {k:<50} {g['short_sha']}  {g['branch']}{'  DIRTY' if g['dirty'] else ''}")
     out.append("")
     group = None
     for p in rep["probes"]:

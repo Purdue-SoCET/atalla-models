@@ -1,9 +1,16 @@
 """Compare legs: cross-check records (same program, bit-equal values) and side-by-side tables.
 
-A cross-check passes only when both legs ran the same program (equal SHA-256) and
-every tensor both legs recorded is bit-equal. The cycle delta between two legs is
-reported and never decides the verdict: atalla-sim and the RTL are not expected to
-take the same number of cycles.
+A cross-check passes only when both legs ran the same program (equal SHA-256), both
+recorded the same set of tensors, and every one is bit-equal. It compares the raw
+DRAM halfwords of each tensor region (``dram_bf16``) when both legs recorded them,
+else the logical values; a leg whose logical values contradict its own raw region,
+or whose region holds unknown (``x``) bytes, fails. The cycle delta between two legs
+is reported and never decides the verdict: atalla-sim and the RTL are not expected
+to take the same number of cycles.
+
+This is a different question from a leg's *output check*, which asks whether the
+values are within a tolerance of the PyTorch reference. A leg can pass its output
+check and fail a cross-check (two simulators that differ by an ulp), and the reverse.
 """
 from __future__ import annotations
 
@@ -51,10 +58,18 @@ def leg_cycles(summary: dict) -> int | None:
 
 
 def compare_tensors(a: dict, b: dict) -> dict:
-    """Bit comparison of two tensor files over the nodes both have."""
+    """Bit comparison of two tensor files.
+
+    ``equal`` needs the same set of nodes on both sides and every one bit-equal; the
+    nodes only one side has are listed (``only_in_a`` / ``only_in_b``), so a pass can
+    never rest on a subset. A node with unknown (``x``) bytes on either side is unequal."""
     bn = {t["node"]: t for t in b["tensors"]}
+    an = {t["node"] for t in a["tensors"]}
+    only_a = [t["node"] for t in a["tensors"] if t["node"] not in bn]
+    only_b = [t["node"] for t in b["tensors"] if t["node"] not in an]
     compared = equal = 0
     first = None
+    unknown = []
     for ta in a["tensors"]:
         tb = bn.get(ta["node"])
         if tb is None:
@@ -62,6 +77,9 @@ def compare_tensors(a: dict, b: dict) -> dict:
         compared += 1
         key = "dram_bf16" if "dram_bf16" in ta and "dram_bf16" in tb else "bf16"
         va, vb = ta[key], tb[key]
+        if ta.get("unknown_bytes") or tb.get("unknown_bytes"):
+            unknown.append(ta["node"])
+            continue
         if va == vb:
             equal += 1
             continue
@@ -70,7 +88,9 @@ def compare_tensors(a: dict, b: dict) -> dict:
             first = {"node": ta["node"], "index": idx,
                      "a": va[idx] if idx < len(va) else None, "b": vb[idx] if idx < len(vb) else None}
     return {"method": METHOD, "tensors_compared": compared, "tensors_equal": equal,
-            "equal": compared > 0 and compared == equal, "first_mismatch": first}
+            "only_in_a": only_a, "only_in_b": only_b, "unknown_value_nodes": unknown,
+            "equal": compared > 0 and compared == equal and not only_a and not only_b,
+            "first_mismatch": first}
 
 
 def cross_check(a: dict, b: dict, pair: str | None = None) -> dict:
@@ -106,14 +126,30 @@ def cross_check(a: dict, b: dict, pair: str | None = None) -> dict:
                "mlir": "no tensor files for MLIR programs in v1"}.get(sa.get("path"), "the leg recorded no tensors")
         rec["reason"] = f"no tensors for {', '.join(missing)}: {why}"
         return rec
-    rec["values"] = compare_tensors(T.load(a["tensors_path"]), T.load(b["tensors_path"]))
-    if rec["values"]["tensors_compared"] == 0:
+    fa, fb = T.load(a["tensors_path"]), T.load(b["tensors_path"])
+    rec["values"] = v = compare_tensors(fa, fb)
+    if v["tensors_compared"] == 0:
         rec["reason"] = "the two legs have no tensor in common"
         return rec
-    rec["verdict"] = "pass" if rec["values"]["equal"] else "fail"
+    # a file whose logical values are not what its own raw region decodes to was altered or
+    # mis-decoded: the raw regions may still be equal, but the file cannot be trusted
+    broken = {x["run_id"]: T.inconsistent_nodes(f) for x, f in ((a, fa), (b, fb))}
+    broken = {k: n for k, n in broken.items() if n}
+    v["inconsistent"] = broken
+    rec["verdict"] = "pass" if v["equal"] and not broken else "fail"
     if rec["verdict"] == "fail":
-        m = rec["values"]["first_mismatch"]
-        rec["reason"] = f"tensor {m['node']} differs at index {m['index']}: 0x{m['a'] or 0:04x} vs 0x{m['b'] or 0:04x}"
+        why = []
+        m = v["first_mismatch"]
+        if m is not None:
+            why.append(f"tensor {m['node']} differs at index {m['index']}: 0x{m['a'] or 0:04x} vs 0x{m['b'] or 0:04x}")
+        if v["unknown_value_nodes"]:
+            why.append("unknown 'x' bytes in the region of " + ", ".join(v["unknown_value_nodes"]))
+        if v["only_in_a"] or v["only_in_b"]:
+            why.append("tensor sets differ: only in %s: %s; only in %s: %s" % (
+                a["run_id"], ", ".join(v["only_in_a"]) or "-", b["run_id"], ", ".join(v["only_in_b"]) or "-"))
+        for rid, nodes in broken.items():
+            why.append(f"{rid}: logical values contradict the raw DRAM region for " + ", ".join(nodes))
+        rec["reason"] = "; ".join(why)
     return rec
 
 
@@ -143,20 +179,22 @@ def _n(v) -> str:
 def render_cross_checks(records: list[dict]) -> str:
     if not records:
         return "cross-checks: none requested"
+    w = max([len(r["pair"]) for r in records] + [9]) + 2
     out = ["cross-checks:",
-           f"  {'pair':<11}{'program':<10}{'tensors equal':<15}{'cycles a':>11} {'cycles b':>11} {'delta':>9} "
+           f"  {'pair':<{w}}{'program':<10}{'tensors equal':<15}{'cycles a':>11} {'cycles b':>11} {'delta':>9} "
            f"{'ratio':>7}  verdict"]
     for r in records:
         v, c = r.get("values") or {}, r.get("cycles") or {}
         prog = {True: "equal", False: "differs", None: "unknown"}[r.get("program_equal")]
         teq = f"{v['tensors_equal']}/{v['tensors_compared']}" if v else "-"
         ratio = f"{c['ratio']:.3f}" if c.get("ratio") is not None else "-"
-        line = (f"  {r['pair']:<11}{prog:<10}{teq:<15}{_n(c.get('a')):>11} {_n(c.get('b')):>11} "
+        line = (f"  {r['pair']:<{w}}{prog:<10}{teq:<15}{_n(c.get('a')):>11} {_n(c.get('b')):>11} "
                 f"{_n(c.get('delta')):>9} {ratio:>7}  {r['verdict']}")
         if r.get("reason"):
             line += f" ({r['reason']})"
         out.append(line)
-    out.append("  (the cycle delta is informational; the verdict is bit equality of the same program)")
+    out.append("  (the cycle delta is informational; the verdict is bit equality of the same program;")
+    out.append("   not_comparable means nothing was compared, which is not a pass)")
     return "\n".join(out)
 
 
@@ -218,15 +256,20 @@ def compare_group(group_dir: Path, pairs=None) -> dict:
     return {"group_id": group["group_id"], "legs": [leg_row(l) for l in legs], "cross_checks": recs}
 
 
-def main_compare(runs: list[str], out_root: Path, as_json: bool = False, strict: bool = False) -> int:
-    dirs = [resolve(r, out_root) for r in runs]
+def compare_dirs(dirs) -> dict:
+    """Side-by-side rows and every pairwise cross-check of the given leg / group directories."""
     legs: list[dict] = []
     for d in dirs:
+        d = Path(d)
         legs += group_legs(d) if is_group(d) else [load_leg(d)]
     if not legs:
         raise FileNotFoundError("nothing to compare: no leg with a summary.json")
-    recs = all_pairs(legs)
-    data = {"legs": [leg_row(l) for l in legs], "cross_checks": recs}
+    return {"legs": [leg_row(l) for l in legs], "cross_checks": all_pairs(legs)}
+
+
+def main_compare(runs: list[str], out_root: Path, as_json: bool = False, strict: bool = False) -> int:
+    data = compare_dirs([resolve(r, out_root) for r in runs])
+    recs = data["cross_checks"]
     if as_json:
         print(json.dumps(data, indent=2))
     else:

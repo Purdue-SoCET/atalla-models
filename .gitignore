@@ -35,6 +35,7 @@ docs/baselines/*livecheck*/
 # unified harness (bench/atalla_bench.py): machine-local config and large or path-bearing leg files
 bench/harness.local.toml
 docs/baselines/*/artifacts/
+docs/baselines/*/group.log
 docs/baselines/*/rtl.dump
 docs/baselines/*/prog.ranges
 docs/baselines/*/prog.syms

@@ -727,7 +727,7 @@ def main(argv=None) -> int:
             meta["errors"].append("compare " + backend + ": " + traceback.format_exc())
             continue
         reports[backend] = dict(backend=backend, atol=a.atol, rtol=a.rtol,
-                                passed=all(r["passed"] for r in res), results=res,
+                                passed=bool(res) and all(r["passed"] for r in res), results=res,
                                 elf_sha256=sha256(build_dirs[backend] / "output.elf"))
         if a.dump_tensors:
             try:

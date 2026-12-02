@@ -76,17 +76,24 @@ class CycleTarget(TargetAdapter):
         started = util.now_utc()
         t0 = time.time()
         per_program, failed = [], []
+        timed_out = False
         with open(leg_dir / "run.log", "w") as log:
             for prog in artifact.programs:
                 cmd = self._fx_command(cfg, prog["file"], spec.limit)
                 log.write("$ ATALLA_SIM_ROOT=<checkouts.atalla_sim> " + util.quote(cmd) + "\n")
                 log.flush()
                 p0 = time.time()
-                try:
-                    r = subprocess.run(cmd, capture_output=True, text=True, env=env, cwd=str(cfg.repo_root))
-                    out, rc = (r.stdout or "") + (r.stderr or ""), r.returncode
-                except OSError as e:
-                    out, rc = str(e), 127
+                if timed_out:                   # the group's wall-clock budget is spent: do not start more
+                    out, rc = "not run: the wall-clock limit of the group was reached", util.RC_TIMEOUT
+                else:
+                    try:
+                        r = subprocess.run(cmd, capture_output=True, text=True, env=env, cwd=str(cfg.repo_root),
+                                           timeout=ctx.time_left())
+                        out, rc = (r.stdout or "") + (r.stderr or ""), r.returncode
+                    except subprocess.TimeoutExpired:
+                        out, rc, timed_out = ctx.deadline.message(), util.RC_TIMEOUT, True
+                    except OSError as e:
+                        out, rc = str(e), 127
                 log.write(out + ("\n" if not out.endswith("\n") else ""))
                 cycles = parse_cycles(out) if rc == 0 else None
                 row = {"name": prog["name"], "op": prog.get("op"), "sha256": prog["sha256"],
@@ -146,7 +153,8 @@ class CycleTarget(TargetAdapter):
             "run_id": leg_dir.name, "model": spec.model, "tag": spec.tag, "mode": "fx node images on atalla-sim",
             "images_from": artifact.root.name, "programs": [p["name"] for p in artifact.programs],
             "limit": spec.limit, "timestamp_utc": started.isoformat(), "notes": []})
-        return LegResult("cycle", status, reason, s, None, 0 if status == "ran" else 1,
+        return LegResult("cycle", status, reason, s, None,
+                         util.RC_TIMEOUT if timed_out else 0 if status == "ran" else 1,
                          round(time.time() - t0, 3))
 
 

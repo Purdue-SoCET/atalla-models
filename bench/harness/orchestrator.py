@@ -1,14 +1,29 @@
 """Group lifecycle: ids, directories, support decisions, build, legs, cross-checks.
 
-Exit code of a run, first match wins: 2 usage error (nothing ran) > 5 a leg or
-the build failed to execute > 1 an output check or a requested cross-check has
-verdict fail > 3 a requested target was unsupported or unavailable (0 with
-``allow_unsupported``) > 0.
+Exit code of a run, first match wins:
+
+* 2  usage error (nothing ran, nothing was created)
+* 5  the build or a leg failed to execute (crash, timeout, a driver that exited
+     non-zero without a fail verdict that explains it)
+* 1  an output check or a requested cross-check has verdict ``fail``
+* 3  a requested target was unsupported or unavailable
+* 4  a requested cross-check compared nothing (verdict ``not_comparable``)
+* 0  otherwise
+
+``allow_unsupported`` turns 3 and 4 into 0; the group still records what did not
+run and what was not compared. Exit 0 therefore means "nothing requested was
+refused, nothing failed", never "cross-verified" unless a cross-check was
+requested (the cross-check lines and ``cross_checks`` in group.json say which).
+
+Group status: ``done`` (every requested leg ran), ``partial`` (some legs were
+refused as unsupported), ``refused`` (no leg ran: every one was unsupported),
+``failed`` (exit code 5).
 """
 from __future__ import annotations
 
 import json
 import os
+import re
 import signal
 import time
 import traceback
@@ -20,7 +35,10 @@ from .adapters import BuildContext, BuildError, LegResult, RunSpec
 GROUP_SCHEMA = "atalla-bench-group/1"
 ORDER = ("fsim", "cycle", "rtl")
 PAIRS = ("fsim-cycle", "cycle-rtl", "fsim-rtl")
-EXIT_OK, EXIT_VERDICT, EXIT_USAGE, EXIT_UNSUPPORTED, EXIT_FAILED = 0, 1, 2, 3, 5
+EXIT_OK, EXIT_VERDICT, EXIT_USAGE, EXIT_UNSUPPORTED, EXIT_NOT_COMPARED, EXIT_FAILED = 0, 1, 2, 3, 4, 5
+NOT_PERFORMED = "cross-check requested but not performed"
+# model, tag and group id become directory names and are split on "__" by the tracker and the workbench
+NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
 
 
 class UsageError(Exception):
@@ -58,6 +76,22 @@ def parse_pairs(arg, targets: tuple[str, ...]) -> list[str]:
     return out
 
 
+def check_names(spec: RunSpec, group_id: str | None = None) -> None:
+    """Model, tag and group id must be plain names: they are joined into directory
+    names under the out-root, so no separator, no ``..``, and no ``__`` inside a tag
+    (ids are ``<model>__<tag>__<stamp>``). Raises UsageError; nothing is created."""
+    for what, value in (("--model", spec.model), ("--tag", spec.tag), ("--group-id", group_id)):
+        if value is None and what == "--group-id":
+            continue
+        v = str(value or "")
+        if not NAME_RE.match(v) or ".." in v:
+            raise UsageError(f"{what} {v!r} is not a plain name (letters, digits, '_', '.', '-'; "
+                             "no path separator, no '..')")
+    for what, value in (("--model", spec.model), ("--tag", spec.tag)):
+        if "__" in value:
+            raise UsageError(f"{what} {value!r} contains '__', which separates the parts of a run id")
+
+
 def leg_id(group_id: str, path: str, target: str) -> str:
     return f"{group_id}__{path}-{target}"
 
@@ -90,7 +124,9 @@ def stop_active(active: dict, runner) -> list[list[str]]:
     cmds = []
     proc = active.get("proc")
     if proc is not None and proc.poll() is None:
-        proc.terminate()                      # our own child (an engine script), never anything else
+        # our own child and what it started (run_logged gives it its own process group),
+        # never anything else
+        util.kill_group(proc, signal.SIGTERM)
     name = active.get("container")
     if name:
         cmd = ["docker", "kill", name]
@@ -105,9 +141,51 @@ def exit_code(group: dict, allow_unsupported: bool) -> int:
         return EXIT_FAILED
     if any(l["verdict"] == "fail" for l in legs) or any(c["verdict"] == "fail" for c in group["cross_checks"]):
         return EXIT_VERDICT
-    if any(l["status"] == "unsupported" for l in legs) and not allow_unsupported:
-        return EXIT_UNSUPPORTED
+    if not allow_unsupported:
+        if any(l["status"] == "unsupported" for l in legs):
+            return EXIT_UNSUPPORTED
+        if any(c["verdict"] == "not_comparable" for c in group["cross_checks"]):
+            return EXIT_NOT_COMPARED
     return EXIT_OK
+
+
+def group_status(group: dict, code: int) -> str:
+    if code == EXIT_FAILED:
+        return "failed"
+    ran = [l for l in group["legs"] if l["status"] == "ran"]
+    refused = [l for l in group["legs"] if l["status"] == "unsupported"]
+    if refused and not ran:
+        return "refused"
+    return "partial" if refused else "done"
+
+
+def summary_line(group: dict) -> str:
+    """The last line of a run: what the exit code stands for, in words."""
+    legs = group["legs"]
+    n = {k: sum(1 for l in legs if l["status"] == k) for k in ("ran", "failed", "unsupported")}
+    parts = [f"{n['ran']} of {len(legs)} requested leg(s) ran"]
+    if n["failed"]:
+        parts.append(f"{n['failed']} failed")
+    if n["unsupported"]:
+        parts.append(f"{n['unsupported']} refused as unsupported")
+    bad = [l["target"] for l in legs if l["verdict"] == "fail"]
+    if bad:
+        parts.append("output check fail on " + ", ".join(bad))
+    unchecked = [l["target"] for l in legs if l["status"] == "ran" and l["verdict"] == "not_checked"]
+    if unchecked:
+        parts.append("output not checked on " + ", ".join(unchecked))
+    cc = group["cross_checks"]
+    if group.get("cross_checks_requested"):
+        v = {k: [c["pair"] for c in cc if c["verdict"] == k] for k in ("pass", "fail", "not_comparable")}
+        if v["pass"]:
+            parts.append("cross-check pass: " + ", ".join(v["pass"]))
+        if v["fail"]:
+            parts.append("cross-check FAIL: " + ", ".join(v["fail"]))
+        if v["not_comparable"]:
+            parts.append(NOT_PERFORMED + ": " + ", ".join(v["not_comparable"]))
+    else:
+        parts.append("no cross-check requested")
+    return f"status {group['status']}, exit code {group['exit_code']}: " + "; ".join(parts)
 
 
 def _n(v) -> str:
@@ -144,7 +222,10 @@ def leg_line(leg: dict, summary: dict | None) -> str:
         check += f", final cosine {oc['final_cosine']:.6f}"
     if oc.get("verdict") != "pass" and oc.get("reason"):
         check += f" ({oc['reason']})"
-    return f"{t:<6}ran: {head}; {check}  -> {leg['run_id']}"
+    line = f"{t:<6}ran: {head}; {check}  -> {leg['run_id']}"
+    for n in leg.get("notes") or []:
+        line += f"\n      note: {n}"
+    return line
 
 
 def _failed_summary(spec: RunSpec, target: str, reason: str, artifact) -> dict:
@@ -171,6 +252,7 @@ def run_group(spec: RunSpec, cfg, *, out_root, group_id: str | None = None, pair
     """Run one group. Returns (exit code, group dict). Raises UsageError before anything runs."""
     reg = registry or adapters.REGISTRY
     out_root = Path(out_root)
+    check_names(spec, group_id)
     if spec.path not in reg.paths:
         raise UsageError(f"unknown path {spec.path!r}; choose from {', '.join(sorted(reg.paths))}")
     targets = tuple(t for t in ORDER if t in spec.targets)
@@ -188,17 +270,21 @@ def run_group(spec: RunSpec, cfg, *, out_root, group_id: str | None = None, pair
         if s.usable:
             leg = {"target": t, "run_id": leg_id(gid, spec.path, t), "status": "pending", "reason": None}
         else:
-            why = s.reason if s.level == "unsupported" else f"{s.level}, not available here: {s.reason}"
+            why = s.reason if s.level == "unsupported" else \
+                f"not available on this machine (the combination itself is {s.level}): {s.reason}"
             leg = {"target": t, "run_id": None, "status": "unsupported", "reason": why}
         leg.update(support_level=s.level, verdict=None, cycles=None, rtl_cycles=None, dyn_packets=None,
-                   simulator_sha=None, elapsed_s=None)
+                   simulator_sha=None, elapsed_s=None, notes=[])
         legs.append(leg)
     runnable = tuple(l["target"] for l in legs if l["status"] == "pending")
     started = util.now_utc()
     group = {
         "schema": GROUP_SCHEMA, "group_id": gid, "model": spec.model, "path": spec.path, "tag": spec.tag,
-        "spec": {k: (str(v) if isinstance(v, Path) else list(v) if isinstance(v, tuple) else dict(v)
-                     if hasattr(v, "items") else v) for k, v in spec.__dict__.items()},
+        # file arguments are written relative to the repository / current directory or by
+        # name only: group.json is meant to be committed, group.log (ignored) has the full commands
+        "spec": {k: (util.portable_path(v, (cfg.repo_root,)) if isinstance(v, Path) else list(v)
+                     if isinstance(v, tuple) else dict(v) if hasattr(v, "items") else v)
+                 for k, v in spec.__dict__.items()},
         "timestamp_utc": started.isoformat(), "status": "running", "exit_code": None,
         "command": command, "build": {"status": "pending", "reason": None, "elapsed_s": None},
         "artifact": None, "legs": legs, "cross_checks": [], "cross_checks_requested": pairs, "notes": [],
@@ -244,10 +330,12 @@ def run_group(spec: RunSpec, cfg, *, out_root, group_id: str | None = None, pair
             f.flush()
 
     active: dict = {}
+    deadline = util.Deadline(spec.wall_timeout_s)
     ctx = BuildContext(cfg=cfg, group_dir=group_dir, artifacts_dir=artifacts,
                        leg_dir=lambda t: out_root / leg_id(gid, spec.path, t), log=log,
                        env=dict(os.environ), group_id=gid,
-                       progress=emit if progress_path is not None else None, active=active)
+                       progress=emit if progress_path is not None else None, active=active,
+                       notes=group["notes"], deadline=deadline, echo=echo)
 
     def on_term(signum, _frame):
         stop_active(active, cfg.runner)
@@ -324,6 +412,15 @@ def run_group(spec: RunSpec, cfg, *, out_root, group_id: str | None = None, pair
                     result = LegResult(t, "failed", why, _failed_summary(spec, t, why, artifact))
                 write_summary = True
             s = result.summary
+            v_now = (s.get("output_check") or {}).get("verdict")
+            if result.returncode == util.RC_TIMEOUT:
+                result.status, result.reason = "failed", deadline.message()
+            elif result.status == "ran" and result.returncode not in (0, None) and v_now != "fail":
+                # a driver that exits non-zero must say why: a fail verdict explains it, nothing else does
+                why = s.get("leg_status_reason")
+                result.status = "failed"
+                result.reason = (f"the driver exited {result.returncode} without a fail verdict that explains it"
+                                 + (f": {why}" if why else " (see group.log and the leg's run.log)"))
             if result.status == "failed":
                 s["leg_status"], s["leg_status_reason"] = "failed", result.reason or s.get("leg_status_reason")
             s["run_id"] = l["run_id"]
@@ -346,11 +443,16 @@ def run_group(spec: RunSpec, cfg, *, out_root, group_id: str | None = None, pair
                 l["run_id"] = None
             tm = (s.get("target_metrics") or {}).get(t) or {}
             sim = (s.get("tools") or {}).get("rtl" if t == "rtl" else "simulator") or {}
+            ran = result.status == "ran"            # a failed leg has no headline number in the group
             l.update(status=result.status, reason=result.reason,
-                     verdict=(s.get("output_check") or {}).get("verdict") if result.status == "ran" else None,
-                     cycles=s.get("cycles"), rtl_cycles=tm.get("cycles") if t == "rtl" else None,
-                     dyn_packets=s.get("dyn_packets"), simulator_sha=sim.get("short_sha"),
-                     elapsed_s=round(time.time() - t0, 3) if result.elapsed_s is None else result.elapsed_s)
+                     verdict=(s.get("output_check") or {}).get("verdict") if ran else None,
+                     cycles=s.get("cycles") if ran else None,
+                     rtl_cycles=tm.get("cycles") if ran and t == "rtl" else None,
+                     dyn_packets=s.get("dyn_packets") if ran else None, simulator_sha=sim.get("short_sha"),
+                     elapsed_s=round(time.time() - t0, 3) if result.elapsed_s is None else result.elapsed_s,
+                     notes=list(result.notes))
+            for n in result.notes:
+                ctx.note(f"{t}: {n}")
             echo(leg_line(l, s))
             emit({"event": "leg_done", "target": t, "status": l["status"], "verdict": l["verdict"],
                   "cycles": l["cycles"] if t != "rtl" else l["rtl_cycles"], "run_id": l["run_id"]})
@@ -366,15 +468,17 @@ def run_group(spec: RunSpec, cfg, *, out_root, group_id: str | None = None, pair
             echo(compare.render_cross_checks(group["cross_checks"]))
 
         code = exit_code(group, allow_unsupported)
-        group.update(status="failed" if code == EXIT_FAILED else "done", exit_code=code)
+        group.update(status=group_status(group, code), exit_code=code)
         save()
+        echo(summary_line(group))
         if code == EXIT_FAILED:
             why = group["build"]["reason"] if group["build"]["status"] == "failed" else \
                 "; ".join(f"{l['target']}: {l['reason']}" for l in legs if l["status"] == "failed")
             emit({"event": "error", "message": str(why)[:500], "node": None, "group_id": gid})
         else:
             first = next(iter(summaries.values()), {})
-            emit({"event": "done", "group_id": gid, "exit_code": code,
+            emit({"event": "done", "group_id": gid, "exit_code": code, "group_status": group["status"],
+                  "summary": summary_line(group),
                   "final_cosine": first.get("final_cosine"), "rel_l2": first.get("rel_l2"),
                   "rel_max": first.get("rel_max"), "strict_pass": first.get("strict_pass"),
                   "elapsed_s": round(time.time() - started.timestamp(), 3),
