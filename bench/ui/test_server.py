@@ -54,6 +54,7 @@ def test_kernels():
     assert r.status_code == 200
     ks = r.json()
     names = {k["name"] for k in ks}
+    assert len(names) == len(ks), "kernel names must be unique"
     assert "gemm" in names and "flash_sdpa_n32d32" in names
     gemm = next(k for k in ks if k["name"] == "gemm")
     assert gemm["kind"] == "generator" and "matmul" in gemm["ops"]
@@ -64,6 +65,12 @@ def test_kernels():
     assert body["name"] == "gemm" and "def gemm_c" in body["text"]
     r = client.get("/api/kernels/flash_sdpa_n32d32")
     assert r.status_code == 200 and r.json()["kind"] == "static_c"
+    # A standalone .c that shares a stem with a generator is listed under its file name.
+    for k in ks:
+        if k["kind"] == "static_c" and k["name"].endswith(".c"):
+            assert k["name"] == k["file"] and k["name"][:-2] in names
+            body = client.get(f"/api/kernels/{k['name']}").json()
+            assert body["name"] == k["name"] and body["path"] == k["path"]
     r = client.get("/api/kernels/does_not_exist")
     assert r.status_code == 404 and "error" in r.json()
 

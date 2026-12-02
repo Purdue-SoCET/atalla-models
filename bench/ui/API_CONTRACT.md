@@ -50,7 +50,7 @@ Semantics (applied in `tile_planner`/`run_validate`): `numpy` forces the referen
 |---|---|---|
 | GET `/api/models` | | `[{"name":"gpt2_block","title":"GPT-2 block","description":"...","defaults":{"scale":null,"seed":42},"options":[{"key":"gelu_kernel","label":"GELU kernel","choices":["pytorch","horner","tanh"],"default":"pytorch"},{"key":"sdpa","label":"SDPA path","choices":["numpy","flash"],"default":"numpy"},{"key":"add_numpy_threshold","label":"Add → NumPy above N elems","type":"int","default":1000000}]}]` (only options relevant to the model) |
 | POST `/api/graph` | `{"model","scale","seed","overrides"}` | the inspect dict (C) |
-| GET `/api/kernels` | | `[{"name":"gemm","path":"atalla-graph/kernels/gemm.py","kind":"generator|static_c","ops":["matmul","linear"]}]` |
+| GET `/api/kernels` | | `[{"name":"gemm","path":"atalla-graph/kernels/gemm.py","kind":"generator|static_c","ops":["matmul","linear"]}]`; names are unique: a standalone `.c` that shares a stem with a generator is listed under its file name (`gemm.c`) |
 | GET `/api/kernels/{name}` | | `{"name","path","text"}` |
 | POST `/api/runs` | `{"model","scale","seed","tag","strict":bool,"overrides"}` | `{"run_id"}`; starts `bench/run_benchmark.py` as a subprocess with `--extra-args "--progress-jsonl <run>/progress.jsonl --overrides <run>/overrides.json [--strict-end]"`; at most one run at a time (409 if busy) |
 | GET `/api/runs` | | `[{"run_id","model","tag","status":"running|done|error","started","final_cosine","coverage":{"emulated","numpy","passthrough"},"dyn_packets","bytes_total"}]` newest first, from `docs/baselines/*/summary.json` plus live runs |

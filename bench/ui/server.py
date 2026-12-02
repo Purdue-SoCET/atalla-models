@@ -193,6 +193,20 @@ EMITTED_OPS = {"conv", "linear", "matmul", "relu", "add", "mul", "softmax", "max
                "atalla_sdpa", "sum_dim", "mse_loss", "mse_loss_backward", "threshold_backward"}
 
 
+def _kernel_name(p: Path) -> str:
+    """Name a kernel file is listed and fetched under.
+
+    A generator keeps its bare stem (gemm.py -> "gemm").  A standalone .c file that
+    shares its stem with a generator keeps its extension (gemm.c -> "gemm.c") so the
+    two do not collide in the kernel list; headers always keep theirs.
+    """
+    if p.suffix == ".h":
+        return p.name
+    if p.suffix == ".c" and p.with_suffix(".py").is_file():
+        return p.name
+    return p.stem
+
+
 def _kernel_entries() -> list[dict]:
     if not KERNELS_DIR.exists():
         return []
@@ -206,10 +220,9 @@ def _kernel_entries() -> list[dict]:
             continue
         if p.stem == "__init__":
             continue
-        name = p.stem if p.suffix != ".h" else p.stem + ".h"
         ops = KERNEL_OPS.get(p.stem, [])
         out.append({
-            "name": name,
+            "name": _kernel_name(p),
             "file": p.name,
             "path": str(p.relative_to(REPO_ROOT)),
             "kind": kind,
@@ -233,7 +246,7 @@ def api_kernel(name: str):
     cands = [KERNELS_DIR / name, KERNELS_DIR / f"{name}.py", KERNELS_DIR / f"{name}.c"]
     for p in cands:
         if p.is_file() and p.suffix in (".py", ".c", ".h"):
-            return {"name": p.stem if p.suffix != ".h" else p.stem + ".h", "path": str(p.relative_to(REPO_ROOT)),
+            return {"name": _kernel_name(p), "path": str(p.relative_to(REPO_ROOT)),
                     "kind": "generator" if p.suffix == ".py" else "static_c",
                     "ops": KERNEL_OPS.get(p.stem, []), "text": p.read_text(errors="replace")}
     raise HTTPException(404, f"kernel {name!r} not found")
