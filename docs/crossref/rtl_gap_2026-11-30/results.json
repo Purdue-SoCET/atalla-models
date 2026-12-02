@@ -1,0 +1,1247 @@
+{
+ "meta": {
+  "date": "2026-11-30",
+  "rtl_repo": "SoCETOrganization atalla (ITaP), branch FA26_integration_memory",
+  "rtl_commit": "40b7fcd908894c8b2558faca73445b4a295e7a1f (2026-11-28 'alexnet small stuff'; the commit whose tb/elf/alexnet_small/README.md quotes 6,058,305 / 9,703,180)",
+  "rtl_tree": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/atalla-mem4m (fresh clone at 40b7fcd9; one local edit in run_system_verilator.sh, below)",
+  "verilator": "Verilator 5.028 2024-08-21 in Docker image verilator/verilator:v5.028 (linux/arm64, digest sha256:87c6a2bc453f...), g++ 11.4.0, on Apple M3 Pro, Docker Desktop 27.4.0 (11 CPUs, 7.7 GB VM)",
+  "why_not_5020": "Verilator 5.020 (the version run_system_verilator.sh says was tested) cannot build 40b7fcd9: 4 x %Error-UNSUPPORTED 'Default value on module input' (v_wb_arbiter.sv vector_bank_ready/mask_bank_ready, reg_file.sv and reggie.sv write_mask). Verified with a 3-line test module that 5.020/5.022/5.024/5.026 reject input-port defaults and 5.028 is the first that accepts them. So the README numbers cannot have come from 5.020 at this commit.",
+  "local_edit": "The committed behavioral DDR model (tb/unit/memory/axi_adapters/ddr_subsystem_model.sv) is MEM_BYTES = 1<<16 (64 KB). Compiler ELFs load data at 0x80000+ and the stack at 0x1f0000-0x200000, so at 64 KB every access past 64 KB prints 'AXI MODEL ERROR ... past the 65536-byte memory' and wraps modulo 64 KB (observed: basic/alexnet runs flooded with errors, logs >20 MB in minutes; stopped). The run script was changed to compile a patched copy with MEM_BYTES = 1<<22 (4 MB, = system_tb MEM_BYTES), the same way it already patches five other files. Array size only; no timing logic. Kernel images (all below 64 KB) give identical cycle counts on the unpatched and patched builds (checked p1-p8).",
+  "build": "docker run --rm -v <tree>:/work -w /work --entrypoint bash verilator/verilator:v5.028 -c 'VERILATOR_JOBS=8 tb/unit/memory/axi_adapters/run_system_verilator.sh build'  (90-160 s)",
+  "run": "docker run --rm -v rtl-run:/rr -w /rr/atalla-mem4m --entrypoint bash verilator/verilator:v5.028 -c 'tb/unit/memory/axi_adapters/run_system_verilator.sh run /rr/inputs/<p>.hex [+ranges=/rr/inputs/<p>.ranges] +timeout=<n>'  (run_rtl.sh). ELFs: hex/ranges from tb/elf/elf2mem.py plus the '001f0000 00200000' stack range that run_alexnet.sh appends. Kernels: images/<k>.hex through kernels/rtl_image.py, no +ranges, +timeout=100000 (as run_kernels_verilator.sh). DDR model at its default +axi_lat=1, +axi_rdy=100.",
+  "rtl_cycle_definition": "'[system_tb] Halted and flushed after N cycles': CLK cycles from core leaving reset to dcache_flushed (halt + D$ write-back).",
+  "simulator": "atalla-sim a7f2209 (master v1.4.0) tools/run_kernel.py, Python 3.11; default = 16 KB icache, per-row scratchpad order, 4 KB 4-way dcache, fixed 6-cycle DRAM; axi_lat1 = --axi --dram-latency 1. Kernel inputs: rtl-crosscheck/kernel_images/*.in (rtl_image.py boot fix applied). Sim dumps via rtl-crosscheck/tools/sim_run.py.",
+  "correctness_checks": "kernels: RTL repo check_kernel.py (PyTorch golden). ELFs: RTL repo check_alexnet.py against (a) functional-sim values, exact (make_expected_model.py --functional on the same ELF's functional_mem.out) and (b) PyTorch bf16 reference, atol 0.01 rtol 0.03; alexnet_small vs tb/elf/alexnet_small/expected.json, triangle vs shapes_triangle_fsim.json (the README's own pass criteria). Also byte compare of the RTL DRAM dump with atalla-sim a7f2209's DRAM from 0x80000 up (cmp_dump.py)."
+ },
+ "programs": [
+  {
+   "program": "p1_add",
+   "kind": "kernel image",
+   "input": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/inputs/p1_add.hex",
+   "input_sha256": "7f078c6f88334821a911e636d491948eae74cad4644b0b51dd4977ebdea01c9f",
+   "rtl": {
+    "log": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/rtl_logs/p1_add.log",
+    "cycles": 734,
+    "timeout": false,
+    "axi_model_errors": 0,
+    "axi_adapter_error": false,
+    "axi": {
+     "AR": 285,
+     "R_beats": 2280,
+     "AW": 261,
+     "W_beats": 2088,
+     "B": 261
+    },
+    "bursts": {
+     "SP_AR": [
+      4,
+      4,
+      0,
+      0
+     ],
+     "SP_AW": [
+      4,
+      0,
+      0,
+      0
+     ],
+     "D_AR": 259,
+     "D_AW": 257,
+     "I_AR": 18,
+     "D_AR_run": 3,
+     "D_AW_run": 1
+    },
+    "tb_image_lines": 256,
+    "verilator_walltime_s": 1.701,
+    "docker_rc": 0,
+    "docker_wall_seconds": 2,
+    "args": "+timeout=100000",
+    "image": "verilator/verilator:v5.028",
+    "tree": "atalla-mem4m"
+   },
+   "sim_default_cycles": 619,
+   "sim_axi_lat1_cycles": 588,
+   "sim_default_log": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/sim/p1_add__a7f2209__default.log",
+   "sim_axi_lat1_log": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/sim/p1_add__a7f2209__axi_lat1.log",
+   "sim_report": {
+    "packets": 80,
+    "icache_bytes": 1152,
+    "dcache_bytes": 256,
+    "scpad0_bytes": 512,
+    "scpad1_bytes": 256,
+    "icache_lines": 18,
+    "dcache_lines": 4.0
+   },
+   "checks": {
+    "kernel_golden": {
+     "pass": true,
+     "summary": "p1_add PASS"
+    }
+   },
+   "gap_vs_default_pct": 18.6,
+   "gap_vs_axi_lat1_pct": 24.8,
+   "extra_cycles_per_packet_vs_default": 1.438
+  },
+  {
+   "program": "p2_maxpool",
+   "kind": "kernel image",
+   "input": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/inputs/p2_maxpool.hex",
+   "input_sha256": "c7dfda1ce3c59d2e1ca1c1fdffa2161249bbe1f8cb1303b3d293538a79885989",
+   "rtl": {
+    "log": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/rtl_logs/p2_maxpool.log",
+    "cycles": 1756,
+    "timeout": false,
+    "axi_model_errors": 0,
+    "axi_adapter_error": false,
+    "axi": {
+     "AR": 320,
+     "R_beats": 2560,
+     "AW": 261,
+     "W_beats": 2088,
+     "B": 261
+    },
+    "bursts": {
+     "SP_AR": [
+      8,
+      0,
+      0,
+      0
+     ],
+     "SP_AW": [
+      4,
+      0,
+      0,
+      0
+     ],
+     "D_AR": 259,
+     "D_AW": 257,
+     "I_AR": 53,
+     "D_AR_run": 3,
+     "D_AW_run": 1
+    },
+    "tb_image_lines": 256,
+    "verilator_walltime_s": 1.847,
+    "docker_rc": 0,
+    "docker_wall_seconds": 2,
+    "args": "+timeout=100000",
+    "image": "verilator/verilator:v5.028",
+    "tree": "atalla-mem4m"
+   },
+   "sim_default_cycles": 1433,
+   "sim_axi_lat1_cycles": 1337,
+   "sim_default_log": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/sim/p2_maxpool__a7f2209__default.log",
+   "sim_axi_lat1_log": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/sim/p2_maxpool__a7f2209__axi_lat1.log",
+   "sim_report": {
+    "packets": 220,
+    "icache_bytes": 3392,
+    "dcache_bytes": 256,
+    "scpad0_bytes": 160,
+    "icache_lines": 53,
+    "dcache_lines": 4.0
+   },
+   "checks": {
+    "kernel_golden": {
+     "pass": true,
+     "summary": "p2_maxpool PASS"
+    }
+   },
+   "gap_vs_default_pct": 22.5,
+   "gap_vs_axi_lat1_pct": 31.3,
+   "extra_cycles_per_packet_vs_default": 1.468
+  },
+  {
+   "program": "p3_layernorm",
+   "kind": "kernel image",
+   "input": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/inputs/p3_layernorm.hex",
+   "input_sha256": "d13f54b3736cfe938a6279da1a1b81bd191ef53853fd93ed6641d6ce5398d250",
+   "rtl": {
+    "log": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/rtl_logs/p3_layernorm.log",
+    "cycles": 1607,
+    "timeout": false,
+    "axi_model_errors": 0,
+    "axi_adapter_error": false,
+    "axi": {
+     "AR": 356,
+     "R_beats": 2848,
+     "AW": 261,
+     "W_beats": 2088,
+     "B": 261
+    },
+    "bursts": {
+     "SP_AR": [
+      4,
+      0,
+      0,
+      0
+     ],
+     "SP_AW": [
+      4,
+      0,
+      0,
+      0
+     ],
+     "D_AR": 259,
+     "D_AW": 257,
+     "I_AR": 93,
+     "D_AR_run": 3,
+     "D_AW_run": 1
+    },
+    "tb_image_lines": 256,
+    "verilator_walltime_s": 1.834,
+    "docker_rc": 0,
+    "docker_wall_seconds": 2,
+    "args": "+timeout=100000",
+    "image": "verilator/verilator:v5.028",
+    "tree": "atalla-mem4m"
+   },
+   "sim_default_cycles": 1586,
+   "sim_axi_lat1_cycles": 1394,
+   "sim_default_log": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/sim/p3_layernorm__a7f2209__default.log",
+   "sim_axi_lat1_log": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/sim/p3_layernorm__a7f2209__axi_lat1.log",
+   "sim_report": {
+    "packets": 143,
+    "icache_bytes": 5952,
+    "dcache_bytes": 256,
+    "scpad0_bytes": 512,
+    "icache_lines": 93,
+    "dcache_lines": 4.0
+   },
+   "checks": {
+    "kernel_golden": {
+     "pass": false,
+     "summary": "  [0,2] @ 0x2104: got -2.54688  expected -2.51562"
+    }
+   },
+   "gap_vs_default_pct": 1.3,
+   "gap_vs_axi_lat1_pct": 15.3,
+   "extra_cycles_per_packet_vs_default": 0.147
+  },
+  {
+   "program": "p4_conv",
+   "kind": "kernel image",
+   "input": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/inputs/p4_conv.hex",
+   "input_sha256": "91260296beae277d390f49ae76611b27af12a4b37e55f3586e14ab230f0218a9",
+   "rtl": {
+    "log": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/rtl_logs/p4_conv.log",
+    "cycles": 1317,
+    "timeout": false,
+    "axi_model_errors": 0,
+    "axi_adapter_error": false,
+    "axi": {
+     "AR": 311,
+     "R_beats": 2536,
+     "AW": 261,
+     "W_beats": 2088,
+     "B": 261
+    },
+    "bursts": {
+     "SP_AR": [
+      4,
+      8,
+      0,
+      0
+     ],
+     "SP_AW": [
+      0,
+      4,
+      0,
+      0
+     ],
+     "D_AR": 259,
+     "D_AW": 257,
+     "I_AR": 40,
+     "D_AR_run": 3,
+     "D_AW_run": 1
+    },
+    "tb_image_lines": 256,
+    "verilator_walltime_s": 1.815,
+    "docker_rc": 0,
+    "docker_wall_seconds": 2,
+    "args": "+timeout=100000",
+    "image": "verilator/verilator:v5.028",
+    "tree": "atalla-mem4m"
+   },
+   "sim_default_cycles": 1113,
+   "sim_axi_lat1_cycles": 1039,
+   "sim_default_log": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/sim/p4_conv__a7f2209__default.log",
+   "sim_axi_lat1_log": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/sim/p4_conv__a7f2209__axi_lat1.log",
+   "sim_report": {
+    "packets": 103,
+    "icache_bytes": 2560,
+    "dcache_bytes": 256,
+    "scpad0_bytes": 224,
+    "scpad1_bytes": 288,
+    "icache_lines": 40,
+    "dcache_lines": 4.0
+   },
+   "checks": {
+    "kernel_golden": {
+     "pass": true,
+     "summary": "p4_conv PASS"
+    }
+   },
+   "gap_vs_default_pct": 18.3,
+   "gap_vs_axi_lat1_pct": 26.8,
+   "extra_cycles_per_packet_vs_default": 1.981
+  },
+  {
+   "program": "p5_gemm",
+   "kind": "kernel image",
+   "input": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/inputs/p5_gemm.hex",
+   "input_sha256": "4869c53a61350eee4456acb942abfda6ef9a0d48bbf27eb003ff3812bb458ee7",
+   "rtl": {
+    "log": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/rtl_logs/p5_gemm.log",
+    "cycles": 7567,
+    "timeout": false,
+    "axi_model_errors": 0,
+    "axi_adapter_error": false,
+    "axi": {
+     "AR": 414,
+     "R_beats": 3312,
+     "AW": 273,
+     "W_beats": 2184,
+     "B": 273
+    },
+    "bursts": {
+     "SP_AR": [
+      64,
+      16,
+      0,
+      0
+     ],
+     "SP_AW": [
+      0,
+      16,
+      0,
+      0
+     ],
+     "D_AR": 259,
+     "D_AW": 257,
+     "I_AR": 75,
+     "D_AR_run": 3,
+     "D_AW_run": 1
+    },
+    "tb_image_lines": 256,
+    "verilator_walltime_s": 2.804,
+    "docker_rc": 0,
+    "docker_wall_seconds": 4,
+    "args": "+timeout=100000",
+    "image": "verilator/verilator:v5.028",
+    "tree": "atalla-mem4m"
+   },
+   "sim_default_cycles": 6302,
+   "sim_axi_lat1_cycles": 5973,
+   "sim_default_log": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/sim/p5_gemm__a7f2209__default.log",
+   "sim_axi_lat1_log": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/sim/p5_gemm__a7f2209__axi_lat1.log",
+   "sim_report": {
+    "packets": 1120,
+    "icache_bytes": 4800,
+    "dcache_bytes": 256,
+    "scpad0_bytes": 512,
+    "scpad1_bytes": 256,
+    "icache_lines": 75,
+    "dcache_lines": 4.0
+   },
+   "checks": {
+    "kernel_golden": {
+     "pass": true,
+     "summary": "p5_gemm PASS"
+    }
+   },
+   "gap_vs_default_pct": 20.1,
+   "gap_vs_axi_lat1_pct": 26.7,
+   "extra_cycles_per_packet_vs_default": 1.129
+  },
+  {
+   "program": "p6_relu",
+   "kind": "kernel image",
+   "input": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/inputs/p6_relu.hex",
+   "input_sha256": "40d285995b5c5eaf2699906eee4a943af5ec27a3cb57e7a37e2ae9ea7db3d18f",
+   "rtl": {
+    "log": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/rtl_logs/p6_relu.log",
+    "cycles": 839,
+    "timeout": false,
+    "axi_model_errors": 0,
+    "axi_adapter_error": false,
+    "axi": {
+     "AR": 286,
+     "R_beats": 2288,
+     "AW": 261,
+     "W_beats": 2088,
+     "B": 261
+    },
+    "bursts": {
+     "SP_AR": [
+      4,
+      0,
+      0,
+      0
+     ],
+     "SP_AW": [
+      4,
+      0,
+      0,
+      0
+     ],
+     "D_AR": 259,
+     "D_AW": 257,
+     "I_AR": 23,
+     "D_AR_run": 3,
+     "D_AW_run": 1
+    },
+    "tb_image_lines": 256,
+    "verilator_walltime_s": 1.719,
+    "docker_rc": 0,
+    "docker_wall_seconds": 2,
+    "args": "+timeout=100000",
+    "image": "verilator/verilator:v5.028",
+    "tree": "atalla-mem4m"
+   },
+   "sim_default_cycles": 709,
+   "sim_axi_lat1_cycles": 659,
+   "sim_default_log": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/sim/p6_relu__a7f2209__default.log",
+   "sim_axi_lat1_log": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/sim/p6_relu__a7f2209__axi_lat1.log",
+   "sim_report": {
+    "packets": 83,
+    "icache_bytes": 1472,
+    "dcache_bytes": 256,
+    "scpad0_bytes": 512,
+    "icache_lines": 23,
+    "dcache_lines": 4.0
+   },
+   "checks": {
+    "kernel_golden": {
+     "pass": true,
+     "summary": "p6_relu PASS"
+    }
+   },
+   "gap_vs_default_pct": 18.3,
+   "gap_vs_axi_lat1_pct": 27.3,
+   "extra_cycles_per_packet_vs_default": 1.566
+  },
+  {
+   "program": "p7_softmax",
+   "kind": "kernel image",
+   "input": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/inputs/p7_softmax.hex",
+   "input_sha256": "89d5d0917c938f57d85005eeef11dfa96c7901f7cdf1e47894daeedef2553c60",
+   "rtl": {
+    "log": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/rtl_logs/p7_softmax.log",
+    "cycles": 1200,
+    "timeout": false,
+    "axi_model_errors": 0,
+    "axi_adapter_error": false,
+    "axi": {
+     "AR": 297,
+     "R_beats": 2376,
+     "AW": 261,
+     "W_beats": 2088,
+     "B": 261
+    },
+    "bursts": {
+     "SP_AR": [
+      4,
+      0,
+      0,
+      0
+     ],
+     "SP_AW": [
+      4,
+      0,
+      0,
+      0
+     ],
+     "D_AR": 259,
+     "D_AW": 257,
+     "I_AR": 34,
+     "D_AR_run": 3,
+     "D_AW_run": 1
+    },
+    "tb_image_lines": 256,
+    "verilator_walltime_s": 1.78,
+    "docker_rc": 0,
+    "docker_wall_seconds": 2,
+    "args": "+timeout=100000",
+    "image": "verilator/verilator:v5.028",
+    "tree": "atalla-mem4m"
+   },
+   "sim_default_cycles": 1193,
+   "sim_axi_lat1_cycles": 1120,
+   "sim_default_log": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/sim/p7_softmax__a7f2209__default.log",
+   "sim_axi_lat1_log": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/sim/p7_softmax__a7f2209__axi_lat1.log",
+   "sim_report": {
+    "packets": 124,
+    "icache_bytes": 2176,
+    "dcache_bytes": 256,
+    "scpad0_bytes": 512,
+    "icache_lines": 34,
+    "dcache_lines": 4.0
+   },
+   "checks": {
+    "kernel_golden": {
+     "pass": true,
+     "summary": "p7_softmax PASS"
+    }
+   },
+   "gap_vs_default_pct": 0.6,
+   "gap_vs_axi_lat1_pct": 7.1,
+   "extra_cycles_per_packet_vs_default": 0.056
+  },
+  {
+   "program": "p8_gelu",
+   "kind": "kernel image",
+   "input": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/inputs/p8_gelu.hex",
+   "input_sha256": "de4fca432a959e4dcb20789551b637195f8b3fd617a84bfcfc87b972caa9a3a8",
+   "rtl": {
+    "log": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/rtl_logs/p8_gelu.log",
+    "cycles": 1594,
+    "timeout": false,
+    "axi_model_errors": 0,
+    "axi_adapter_error": false,
+    "axi": {
+     "AR": 315,
+     "R_beats": 2520,
+     "AW": 261,
+     "W_beats": 2088,
+     "B": 261
+    },
+    "bursts": {
+     "SP_AR": [
+      12,
+      0,
+      0,
+      0
+     ],
+     "SP_AW": [
+      4,
+      0,
+      0,
+      0
+     ],
+     "D_AR": 259,
+     "D_AW": 257,
+     "I_AR": 44,
+     "D_AR_run": 3,
+     "D_AW_run": 1
+    },
+    "tb_image_lines": 256,
+    "verilator_walltime_s": 1.845,
+    "docker_rc": 0,
+    "docker_wall_seconds": 2,
+    "args": "+timeout=100000",
+    "image": "verilator/verilator:v5.028",
+    "tree": "atalla-mem4m"
+   },
+   "sim_default_cycles": 1358,
+   "sim_axi_lat1_cycles": 1236,
+   "sim_default_log": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/sim/p8_gelu__a7f2209__default.log",
+   "sim_axi_lat1_log": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/sim/p8_gelu__a7f2209__axi_lat1.log",
+   "sim_report": {
+    "packets": 266,
+    "icache_bytes": 2816,
+    "dcache_bytes": 256,
+    "scpad0_bytes": 1024,
+    "icache_lines": 44,
+    "dcache_lines": 4.0
+   },
+   "checks": {
+    "kernel_golden": {
+     "pass": true,
+     "summary": "p8_gelu PASS"
+    }
+   },
+   "gap_vs_default_pct": 17.4,
+   "gap_vs_axi_lat1_pct": 29.0,
+   "extra_cycles_per_packet_vs_default": 0.887
+  },
+  {
+   "program": "basic",
+   "kind": "compiler ELF",
+   "input": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/inputs/basic.elf",
+   "input_sha256": "07c162815f9873a71b4425707120be8b4e8f18ca07bff50d794b5418a979dc6c",
+   "rtl": {
+    "log": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/rtl_logs/basic.log",
+    "cycles": 40823,
+    "timeout": false,
+    "axi_model_errors": 0,
+    "axi_adapter_error": false,
+    "axi": {
+     "AR": 2917,
+     "R_beats": 23336,
+     "AW": 2248,
+     "W_beats": 17984,
+     "B": 2248
+    },
+    "bursts": {
+     "SP_AR": [
+      384,
+      224,
+      0,
+      0
+     ],
+     "SP_AW": [
+      192,
+      96,
+      0,
+      0
+     ],
+     "D_AR": 1985,
+     "D_AW": 1960,
+     "I_AR": 324,
+     "D_AR_run": 27,
+     "D_AW_run": 2
+    },
+    "tb_image_lines": 1958,
+    "verilator_walltime_s": 17.888,
+    "docker_rc": 0,
+    "docker_wall_seconds": 18,
+    "args": "+ranges=/rr/inputs/basic.ranges +timeout=20000000",
+    "image": "verilator/verilator:v5.028",
+    "tree": "atalla-mem4m"
+   },
+   "sim_default_cycles": 35643,
+   "sim_axi_lat1_cycles": 33016,
+   "sim_default_log": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/sim/basic__a7f2209__default.log",
+   "sim_axi_lat1_log": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/sim/basic__a7f2209__axi_lat1.log",
+   "sim_report": {
+    "packets": 5205,
+    "icache_bytes": 20736,
+    "dcache_bytes": 1856,
+    "scpad0_bytes": 36864,
+    "scpad1_bytes": 20480,
+    "icache_lines": 324,
+    "dcache_lines": 29.0
+   },
+   "checks": {
+    "functional_sim_exact": {
+     "pass": true,
+     "summary": "alexnet_small vs functional sim: PASS (9/9 layers bit-exact)"
+    },
+    "pytorch_tol": {
+     "pass": true,
+     "summary": "alexnet_small vs PyTorch: PASS (9/9 layers within atol 0.01, rtol 0.03)"
+    },
+    "dump_vs_sim": {
+     "compared_from": "0x80000",
+     "compared_bytes": 104000,
+     "differing_bytes": 10,
+     "differing_outside_stack": 0,
+     "first_diffs": [
+      "0x1fffb0 rtl=d8 sim=00",
+      "0x1fffb1 rtl=ff sim=00",
+      "0x1fffb2 rtl=1f sim=00",
+      "0x1fffb4 rtl=88 sim=00",
+      "0x1fffb5 rtl=18 sim=00",
+      "0x1fffd0 rtl=f8 sim=00",
+      "0x1fffd1 rtl=ff sim=00",
+      "0x1fffd2 rtl=1f sim=00"
+     ],
+     "only_rtl": 0,
+     "only_sim": 0
+    }
+   },
+   "gap_vs_default_pct": 14.5,
+   "gap_vs_axi_lat1_pct": 23.6,
+   "extra_cycles_per_packet_vs_default": 0.995
+  },
+  {
+   "program": "layernorm_smoke",
+   "kind": "compiler ELF",
+   "input": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/inputs/layernorm_smoke.elf",
+   "input_sha256": "0185c723b4cdc3061b5067b952ad9cf7d1e29a53a4db6295dc3c51935054d4bb",
+   "rtl": {
+    "log": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/rtl_logs/layernorm_smoke.log",
+    "cycles": 14072,
+    "timeout": false,
+    "axi_model_errors": 0,
+    "axi_adapter_error": false,
+    "axi": {
+     "AR": 2095,
+     "R_beats": 16760,
+     "AW": 1707,
+     "W_beats": 13656,
+     "B": 1707
+    },
+    "bursts": {
+     "SP_AR": [
+      128,
+      64,
+      1,
+      1
+     ],
+     "SP_AW": [
+      64,
+      32,
+      0,
+      0
+     ],
+     "D_AR": 1624,
+     "D_AW": 1611,
+     "I_AR": 277,
+     "D_AR_run": 15,
+     "D_AW_run": 2
+    },
+    "tb_image_lines": 1609,
+    "verilator_walltime_s": 11.953,
+    "docker_rc": 0,
+    "docker_wall_seconds": 12,
+    "args": "+ranges=/rr/inputs/layernorm_smoke.ranges +timeout=20000000",
+    "image": "verilator/verilator:v5.028",
+    "tree": "atalla-mem4m"
+   },
+   "sim_default_cycles": 12652,
+   "sim_axi_lat1_cycles": 11579,
+   "sim_default_log": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/sim/layernorm_smoke__a7f2209__default.log",
+   "sim_axi_lat1_log": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/sim/layernorm_smoke__a7f2209__axi_lat1.log",
+   "sim_report": {
+    "packets": 1518,
+    "icache_bytes": 17728,
+    "dcache_bytes": 1088,
+    "scpad0_bytes": 12288,
+    "scpad1_bytes": 6144,
+    "scpad2_bytes": 64,
+    "scpad3_bytes": 64,
+    "icache_lines": 277,
+    "dcache_lines": 17.0
+   },
+   "checks": {
+    "functional_sim_exact": {
+     "pass": false,
+     "summary": "alexnet_small vs functional sim: FAIL (2/3 layers bit-exact)"
+    },
+    "pytorch_tol": {
+     "pass": true,
+     "summary": "alexnet_small vs PyTorch: PASS (3/3 layers within atol 0.01, rtol 0.03)"
+    },
+    "dump_vs_sim": {
+     "compared_from": "0x80000",
+     "compared_bytes": 84800,
+     "differing_bytes": 34,
+     "differing_outside_stack": 24,
+     "first_diffs": [
+      "0x084002 rtl=3a sim=39",
+      "0x084004 rtl=1d sim=1c",
+      "0x084006 rtl=63 sim=62",
+      "0x084008 rtl=c6 sim=c5",
+      "0x08400c rtl=de sim=dd",
+      "0x084010 rtl=09 sim=08",
+      "0x084016 rtl=80 sim=7f",
+      "0x084018 rtl=f5 sim=f4"
+     ],
+     "only_rtl": 0,
+     "only_sim": 0
+    }
+   },
+   "gap_vs_default_pct": 11.2,
+   "gap_vs_axi_lat1_pct": 21.5,
+   "extra_cycles_per_packet_vs_default": 0.935
+  },
+  {
+   "program": "gpt2_mlp",
+   "kind": "compiler ELF",
+   "input": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/inputs/gpt2_mlp.elf",
+   "input_sha256": "ea74b4ce3250116fda28bd8493c1c43a13a214ed9ff383d57033e694c9ab7cbb",
+   "rtl": {
+    "log": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/rtl_logs/gpt2_mlp.log",
+    "cycles": 113075,
+    "timeout": false,
+    "axi_model_errors": 0,
+    "axi_adapter_error": false,
+    "axi": {
+     "AR": 4357,
+     "R_beats": 34856,
+     "AW": 3226,
+     "W_beats": 25808,
+     "B": 3226
+    },
+    "bursts": {
+     "SP_AR": [
+      864,
+      352,
+      1,
+      1
+     ],
+     "SP_AW": [
+      352,
+      160,
+      0,
+      0
+     ],
+     "D_AR": 2737,
+     "D_AW": 2714,
+     "I_AR": 402,
+     "D_AR_run": 25,
+     "D_AW_run": 2
+    },
+    "tb_image_lines": 2712,
+    "verilator_walltime_s": 33.404,
+    "docker_rc": 0,
+    "docker_wall_seconds": 34,
+    "args": "+ranges=/rr/inputs/gpt2_mlp.ranges +timeout=20000000",
+    "image": "verilator/verilator:v5.028",
+    "tree": "atalla-mem4m"
+   },
+   "sim_default_cycles": 92951,
+   "sim_axi_lat1_cycles": 88677,
+   "sim_default_log": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/sim/gpt2_mlp__a7f2209__default.log",
+   "sim_axi_lat1_log": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/sim/gpt2_mlp__a7f2209__axi_lat1.log",
+   "sim_report": {
+    "packets": 16037,
+    "icache_bytes": 25664,
+    "dcache_bytes": 1728,
+    "scpad0_bytes": 77824,
+    "scpad1_bytes": 32768,
+    "scpad2_bytes": 64,
+    "scpad3_bytes": 64,
+    "icache_lines": 401,
+    "dcache_lines": 27.0
+   },
+   "checks": {
+    "functional_sim_exact": {
+     "pass": false,
+     "summary": "alexnet_small vs functional sim: FAIL (0/7 layers bit-exact)"
+    },
+    "pytorch_tol": {
+     "pass": true,
+     "summary": "alexnet_small vs PyTorch: PASS (7/7 layers within atol 0.01, rtol 0.03)"
+    },
+    "dump_vs_sim": {
+     "compared_from": "0x80000",
+     "compared_bytes": 149056,
+     "differing_bytes": 10189,
+     "differing_outside_stack": 10179,
+     "first_diffs": [
+      "0x081846 rtl=33 sim=ef",
+      "0x081847 rtl=3b sim=3a",
+      "0x08184a rtl=e2 sim=e1",
+      "0x081852 rtl=be sim=bd",
+      "0x081854 rtl=d5 sim=d6",
+      "0x08185a rtl=0e sim=0f",
+      "0x08185c rtl=42 sim=51",
+      "0x081862 rtl=0a sim=08"
+     ],
+     "only_rtl": 0,
+     "only_sim": 0
+    }
+   },
+   "gap_vs_default_pct": 21.7,
+   "gap_vs_axi_lat1_pct": 27.5,
+   "extra_cycles_per_packet_vs_default": 1.255
+  },
+  {
+   "program": "gpt2_attn",
+   "kind": "compiler ELF",
+   "input": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/inputs/gpt2_attn.elf",
+   "input_sha256": "9ac57acc18f0c947c05898ff3cd73d2a859f9785b99d9ebd155b8e9b6b6be00e",
+   "rtl": {
+    "log": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/rtl_logs/gpt2_attn.log",
+    "cycles": 80566,
+    "timeout": false,
+    "axi_model_errors": 0,
+    "axi_adapter_error": false,
+    "axi": {
+     "AR": 4397,
+     "R_beats": 35176,
+     "AW": 3154,
+     "W_beats": 25232,
+     "B": 3154
+    },
+    "bursts": {
+     "SP_AR": [
+      576,
+      320,
+      65,
+      1
+     ],
+     "SP_AW": [
+      256,
+      192,
+      0,
+      0
+     ],
+     "D_AR": 2748,
+     "D_AW": 2706,
+     "I_AR": 687,
+     "D_AR_run": 44,
+     "D_AW_run": 2
+    },
+    "tb_image_lines": 2704,
+    "verilator_walltime_s": 29.62,
+    "docker_rc": 0,
+    "docker_wall_seconds": 30,
+    "args": "+ranges=/rr/inputs/gpt2_attn.ranges +timeout=20000000",
+    "image": "verilator/verilator:v5.028",
+    "tree": "atalla-mem4m"
+   },
+   "sim_default_cycles": 73411,
+   "sim_axi_lat1_cycles": 68689,
+   "sim_default_log": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/sim/gpt2_attn__a7f2209__default.log",
+   "sim_axi_lat1_log": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/sim/gpt2_attn__a7f2209__axi_lat1.log",
+   "sim_report": {
+    "packets": 10604,
+    "icache_bytes": 43648,
+    "dcache_bytes": 2944,
+    "scpad0_bytes": 53248,
+    "scpad1_bytes": 32768,
+    "scpad2_bytes": 4160,
+    "scpad3_bytes": 64,
+    "icache_lines": 682,
+    "dcache_lines": 46.0
+   },
+   "checks": {
+    "functional_sim_exact": {
+     "pass": false,
+     "summary": "alexnet_small vs functional sim: FAIL (0/14 layers bit-exact)"
+    },
+    "pytorch_tol": {
+     "pass": false,
+     "summary": "alexnet_small vs PyTorch: FAIL (13/14 layers within atol 0.01, rtol 0.03)"
+    },
+    "dump_vs_sim": {
+     "compared_from": "0x80000",
+     "compared_bytes": 131904,
+     "differing_bytes": 9351,
+     "differing_outside_stack": 9341,
+     "first_diffs": [
+      "0x081800 rtl=e8 sim=e4",
+      "0x081802 rtl=7f sim=7e",
+      "0x081804 rtl=f2 sim=f1",
+      "0x081806 rtl=3b sim=39",
+      "0x081808 rtl=1f sim=1e",
+      "0x08180a rtl=c6 sim=c2",
+      "0x08180c rtl=10 sim=0f",
+      "0x08180e rtl=35 sim=34"
+     ],
+     "only_rtl": 0,
+     "only_sim": 0
+    }
+   },
+   "gap_vs_default_pct": 9.7,
+   "gap_vs_axi_lat1_pct": 17.3,
+   "extra_cycles_per_packet_vs_default": 0.675
+  },
+  {
+   "program": "gpt2_block",
+   "kind": "compiler ELF",
+   "input": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/inputs/gpt2_block.elf",
+   "input_sha256": "7d5baccb460f99be2f7e299dcab624ba0a41d4517a445ef34b4dd738b8701b3a",
+   "rtl": {
+    "log": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/rtl_logs/gpt2_block.log",
+    "cycles": 193684,
+    "timeout": false,
+    "axi_model_errors": 0,
+    "axi_adapter_error": false,
+    "axi": {
+     "AR": 7463,
+     "R_beats": 59704,
+     "AW": 5050,
+     "W_beats": 40400,
+     "B": 5050
+    },
+    "bursts": {
+     "SP_AR": [
+      1440,
+      672,
+      66,
+      2
+     ],
+     "SP_AW": [
+      608,
+      352,
+      0,
+      0
+     ],
+     "D_AR": 4154,
+     "D_AW": 4090,
+     "I_AR": 1129,
+     "D_AR_run": 66,
+     "D_AW_run": 2
+    },
+    "tb_image_lines": 4088,
+    "verilator_walltime_s": 54.191,
+    "docker_rc": 0,
+    "docker_wall_seconds": 54,
+    "args": "+ranges=/rr/inputs/gpt2_block.ranges +timeout=20000000",
+    "image": "verilator/verilator:v5.028",
+    "tree": "atalla-mem4m"
+   },
+   "sim_default_cycles": 166597,
+   "sim_axi_lat1_cycles": 157462,
+   "sim_default_log": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/sim/gpt2_block__a7f2209__default.log",
+   "sim_axi_lat1_log": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/sim/gpt2_block__a7f2209__axi_lat1.log",
+   "sim_report": {
+    "packets": 26621,
+    "icache_bytes": 72256,
+    "dcache_bytes": 4352,
+    "scpad0_bytes": 131072,
+    "scpad1_bytes": 65536,
+    "scpad2_bytes": 4224,
+    "scpad3_bytes": 128,
+    "icache_lines": 1129,
+    "dcache_lines": 68.0
+   },
+   "checks": {
+    "functional_sim_exact": {
+     "pass": false,
+     "summary": "alexnet_small vs functional sim: FAIL (0/21 layers bit-exact)"
+    },
+    "pytorch_tol": {
+     "pass": false,
+     "summary": "alexnet_small vs PyTorch: FAIL (19/21 layers within atol 0.01, rtol 0.03)"
+    },
+    "dump_vs_sim": {
+     "compared_from": "0x80000",
+     "compared_bytes": 213248,
+     "differing_bytes": 19743,
+     "differing_outside_stack": 19733,
+     "first_diffs": [
+      "0x081800 rtl=3a sim=39",
+      "0x081802 rtl=93 sim=91",
+      "0x081804 rtl=82 sim=81",
+      "0x081806 rtl=7f sim=7d",
+      "0x081808 rtl=10 sim=0f",
+      "0x08180a rtl=62 sim=60",
+      "0x08180c rtl=a4 sim=a2",
+      "0x08180e rtl=06 sim=05"
+     ],
+     "only_rtl": 0,
+     "only_sim": 0
+    }
+   },
+   "gap_vs_default_pct": 16.3,
+   "gap_vs_axi_lat1_pct": 23.0,
+   "extra_cycles_per_packet_vs_default": 1.018
+  },
+  {
+   "program": "vit_micro",
+   "kind": "compiler ELF",
+   "input": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/inputs/vit_micro.elf",
+   "input_sha256": "2026b25135cdaf3fe82ca12cd15d8c30505d63900569d013e4fd572b43fb3189",
+   "rtl": {
+    "log": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/rtl_logs/vit_micro.log",
+    "cycles": 163200,
+    "timeout": false,
+    "axi_model_errors": 0,
+    "axi_adapter_error": false,
+    "axi": {
+     "AR": 6917,
+     "R_beats": 55336,
+     "AW": 4637,
+     "W_beats": 37096,
+     "B": 4637
+    },
+    "bursts": {
+     "SP_AR": [
+      1184,
+      608,
+      66,
+      2
+     ],
+     "SP_AW": [
+      544,
+      320,
+      0,
+      0
+     ],
+     "D_AR": 3862,
+     "D_AW": 3773,
+     "I_AR": 1195,
+     "D_AR_run": 91,
+     "D_AW_run": 2
+    },
+    "tb_image_lines": 3771,
+    "verilator_walltime_s": 49.148,
+    "docker_rc": 0,
+    "docker_wall_seconds": 50,
+    "args": "+ranges=/rr/inputs/vit_micro.ranges +timeout=20000000",
+    "image": "verilator/verilator:v5.028",
+    "tree": "atalla-mem4m"
+   },
+   "sim_default_cycles": 142085,
+   "sim_axi_lat1_cycles": 133971,
+   "sim_default_log": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/sim/vit_micro__a7f2209__default.log",
+   "sim_axi_lat1_log": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/sim/vit_micro__a7f2209__axi_lat1.log",
+   "sim_report": {
+    "packets": 22046,
+    "icache_bytes": 76096,
+    "dcache_bytes": 5888,
+    "scpad0_bytes": 110592,
+    "scpad1_bytes": 59392,
+    "scpad2_bytes": 4224,
+    "scpad3_bytes": 128,
+    "icache_lines": 1189,
+    "dcache_lines": 92.0
+   },
+   "checks": {
+    "functional_sim_exact": {
+     "pass": false,
+     "summary": "alexnet_small vs functional sim: FAIL (3/24 layers bit-exact)"
+    },
+    "pytorch_tol": {
+     "pass": false,
+     "summary": "alexnet_small vs PyTorch: FAIL (23/24 layers within atol 0.01, rtol 0.03)"
+    },
+    "dump_vs_sim": {
+     "compared_from": "0x80000",
+     "compared_bytes": 192256,
+     "differing_bytes": 16895,
+     "differing_outside_stack": 16885,
+     "first_diffs": [
+      "0x085006 rtl=c8 sim=c7",
+      "0x08500a rtl=ea sim=ec",
+      "0x085010 rtl=ea sim=e8",
+      "0x08501a rtl=fe sim=00",
+      "0x08501b rtl=3e sim=3f",
+      "0x08501e rtl=8c sim=a0",
+      "0x085024 rtl=90 sim=91",
+      "0x085026 rtl=65 sim=67"
+     ],
+     "only_rtl": 0,
+     "only_sim": 0
+    }
+   },
+   "gap_vs_default_pct": 14.9,
+   "gap_vs_axi_lat1_pct": 21.8,
+   "extra_cycles_per_packet_vs_default": 0.958
+  },
+  {
+   "program": "alexnet_small",
+   "kind": "compiler ELF",
+   "input": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/inputs/alexnet_small.hex",
+   "input_sha256": "a1c0a5469006a852438588d33aa0e61dca651b8eca01e8b0fccc993a93adbfa0",
+   "rtl": {
+    "log": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/rtl_logs/alexnet_small.log",
+    "cycles": 6058305,
+    "timeout": false,
+    "axi_model_errors": 0,
+    "axi_adapter_error": false,
+    "axi": {
+     "AR": 69222,
+     "R_beats": 553776,
+     "AW": 10088,
+     "W_beats": 81472,
+     "B": 10088
+    },
+    "bursts": {
+     "SP_AR": [
+      1088,
+      320,
+      1472,
+      46
+     ],
+     "SP_AW": [
+      576,
+      160,
+      0,
+      2115
+     ],
+     "D_AR": 10844,
+     "D_AW": 7237,
+     "I_AR": 55452,
+     "D_AR_run": 3696,
+     "D_AW_run": 89
+    },
+    "tb_image_lines": 7148,
+    "verilator_walltime_s": 1079.54,
+    "docker_rc": 0,
+    "docker_wall_seconds": 1081,
+    "args": "+ranges=/rr/inputs/alexnet_small.ranges +timeout=60000000",
+    "image": "verilator/verilator:v5.028",
+    "tree": "atalla-mem4m"
+   },
+   "sim_default_cycles": 4651265,
+   "sim_axi_lat1_cycles": 4531777,
+   "sim_default_log": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-crosscheck/logs/random__a7f2209__default_dump.log",
+   "sim_axi_lat1_log": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-crosscheck/logs/random__a7f2209__axi_lat1.log",
+   "sim_report": {
+    "packets": 1452612,
+    "icache_bytes": 3360448,
+    "dcache_bytes": 242112,
+    "scpad0_bytes": 106496,
+    "scpad1_bytes": 30720,
+    "scpad2_bytes": 94208,
+    "scpad3_bytes": 19840,
+    "icache_lines": 52507,
+    "dcache_lines": 3783.0
+   },
+   "checks": {
+    "rtl_repo_expected": {
+     "pass": true,
+     "summary": "alexnet_small vs PyTorch: PASS (22/22 layers within atol 0.01, rtol 0.03)"
+    }
+   },
+   "gap_vs_default_pct": 30.3,
+   "gap_vs_axi_lat1_pct": 33.7,
+   "extra_cycles_per_packet_vs_default": 0.969
+  },
+  {
+   "program": "shapes_triangle",
+   "kind": "compiler ELF",
+   "input": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/inputs/shapes_triangle.hex",
+   "input_sha256": "ac3d8884c2becb0ccfc67e4f31c78077b3ccda29d1fcd473077a2b21d0473e3e",
+   "rtl": {
+    "log": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-run/rtl_logs/shapes_triangle.log",
+    "cycles": 9703180,
+    "timeout": false,
+    "axi_model_errors": 0,
+    "axi_adapter_error": false,
+    "axi": {
+     "AR": 79997,
+     "R_beats": 639976,
+     "AW": 21247,
+     "W_beats": 171584,
+     "B": 21247
+    },
+    "bursts": {
+     "SP_AR": [
+      4000,
+      576,
+      1856,
+      46
+     ],
+     "SP_AW": [
+      1696,
+      288,
+      0,
+      6531
+     ],
+     "D_AR": 17955,
+     "D_AW": 12732,
+     "I_AR": 55564,
+     "D_AR_run": 5326,
+     "D_AW_run": 103
+    },
+    "tb_image_lines": 12629,
+    "verilator_walltime_s": 1624.297,
+    "docker_rc": 0,
+    "docker_wall_seconds": 1625,
+    "args": "+ranges=/rr/inputs/shapes_triangle.ranges +timeout=200000000",
+    "image": "verilator/verilator:v5.028",
+    "tree": "atalla-mem4m"
+   },
+   "sim_default_cycles": 7370962,
+   "sim_axi_lat1_cycles": 7238429,
+   "sim_default_log": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-crosscheck/logs/triangle__a7f2209__default.log",
+   "sim_axi_lat1_log": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/rtl-crosscheck/logs/triangle__a7f2209__axi_lat1.log",
+   "sim_report": {
+    "packets": 2304087,
+    "icache_bytes": 3367744,
+    "dcache_bytes": 347328,
+    "scpad0_bytes": 364544,
+    "scpad1_bytes": 55296,
+    "scpad2_bytes": 118784,
+    "scpad3_bytes": 55168,
+    "icache_lines": 52621,
+    "dcache_lines": 5427.0
+   },
+   "checks": {
+    "rtl_repo_expected": {
+     "pass": true,
+     "summary": "alexnet_small vs functional sim: PASS (22/22 layers bit-exact)"
+    }
+   },
+   "gap_vs_default_pct": 31.6,
+   "gap_vs_axi_lat1_pct": 34.1,
+   "extra_cycles_per_packet_vs_default": 1.012
+  }
+ ]
+}

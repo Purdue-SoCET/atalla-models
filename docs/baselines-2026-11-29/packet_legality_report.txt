@@ -1,0 +1,159 @@
+checker: functional_sim/src/misc/packet_checker.py limits sr/vr/mr: 4 4 2
+alexnet_small__compiler-packetizer__20261129-2201: 21 images, 6167 packet rows, 0 violating rows
+     images with violations: 0 of 21
+alexnet_small__scale0.01-chained__20261129-2156: 21 images, 3629 packet rows, 237 violating rows
+     208 x ALU.S slots 2 > 1
+     21 x ALU.S slots 3 > 1
+     8 x ALU.S slots 4 > 1
+     e.g. add.in: packet 0x28: lui.s, muli.s, addi.s, addi.s: ALU.S slots 3 > 1
+     images with violations: 21 of 21
+alexnet_small__sched-auto__20261129-2200: 21 images, 3858 packet rows, 253 violating rows
+     226 x ALU.S slots 2 > 1
+     27 x ALU.S slots 3 > 1
+     e.g. add.in: packet 0x28: lui.s, muli.s, addi.s, addi.s: ALU.S slots 3 > 1
+     images with violations: 21 of 21
+alexnet_small__sched-baseline__20261129-2158: 21 images, 3629 packet rows, 237 violating rows
+     208 x ALU.S slots 2 > 1
+     21 x ALU.S slots 3 > 1
+     8 x ALU.S slots 4 > 1
+     e.g. add.in: packet 0x28: lui.s, muli.s, addi.s, addi.s: ALU.S slots 3 > 1
+     images with violations: 21 of 21
+alexnet_small__sched-double_buffer__20261129-2158: 21 images, 3883 packet rows, 253 violating rows
+     226 x ALU.S slots 2 > 1
+     27 x ALU.S slots 3 > 1
+     e.g. add.in: packet 0x28: lui.s, muli.s, addi.s, addi.s: ALU.S slots 3 > 1
+     images with violations: 21 of 21
+alexnet_small__sched-weight_stationary__20261129-2159: 21 images, 3843 packet rows, 253 violating rows
+     226 x ALU.S slots 2 > 1
+     27 x ALU.S slots 3 > 1
+     e.g. add.in: packet 0x28: lui.s, muli.s, addi.s, addi.s: ALU.S slots 3 > 1
+     images with violations: 21 of 21
+basic__compiler-packetizer__20261129-2201: 10 images, 2535 packet rows, 0 violating rows
+     images with violations: 0 of 10
+basic__sched-auto__20261129-2200: 10 images, 1543 packet rows, 92 violating rows
+     82 x ALU.S slots 2 > 1
+     10 x ALU.S slots 3 > 1
+     e.g. add.in: packet 0x28: lui.s, muli.s, addi.s, addi.s: ALU.S slots 3 > 1
+     images with violations: 10 of 10
+basic__sched-baseline__20261129-2157: 10 images, 1531 packet rows, 95 violating rows
+     82 x ALU.S slots 2 > 1
+     10 x ALU.S slots 3 > 1
+     3 x ALU.S slots 4 > 1
+     e.g. add.in: packet 0x28: lui.s, muli.s, addi.s, addi.s: ALU.S slots 3 > 1
+     images with violations: 10 of 10
+basic__sched-double_buffer__20261129-2158: 10 images, 1543 packet rows, 92 violating rows
+     82 x ALU.S slots 2 > 1
+     10 x ALU.S slots 3 > 1
+     e.g. add.in: packet 0x28: lui.s, muli.s, addi.s, addi.s: ALU.S slots 3 > 1
+     images with violations: 10 of 10
+basic__sched-weight_stationary__20261129-2159: 10 images, 1528 packet rows, 92 violating rows
+     82 x ALU.S slots 2 > 1
+     10 x ALU.S slots 3 > 1
+     e.g. add.in: packet 0x28: lui.s, muli.s, addi.s, addi.s: ALU.S slots 3 > 1
+     images with violations: 10 of 10
+basic__strict-chained__20261129-2155: 10 images, 1531 packet rows, 95 violating rows
+     82 x ALU.S slots 2 > 1
+     10 x ALU.S slots 3 > 1
+     3 x ALU.S slots 4 > 1
+     e.g. add.in: packet 0x28: lui.s, muli.s, addi.s, addi.s: ALU.S slots 3 > 1
+     images with violations: 10 of 10
+gpt2_attn__chained__20261129-2157: 15 images, 2685 packet rows, 163 violating rows
+     141 x ALU.S slots 2 > 1
+     16 x ALU.S slots 3 > 1
+     6 x ALU.S slots 4 > 1
+     e.g. add.in: packet 0x28: lui.s, muli.s, addi.s, addi.s: ALU.S slots 3 > 1
+     images with violations: 15 of 15
+gpt2_attn__compiler-packetizer__20261129-2202: 15 images, 4605 packet rows, 0 violating rows
+     images with violations: 0 of 15
+gpt2_attn__sched-auto__20261129-2201: 15 images, 2709 packet rows, 157 violating rows
+     141 x ALU.S slots 2 > 1
+     16 x ALU.S slots 3 > 1
+     e.g. add.in: packet 0x28: lui.s, muli.s, addi.s, addi.s: ALU.S slots 3 > 1
+     images with violations: 15 of 15
+gpt2_attn__sched-baseline__20261129-2158: 15 images, 2685 packet rows, 163 violating rows
+     141 x ALU.S slots 2 > 1
+     16 x ALU.S slots 3 > 1
+     6 x ALU.S slots 4 > 1
+     e.g. add.in: packet 0x28: lui.s, muli.s, addi.s, addi.s: ALU.S slots 3 > 1
+     images with violations: 15 of 15
+gpt2_attn__sched-double_buffer__20261129-2159: 15 images, 2709 packet rows, 157 violating rows
+     141 x ALU.S slots 2 > 1
+     16 x ALU.S slots 3 > 1
+     e.g. add.in: packet 0x28: lui.s, muli.s, addi.s, addi.s: ALU.S slots 3 > 1
+     images with violations: 15 of 15
+gpt2_attn__sched-weight_stationary__20261129-2200: 15 images, 2679 packet rows, 157 violating rows
+     141 x ALU.S slots 2 > 1
+     16 x ALU.S slots 3 > 1
+     e.g. add.in: packet 0x28: lui.s, muli.s, addi.s, addi.s: ALU.S slots 3 > 1
+     images with violations: 15 of 15
+gpt2_block__chained__20261129-2157: 21 images, 3780 packet rows, 231 violating rows
+     201 x ALU.S slots 2 > 1
+     22 x ALU.S slots 3 > 1
+     8 x ALU.S slots 4 > 1
+     e.g. add.in: packet 0x28: lui.s, muli.s, addi.s, addi.s: ALU.S slots 3 > 1
+     images with violations: 21 of 21
+gpt2_block__compiler-packetizer__20261129-2202: 21 images, 6524 packet rows, 0 violating rows
+     images with violations: 0 of 21
+gpt2_block__gelu-emulator-chained__20261129-2157: 22 images, 4085 packet rows, 267 violating rows
+     236 x ALU.S slots 2 > 1
+     23 x ALU.S slots 3 > 1
+     8 x ALU.S slots 4 > 1
+     e.g. add.in: packet 0x28: lui.s, muli.s, addi.s, addi.s: ALU.S slots 3 > 1
+     images with violations: 22 of 22
+gpt2_block__sched-auto__20261129-2201: 21 images, 3812 packet rows, 223 violating rows
+     201 x ALU.S slots 2 > 1
+     22 x ALU.S slots 3 > 1
+     e.g. add.in: packet 0x28: lui.s, muli.s, addi.s, addi.s: ALU.S slots 3 > 1
+     images with violations: 21 of 21
+gpt2_block__sched-baseline__20261129-2158: 21 images, 3780 packet rows, 231 violating rows
+     201 x ALU.S slots 2 > 1
+     22 x ALU.S slots 3 > 1
+     8 x ALU.S slots 4 > 1
+     e.g. add.in: packet 0x28: lui.s, muli.s, addi.s, addi.s: ALU.S slots 3 > 1
+     images with violations: 21 of 21
+gpt2_block__sched-double_buffer__20261129-2159: 21 images, 3812 packet rows, 223 violating rows
+     201 x ALU.S slots 2 > 1
+     22 x ALU.S slots 3 > 1
+     e.g. add.in: packet 0x28: lui.s, muli.s, addi.s, addi.s: ALU.S slots 3 > 1
+     images with violations: 21 of 21
+gpt2_block__sched-weight_stationary__20261129-2200: 21 images, 3772 packet rows, 223 violating rows
+     201 x ALU.S slots 2 > 1
+     22 x ALU.S slots 3 > 1
+     e.g. add.in: packet 0x28: lui.s, muli.s, addi.s, addi.s: ALU.S slots 3 > 1
+     images with violations: 21 of 21
+gpt2_mlp__chained__20261129-2156: 6 images, 1095 packet rows, 68 violating rows
+     60 x ALU.S slots 2 > 1
+     6 x ALU.S slots 3 > 1
+     2 x ALU.S slots 4 > 1
+     e.g. add.in: packet 0x28: lui.s, muli.s, addi.s, addi.s: ALU.S slots 3 > 1
+     images with violations: 6 of 6
+gpt2_mlp__compiler-packetizer__20261129-2202: 6 images, 1919 packet rows, 0 violating rows
+     images with violations: 0 of 6
+gpt2_mlp__gelu-emulator-chained__20261129-2157: 7 images, 1400 packet rows, 104 violating rows
+     95 x ALU.S slots 2 > 1
+     7 x ALU.S slots 3 > 1
+     2 x ALU.S slots 4 > 1
+     e.g. add.in: packet 0x28: lui.s, muli.s, addi.s, addi.s: ALU.S slots 3 > 1
+     images with violations: 7 of 7
+layernorm_smoke__compiler-packetizer__20261129-2201: 3 images, 1153 packet rows, 0 violating rows
+     images with violations: 0 of 3
+layernorm_smoke__strict-chained__20261129-2156: 3 images, 622 packet rows, 41 violating rows
+     37 x ALU.S slots 2 > 1
+     3 x ALU.S slots 3 > 1
+     1 x ALU.S slots 4 > 1
+     e.g. add.in: packet 0x28: lui.s, muli.s, addi.s, addi.s: ALU.S slots 3 > 1
+     images with violations: 3 of 3
+vit_micro__compiler-packetizer__20261129-2201: 19 images, 5810 packet rows, 0 violating rows
+     images with violations: 0 of 19
+vit_micro__default-sdpa-chained__20261129-2156: 19 images, 3405 packet rows, 205 violating rows
+     179 x ALU.S slots 2 > 1
+     19 x ALU.S slots 3 > 1
+     7 x ALU.S slots 4 > 1
+     e.g. add.in: packet 0x28: lui.s, muli.s, addi.s, addi.s: ALU.S slots 3 > 1
+     images with violations: 19 of 19
+vit_micro__flash-trial-chained__20261129-2156: 20 images, 3669 packet rows, 231 violating rows
+     204 x ALU.S slots 2 > 1
+     20 x ALU.S slots 3 > 1
+     7 x ALU.S slots 4 > 1
+     e.g. add.in: packet 0x28: lui.s, muli.s, addi.s, addi.s: ALU.S slots 3 > 1
+     images with violations: 20 of 20

@@ -1,0 +1,1 @@
+Started 2026-11-29 on atalla-sim a7f2209 (default machine, --limit 80000000). Finished the same day: rc 0, 30,578,230 cycles, wall 19,430 s on a loaded machine. summary.json, perf.json and run.log are in this directory; 20 of 21 nodes pass the strict limits (relu_3 rel_l2 0.0200424).

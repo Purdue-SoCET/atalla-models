@@ -1,0 +1,10 @@
+[system_tb] Loading HEX file: /w/t2_two_ex1_unread.hex
+[system_tb] DRAM init done at 49000
+[system_tb] Image loaded at 8752000; starting the core
+[system_tb] TIMEOUT: no halt/D$ flush after 20001 cycles
+- /work/obj_dir/system_vl/patch/system_tb.sv:197: Verilog $finish
+AXI: 3 AR, 24 R beats, 256 AW, 2048 W beats, 256 B
+AXI bursts by master: SP0-3 AR 0/0/0/0 AW 0/0/0/0, D$ AR 1 AW 256, I$ AR 2
+- S i m u l a t i o n   R e p o r t: Verilator 5.028 2024-08-21
+- Verilator: $finish at 49us; walltime 19.727 s; speed 2.473 us/s
+- Verilator: cpu 19.712 s on 1 threads; alloced 115 MB

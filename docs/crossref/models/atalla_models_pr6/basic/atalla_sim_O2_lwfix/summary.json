@@ -1,0 +1,19 @@
+{
+ "schedule_dir": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/cycles-work/pr6_basic",
+ "opt": "O2",
+ "lwvi_last_first": true,
+ "weight_loops_patched": 3,
+ "rc": 1,
+ "wall_s": 1975.5,
+ "nodes": {},
+ "cycles": null,
+ "first_log_lines": [
+  "assembly written to prog.s",
+  "program image written to prog.in",
+  "graph_schedule.c: no halt after 5000000 cycles (pc 0x675c, asm line 5545)",
+  "at cycle 5000000, fetch pc 0x675c (asm line 5545)",
+  "decode 2 holds the packet at 0x6734 (asm line 5537): add.s x10, x11, x10",
+  "  waiting on x10, which an op in flight still has to write"
+ ],
+ "all_nodes_pass": false
+}

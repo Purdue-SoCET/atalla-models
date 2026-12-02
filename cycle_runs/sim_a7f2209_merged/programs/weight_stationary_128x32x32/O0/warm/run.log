@@ -1,0 +1,49 @@
+/Users/robertzhang/Documents/GitHub/aihw/sem-close/wrapup/cycle_runs/sim_a7f2209_merged/programs/weight_stationary_128x32x32/O0/prog.in: 28646 cycles (4.6 s)
+machine: atalla-0x01: MEISSA, 16 lanes, 16 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-row scratchpad order
+
+28646 cycles
+
+where the cycles went:
+  frontend:refill           12704   44.3%
+  issue                      5382   18.8%
+  stall:hazard:scalar_load     4381   15.3%
+  stall:hazard:sdma          2177    7.6%
+  stall:scpad_order          1744    6.1%
+  stall:hazard:scalar_alu     1259    4.4%
+  stall:hazard:branch         418    1.5%
+  stall:regfile               294    1.0%
+  halt:drain                  255    0.9%
+  stall:hazard:scalar_muldiv       20    0.1%
+  stall:ex5                    10    0.0%
+  stall:ex1                     2    0.0%
+
+issue: 5382 packets (0.188/cycle), 5666 ops (0.198/cycle), slots 26.3% full
+instruction mix: scalar_alu 2023, scalar_load 1401, vreg_load 704, vreg_store 544, branch 319, scalar_store 225, convert 128, gemm 128, vector_lane 128, weight_load 32, scalar_muldiv 20, sdma_load 9, sdma_store 4, halt 1
+
+unit busy:
+  gsau               4992   17.4%
+  lsu                4900   17.1%
+  dcache             4382   15.3%
+  array              4096   14.3%
+  dram_channel       3392   11.8%
+  vlsu3              2944   10.3%
+  sdma0              2600    9.1%
+  sdma1              1920    6.7%
+  vlsu1              1280    4.5%
+  vlsu0              1024    3.6%
+  lanes               256    0.9%
+  ex2                 128    0.4%
+  ex4                  40    0.1%
+
+DRAM: 27136 bytes in 3392 bursts, 0.95 B/cycle of 8 peak, channel busy 11.8%
+  dcache       64 bursts      512 bytes  waited 0 cycles
+  scpad0     2048 bursts    16384 bytes  waited 1408 cycles
+  scpad1     1280 bursts    10240 bytes  waited 480 cycles
+
+work: 266240 FLOPs (lanes 4096, array 262144), 9.3 FLOP/cycle, array MAC use 0.45%
+arithmetic intensity: 9.81 FLOP/DRAM byte
+
+performance report written to perf.json
+dependency check: nothing found
+output 0x6000 (bf16): shape 128x32, min -4.438, max 4.469, mean 0.03336: [1.602, -0.7461, -0.4277, 0.3574, 0.5859, -0.9883, ...]
+  saved to C_cycle.npy

@@ -1,0 +1,191 @@
+{
+  "model": "alexnet_small",
+  "seed": 42,
+  "scale": 0.01,
+  "backend": "cycle-accurate",
+  "cycles": 4772253,
+  "packets": null,
+  "status": 0,
+  "elf_sha256": "1d56f6d49edecb880f2b8b8dae023d57e2118bf43193f18fd98c577aaedd0a92",
+  "atol": 0.01,
+  "rtol": 0.03,
+  "passed": true,
+  "results": [
+    {
+      "node": "conv2d",
+      "operation": "conv2d",
+      "passed": true,
+      "cosine_similarity": 0.999996467741818,
+      "max_abs": 0.0078125,
+      "mean_abs": 0.0006023570895195007
+    },
+    {
+      "node": "relu",
+      "operation": "relu",
+      "passed": true,
+      "cosine_similarity": 0.9999959625878224,
+      "max_abs": 0.0078125,
+      "mean_abs": 0.000253237783908844
+    },
+    {
+      "node": "pool",
+      "operation": "max_pool2d",
+      "passed": true,
+      "cosine_similarity": 0.999996097343776,
+      "max_abs": 0.0078125,
+      "mean_abs": 0.0006351470947265625
+    },
+    {
+      "node": "conv2d_1",
+      "operation": "conv2d",
+      "passed": true,
+      "cosine_similarity": 0.9999933230417363,
+      "max_abs": 0.00390625,
+      "mean_abs": 0.0008659064769744873
+    },
+    {
+      "node": "relu_1",
+      "operation": "relu",
+      "passed": true,
+      "cosine_similarity": 0.9999936528175843,
+      "max_abs": 0.00390625,
+      "mean_abs": 0.0008074939250946045
+    },
+    {
+      "node": "pool_1",
+      "operation": "max_pool2d",
+      "passed": true,
+      "cosine_similarity": 0.9999945011557552,
+      "max_abs": 0.00390625,
+      "mean_abs": 0.001129150390625
+    },
+    {
+      "node": "conv2d_2",
+      "operation": "conv2d",
+      "passed": true,
+      "cosine_similarity": 0.9999867817221588,
+      "max_abs": 0.00390625,
+      "mean_abs": 0.0008411407470703125
+    },
+    {
+      "node": "relu_2",
+      "operation": "relu",
+      "passed": true,
+      "cosine_similarity": 0.9999866756435853,
+      "max_abs": 0.00390625,
+      "mean_abs": 0.0004949569702148438
+    },
+    {
+      "node": "conv2d_3",
+      "operation": "conv2d",
+      "passed": true,
+      "cosine_similarity": 0.9999939935603024,
+      "max_abs": 0.001953125,
+      "mean_abs": 0.0004826486110687256
+    },
+    {
+      "node": "relu_3",
+      "operation": "relu",
+      "passed": true,
+      "cosine_similarity": 0.9998370565090551,
+      "max_abs": 0.0013427734375,
+      "mean_abs": 5.078315734863281e-05
+    },
+    {
+      "node": "conv2d_4",
+      "operation": "conv2d",
+      "passed": true,
+      "cosine_similarity": 0.9999988618168821,
+      "max_abs": 0.0009765625,
+      "mean_abs": 8.7738037109375e-05
+    },
+    {
+      "node": "relu_4",
+      "operation": "relu",
+      "passed": true,
+      "cosine_similarity": 0.9999988618168821,
+      "max_abs": 0.0009765625,
+      "mean_abs": 8.7738037109375e-05
+    },
+    {
+      "node": "pool_2",
+      "operation": "max_pool2d",
+      "passed": true,
+      "cosine_similarity": 0.9999989486981175,
+      "max_abs": 0.0009765625,
+      "mean_abs": 9.918212890625e-05
+    },
+    {
+      "node": "flatten",
+      "operation": "flatten",
+      "passed": true,
+      "cosine_similarity": 0.9999989486981175,
+      "max_abs": 0.0009765625,
+      "mean_abs": 9.918212890625e-05
+    },
+    {
+      "node": "matmul",
+      "operation": "matmul",
+      "passed": true,
+      "cosine_similarity": 0.9999962617463496,
+      "max_abs": 0.0009765625,
+      "mean_abs": 0.00011444091796875
+    },
+    {
+      "node": "add",
+      "operation": "add",
+      "passed": true,
+      "cosine_similarity": 0.9999978059673919,
+      "max_abs": 0.0009765625,
+      "mean_abs": 0.0001129150390625
+    },
+    {
+      "node": "relu_5",
+      "operation": "relu",
+      "passed": true,
+      "cosine_similarity": 0.999995696283245,
+      "max_abs": 0.0009765625,
+      "mean_abs": 7.9345703125e-05
+    },
+    {
+      "node": "matmul_1",
+      "operation": "matmul",
+      "passed": true,
+      "cosine_similarity": 0.9999937522718158,
+      "max_abs": 0.00048828125,
+      "mean_abs": 0.000140380859375
+    },
+    {
+      "node": "add_1",
+      "operation": "add",
+      "passed": true,
+      "cosine_similarity": 0.9999974088293202,
+      "max_abs": 0.0009765625,
+      "mean_abs": 0.00012054443359375
+    },
+    {
+      "node": "relu_6",
+      "operation": "relu",
+      "passed": true,
+      "cosine_similarity": 0.9999979010294637,
+      "max_abs": 0.0009765625,
+      "mean_abs": 3.814697265625e-05
+    },
+    {
+      "node": "matmul_2",
+      "operation": "matmul",
+      "passed": true,
+      "cosine_similarity": 0.9999940756668819,
+      "max_abs": 0.00048828125,
+      "mean_abs": 0.000140380859375
+    },
+    {
+      "node": "add_2",
+      "operation": "add",
+      "passed": true,
+      "cosine_similarity": 0.9999991719650553,
+      "max_abs": 0.00048828125,
+      "mean_abs": 4.8828125e-05
+    }
+  ]
+}

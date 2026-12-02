@@ -1,0 +1,56 @@
+~/Documents/GitHub/aihw/sem-close/rtl-run/inputs/gpt2_attn.elf: 79789 cycles (13.9 s)
+machine: atalla-0x01: MEISSA, 16 lanes, 16 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-row scratchpad order
+
+79789 cycles
+
+where the cycles went:
+  frontend:refill           28734   36.0%
+  stall:hazard:sdma         13195   16.5%
+  issue                     10604   13.3%
+  stall:regfile              9357   11.7%
+  frontend:icache            6966    8.7%
+  stall:hazard:scalar_alu     3501    4.4%
+  stall:hazard:vector_reduce     1860    2.3%
+  stall:hazard:branch        1518    1.9%
+  stall:hazard:scalar_load     1421    1.8%
+  stall:hazard:scalar_bf16      837    1.0%
+  stall:hazard:move           501    0.6%
+  stall:hazard:scalar_muldiv      415    0.5%
+  stall:hazard:vector_lane      372    0.5%
+  halt:drain                  281    0.4%
+  stall:ex5                   196    0.2%
+  stall:ex4                    31    0.0%
+
+issue: 10604 packets (0.133/cycle), 11617 ops (0.146/cycle), slots 27.4% full
+instruction mix: scalar_alu 3574, branch 2404, convert 1125, vector_lane 1125, vreg_load 1061, scalar_load 571, vreg_store 544, scalar_muldiv 231, weight_load 224, gemm 224, scalar_bf16 162, scalar_store 133, vector_reduce 128, move 64, sdma_load 32, sdma_store 14, halt 1
+
+unit busy:
+  dram_channel      17112   21.4%
+  sdma0              9596   12.0%
+  gsau               8736   10.9%
+  array              7168    9.0%
+  lanes              6890    8.6%
+  sdma1              5637    7.1%
+  vlsu0              4616    5.8%
+  lsu                3195    4.0%
+  dcache             3181    4.0%
+  vlsu1              3088    3.9%
+  ex2                2588    3.2%
+  sdma2               783    1.0%
+  vlsu2               776    1.0%
+  ex4                 455    0.6%
+  ex3                  65    0.1%
+  sdma3                12    0.0%
+  vlsu3                 8    0.0%
+
+DRAM: 136896 bytes in 17112 bursts, 1.72 B/cycle of 8 peak, channel busy 21.4%
+  icache     5464 bursts    43712 bytes  waited 414 cycles
+  dcache      368 bursts     2944 bytes  waited 173 cycles
+  scpad0     6656 bursts    53248 bytes  waited 4614 cycles
+  scpad1     4096 bursts    32768 bytes  waited 2823 cycles
+  scpad2      520 bursts     4160 bytes  waited 200 cycles
+  scpad3        8 bursts       64 bytes  waited 3 cycles
+
+work: 498848 FLOPs (lanes 40096, array 458752), 6.3 FLOP/cycle, array MAC use 0.28%
+arithmetic intensity: 3.64 FLOP/DRAM byte
+

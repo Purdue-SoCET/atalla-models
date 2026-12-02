@@ -1,0 +1,51 @@
+assembly written to <programs>/weight_stationary_32x32x128/O2/prog.s
+program image written to <programs>/weight_stationary_32x32x128/O2/prog.in
+<programs>/weight_stationary_32x32x128/gemm.c: 19868 cycles (8.1 s)
+machine: atalla-0x01: MEISSA, 16 lanes, 16 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-row scratchpad order
+
+19868 cycles
+
+where the cycles went:
+  frontend:refill            9658   48.6%
+  stall:hazard:sdma          5603   28.2%
+  issue                      1908    9.6%
+  stall:hazard:branch         770    3.9%
+  frontend:icache             763    3.8%
+  stall:hazard:scalar_alu      478    2.4%
+  stall:regfile               425    2.1%
+  stall:hazard:scalar_load      140    0.7%
+  halt:drain                  114    0.6%
+  stall:ex1                     6    0.0%
+  stall:ex4                     3    0.0%
+
+issue: 1908 packets (0.096/cycle), 2111 ops (0.106/cycle), slots 27.7% full
+instruction mix: scalar_alu 558, branch 442, vreg_load 384, weight_load 128, convert 128, gemm 128, vector_lane 128, vreg_store 128, scalar_load 38, scalar_store 23, sdma_load 12, scalar_muldiv 9, sdma_store 4, halt 1
+
+unit busy:
+  gsau               4992   25.1%
+  dram_channel       4704   23.7%
+  array              4096   20.6%
+  sdma1              3097   15.6%
+  sdma0              2610   13.1%
+  vlsu1              2048   10.3%
+  vlsu0              1024    5.2%
+  dcache              407    2.0%
+  lsu                 292    1.5%
+  lanes               256    1.3%
+  ex2                 128    0.6%
+  ex4                  19    0.1%
+
+DRAM: 37632 bytes in 4704 bursts, 1.89 B/cycle of 8 peak, channel busy 23.7%
+  icache      576 bursts     4608 bytes  waited 27 cycles
+  dcache       32 bursts      256 bytes  waited 8 cycles
+  scpad0     2048 bursts    16384 bytes  waited 1428 cycles
+  scpad1     2048 bursts    16384 bytes  waited 805 cycles
+
+work: 266240 FLOPs (lanes 4096, array 262144), 13.4 FLOP/cycle, array MAC use 0.64%
+arithmetic intensity: 7.07 FLOP/DRAM byte
+
+performance report written to perf.json
+reference result: not checked -- no reference for gemm in the compiler's harness
+dependency check: nothing found
+output 0x7000 (bf16): shape 32x32, min 0, max 0, mean 0: [0, 0, 0, 0, 0, 0, ...]
+  saved to C_cycle.npy

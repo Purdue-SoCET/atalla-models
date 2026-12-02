@@ -1,0 +1,227 @@
+{
+  "schema_version": 2,
+  "kernel_revision": "1d5daab9298927bc1ac426e98f957462cf431ab7",
+  "tile_layout": "canonical padded 32x32 BF16 tiles, or descriptor-tagged prepacked constant GEMM streams",
+  "library_root": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/elf-transformers/atalla-inference/atalla-kernels",
+  "compiler_root": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/elf-transformers/atalla-inference/aihw-ppci-compiler",
+  "source_policy": "one shared library implementation per operation; graph nodes carry descriptors",
+  "library_sources": [
+    "add.c",
+    "gelu_tanh.c",
+    "gemm.c",
+    "layernorm.c"
+  ],
+  "bindings": [
+    {
+      "node": "layer_norm",
+      "operation": "layernorm",
+      "abi_symbol": "layernorm_kernel",
+      "input_shapes": [
+        [
+          32,
+          32
+        ],
+        [
+          32
+        ],
+        [
+          32
+        ]
+      ],
+      "output_shape": [
+        32,
+        32
+      ],
+      "library_source": "layernorm.c",
+      "validation_reference": "aihw-ppci-compiler/test_validation_kernels/layernorm.c",
+      "implemented": true,
+      "shape_compatible": true,
+      "layout_compatible": true,
+      "parameters_compatible": true,
+      "storage_compatible": true,
+      "supports": "normalization over the last dimension only, width <= 32, elementwise affine rank-1 weight and bias, any leading tile grid"
+    },
+    {
+      "node": "matmul",
+      "operation": "matmul",
+      "abi_symbol": "matmul_kernel",
+      "input_shapes": [
+        [
+          32,
+          32
+        ],
+        [
+          32,
+          128
+        ]
+      ],
+      "output_shape": [
+        32,
+        128
+      ],
+      "library_source": "gemm.c",
+      "validation_reference": "aihw-ppci-compiler/test_validation_kernels/gemm_tiled_pipelined.c",
+      "implemented": true,
+      "shape_compatible": true,
+      "layout_compatible": true,
+      "parameters_compatible": true,
+      "storage_compatible": true,
+      "supports": "rank-2 BF16 input and output, constant RHS packed in storage_layout 1"
+    },
+    {
+      "node": "add_1",
+      "operation": "add",
+      "abi_symbol": "add_kernel",
+      "input_shapes": [
+        [
+          32,
+          128
+        ],
+        [
+          128
+        ]
+      ],
+      "output_shape": [
+        32,
+        128
+      ],
+      "library_source": "add.c",
+      "validation_reference": null,
+      "implemented": true,
+      "shape_compatible": true,
+      "layout_compatible": true,
+      "parameters_compatible": true,
+      "storage_compatible": true,
+      "supports": "equal-shaped tensors, or same-shaped lhs/output plus a rank-1 trailing-dimension rhs broadcast"
+    },
+    {
+      "node": "gelu",
+      "operation": "gelu",
+      "abi_symbol": "gelu_kernel",
+      "input_shapes": [
+        [
+          32,
+          128
+        ]
+      ],
+      "output_shape": [
+        32,
+        128
+      ],
+      "library_source": "gelu_tanh.c",
+      "validation_reference": null,
+      "implemented": true,
+      "shape_compatible": true,
+      "layout_compatible": true,
+      "parameters_compatible": true,
+      "storage_compatible": true,
+      "supports": "tanh-form GELU (approximate='tanh'), same input/output shape and tile grid; vector core only (EXP + Newton reciprocal)"
+    },
+    {
+      "node": "matmul_1",
+      "operation": "matmul",
+      "abi_symbol": "matmul_kernel",
+      "input_shapes": [
+        [
+          32,
+          128
+        ],
+        [
+          128,
+          32
+        ]
+      ],
+      "output_shape": [
+        32,
+        32
+      ],
+      "library_source": "gemm.c",
+      "validation_reference": "aihw-ppci-compiler/test_validation_kernels/gemm_tiled_pipelined.c",
+      "implemented": true,
+      "shape_compatible": true,
+      "layout_compatible": true,
+      "parameters_compatible": true,
+      "storage_compatible": true,
+      "supports": "rank-2 BF16 input and output, constant RHS packed in storage_layout 1"
+    },
+    {
+      "node": "add_2",
+      "operation": "add",
+      "abi_symbol": "add_kernel",
+      "input_shapes": [
+        [
+          32,
+          32
+        ],
+        [
+          32
+        ]
+      ],
+      "output_shape": [
+        32,
+        32
+      ],
+      "library_source": "add.c",
+      "validation_reference": null,
+      "implemented": true,
+      "shape_compatible": true,
+      "layout_compatible": true,
+      "parameters_compatible": true,
+      "storage_compatible": true,
+      "supports": "equal-shaped tensors, or same-shaped lhs/output plus a rank-1 trailing-dimension rhs broadcast"
+    },
+    {
+      "node": "add",
+      "operation": "add",
+      "abi_symbol": "add_kernel",
+      "input_shapes": [
+        [
+          32,
+          32
+        ],
+        [
+          32,
+          32
+        ]
+      ],
+      "output_shape": [
+        32,
+        32
+      ],
+      "library_source": "add.c",
+      "validation_reference": null,
+      "implemented": true,
+      "shape_compatible": true,
+      "layout_compatible": true,
+      "parameters_compatible": true,
+      "storage_compatible": true,
+      "supports": "equal-shaped tensors, or same-shaped lhs/output plus a rank-1 trailing-dimension rhs broadcast"
+    }
+  ],
+  "unsupported": [],
+  "kernel_coverage": true,
+  "linkable": true,
+  "link_blocker": null,
+  "elf": "/private/tmp/claude-501/-Users-robertzhang-Documents-GitHub-aihw-atalla-models/43002a6e-c4c9-42dc-946d-da035146a080/scratchpad/per_model_cycles/work/gpt2_mlp/build/output.elf",
+  "dram_base": 524288,
+  "dram_bytes": 81920,
+  "entry": "main",
+  "linked_sources": [
+    "/private/tmp/claude-501/-Users-robertzhang-Documents-GitHub-aihw-atalla-models/43002a6e-c4c9-42dc-946d-da035146a080/scratchpad/per_model_cycles/work/gpt2_mlp/build/graph_dram.o",
+    "/private/tmp/claude-501/-Users-robertzhang-Documents-GitHub-aihw-atalla-models/43002a6e-c4c9-42dc-946d-da035146a080/scratchpad/per_model_cycles/work/gpt2_mlp/build/graph_schedule.o",
+    "/private/tmp/claude-501/-Users-robertzhang-Documents-GitHub-aihw-atalla-models/43002a6e-c4c9-42dc-946d-da035146a080/scratchpad/per_model_cycles/work/gpt2_mlp/build/graph_entry.o",
+    "/private/tmp/claude-501/-Users-robertzhang-Documents-GitHub-aihw-atalla-models/43002a6e-c4c9-42dc-946d-da035146a080/scratchpad/per_model_cycles/work/gpt2_mlp/build/add.o",
+    "/private/tmp/claude-501/-Users-robertzhang-Documents-GitHub-aihw-atalla-models/43002a6e-c4c9-42dc-946d-da035146a080/scratchpad/per_model_cycles/work/gpt2_mlp/build/gelu_tanh.o",
+    "/private/tmp/claude-501/-Users-robertzhang-Documents-GitHub-aihw-atalla-models/43002a6e-c4c9-42dc-946d-da035146a080/scratchpad/per_model_cycles/work/gpt2_mlp/build/gemm.o",
+    "/private/tmp/claude-501/-Users-robertzhang-Documents-GitHub-aihw-atalla-models/43002a6e-c4c9-42dc-946d-da035146a080/scratchpad/per_model_cycles/work/gpt2_mlp/build/layernorm.o"
+  ],
+  "numerical_validation": {
+    "backend": "cycle-accurate",
+    "passed": true,
+    "cycles": 93953,
+    "packets": null,
+    "atol": 0.01,
+    "rtol": 0.03,
+    "elf_sha256": "ea74b4ce3250116fda28bd8493c1c43a13a214ed9ff383d57033e694c9ab7cbb"
+  }
+}

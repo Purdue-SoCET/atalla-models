@@ -1,0 +1,665 @@
+{
+  "schema_version": 2,
+  "kernel_revision": "760e3893d68c3d53bf95a8cfbe9d6f0181ec764d",
+  "tile_layout": "canonical padded 32x32 BF16 tiles, or descriptor-tagged prepacked constant GEMM streams",
+  "library_root": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/stack/atalla-inference/atalla-kernels",
+  "compiler_root": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/stack/atalla-inference/aihw-ppci-compiler",
+  "source_policy": "one shared library implementation per operation; graph nodes carry descriptors",
+  "library_sources": [
+    "add.c",
+    "conv_2d_nchw_fchw.c",
+    "gemm.c",
+    "graph_tiles.c",
+    "layout.c",
+    "pooling_nchw_max.c",
+    "relu.c"
+  ],
+  "bindings": [
+    {
+      "node": "conv2d",
+      "operation": "conv2d",
+      "abi_symbol": "conv_kernel",
+      "input_shapes": [
+        [
+          1,
+          3,
+          32,
+          32
+        ],
+        [
+          2,
+          3,
+          3,
+          3
+        ],
+        [
+          2
+        ]
+      ],
+      "output_shape": [
+        1,
+        2,
+        32,
+        32
+      ],
+      "library_source": "conv_2d_nchw_fchw.c",
+      "validation_reference": "aihw-ppci-compiler/test_validation_kernels/conv_pipelined.c",
+      "implemented": true,
+      "shape_compatible": true,
+      "layout_compatible": true,
+      "parameters_compatible": true,
+      "storage_compatible": true,
+      "supports": "rank-4 NCHW input/output, constant grouped weights packed in storage_layout 2; grouped bias requires channels per group divisible by 32"
+    },
+    {
+      "node": "relu",
+      "operation": "relu",
+      "abi_symbol": "relu_kernel",
+      "input_shapes": [
+        [
+          1,
+          2,
+          32,
+          32
+        ]
+      ],
+      "output_shape": [
+        1,
+        2,
+        32,
+        32
+      ],
+      "library_source": "relu.c",
+      "validation_reference": null,
+      "implemented": true,
+      "shape_compatible": true,
+      "layout_compatible": true,
+      "parameters_compatible": true,
+      "storage_compatible": true,
+      "supports": "same input/output shape and tile grid"
+    },
+    {
+      "node": "pool",
+      "operation": "max_pool2d",
+      "abi_symbol": "maxpool_kernel",
+      "input_shapes": [
+        [
+          1,
+          2,
+          32,
+          32
+        ]
+      ],
+      "output_shape": [
+        1,
+        2,
+        16,
+        16
+      ],
+      "library_source": "pooling_nchw_max.c",
+      "validation_reference": "aihw-ppci-compiler/test_validation_kernels/maxpool_2x2.c",
+      "implemented": true,
+      "shape_compatible": true,
+      "layout_compatible": true,
+      "parameters_compatible": true,
+      "storage_compatible": true,
+      "supports": "rank-4 NCHW BF16 max pooling, unit dilation, no ceil mode"
+    },
+    {
+      "node": "conv2d_1",
+      "operation": "conv2d",
+      "abi_symbol": "conv_kernel",
+      "input_shapes": [
+        [
+          1,
+          2,
+          16,
+          16
+        ],
+        [
+          6,
+          2,
+          3,
+          3
+        ],
+        [
+          6
+        ]
+      ],
+      "output_shape": [
+        1,
+        6,
+        16,
+        16
+      ],
+      "library_source": "conv_2d_nchw_fchw.c",
+      "validation_reference": "aihw-ppci-compiler/test_validation_kernels/conv_pipelined.c",
+      "implemented": true,
+      "shape_compatible": true,
+      "layout_compatible": true,
+      "parameters_compatible": true,
+      "storage_compatible": true,
+      "supports": "rank-4 NCHW input/output, constant grouped weights packed in storage_layout 2; grouped bias requires channels per group divisible by 32"
+    },
+    {
+      "node": "relu_1",
+      "operation": "relu",
+      "abi_symbol": "relu_kernel",
+      "input_shapes": [
+        [
+          1,
+          6,
+          16,
+          16
+        ]
+      ],
+      "output_shape": [
+        1,
+        6,
+        16,
+        16
+      ],
+      "library_source": "relu.c",
+      "validation_reference": null,
+      "implemented": true,
+      "shape_compatible": true,
+      "layout_compatible": true,
+      "parameters_compatible": true,
+      "storage_compatible": true,
+      "supports": "same input/output shape and tile grid"
+    },
+    {
+      "node": "pool_1",
+      "operation": "max_pool2d",
+      "abi_symbol": "maxpool_kernel",
+      "input_shapes": [
+        [
+          1,
+          6,
+          16,
+          16
+        ]
+      ],
+      "output_shape": [
+        1,
+        6,
+        8,
+        8
+      ],
+      "library_source": "pooling_nchw_max.c",
+      "validation_reference": "aihw-ppci-compiler/test_validation_kernels/maxpool_2x2.c",
+      "implemented": true,
+      "shape_compatible": true,
+      "layout_compatible": true,
+      "parameters_compatible": true,
+      "storage_compatible": true,
+      "supports": "rank-4 NCHW BF16 max pooling, unit dilation, no ceil mode"
+    },
+    {
+      "node": "conv2d_2",
+      "operation": "conv2d",
+      "abi_symbol": "conv_kernel",
+      "input_shapes": [
+        [
+          1,
+          6,
+          8,
+          8
+        ],
+        [
+          12,
+          6,
+          3,
+          3
+        ],
+        [
+          12
+        ]
+      ],
+      "output_shape": [
+        1,
+        12,
+        8,
+        8
+      ],
+      "library_source": "conv_2d_nchw_fchw.c",
+      "validation_reference": "aihw-ppci-compiler/test_validation_kernels/conv_pipelined.c",
+      "implemented": true,
+      "shape_compatible": true,
+      "layout_compatible": true,
+      "parameters_compatible": true,
+      "storage_compatible": true,
+      "supports": "rank-4 NCHW input/output, constant grouped weights packed in storage_layout 2; grouped bias requires channels per group divisible by 32"
+    },
+    {
+      "node": "relu_2",
+      "operation": "relu",
+      "abi_symbol": "relu_kernel",
+      "input_shapes": [
+        [
+          1,
+          12,
+          8,
+          8
+        ]
+      ],
+      "output_shape": [
+        1,
+        12,
+        8,
+        8
+      ],
+      "library_source": "relu.c",
+      "validation_reference": null,
+      "implemented": true,
+      "shape_compatible": true,
+      "layout_compatible": true,
+      "parameters_compatible": true,
+      "storage_compatible": true,
+      "supports": "same input/output shape and tile grid"
+    },
+    {
+      "node": "conv2d_3",
+      "operation": "conv2d",
+      "abi_symbol": "conv_kernel",
+      "input_shapes": [
+        [
+          1,
+          12,
+          8,
+          8
+        ],
+        [
+          8,
+          12,
+          3,
+          3
+        ],
+        [
+          8
+        ]
+      ],
+      "output_shape": [
+        1,
+        8,
+        8,
+        8
+      ],
+      "library_source": "conv_2d_nchw_fchw.c",
+      "validation_reference": "aihw-ppci-compiler/test_validation_kernels/conv_pipelined.c",
+      "implemented": true,
+      "shape_compatible": true,
+      "layout_compatible": true,
+      "parameters_compatible": true,
+      "storage_compatible": true,
+      "supports": "rank-4 NCHW input/output, constant grouped weights packed in storage_layout 2; grouped bias requires channels per group divisible by 32"
+    },
+    {
+      "node": "relu_3",
+      "operation": "relu",
+      "abi_symbol": "relu_kernel",
+      "input_shapes": [
+        [
+          1,
+          8,
+          8,
+          8
+        ]
+      ],
+      "output_shape": [
+        1,
+        8,
+        8,
+        8
+      ],
+      "library_source": "relu.c",
+      "validation_reference": null,
+      "implemented": true,
+      "shape_compatible": true,
+      "layout_compatible": true,
+      "parameters_compatible": true,
+      "storage_compatible": true,
+      "supports": "same input/output shape and tile grid"
+    },
+    {
+      "node": "conv2d_4",
+      "operation": "conv2d",
+      "abi_symbol": "conv_kernel",
+      "input_shapes": [
+        [
+          1,
+          8,
+          8,
+          8
+        ],
+        [
+          8,
+          8,
+          3,
+          3
+        ],
+        [
+          8
+        ]
+      ],
+      "output_shape": [
+        1,
+        8,
+        8,
+        8
+      ],
+      "library_source": "conv_2d_nchw_fchw.c",
+      "validation_reference": "aihw-ppci-compiler/test_validation_kernels/conv_pipelined.c",
+      "implemented": true,
+      "shape_compatible": true,
+      "layout_compatible": true,
+      "parameters_compatible": true,
+      "storage_compatible": true,
+      "supports": "rank-4 NCHW input/output, constant grouped weights packed in storage_layout 2; grouped bias requires channels per group divisible by 32"
+    },
+    {
+      "node": "relu_4",
+      "operation": "relu",
+      "abi_symbol": "relu_kernel",
+      "input_shapes": [
+        [
+          1,
+          8,
+          8,
+          8
+        ]
+      ],
+      "output_shape": [
+        1,
+        8,
+        8,
+        8
+      ],
+      "library_source": "relu.c",
+      "validation_reference": null,
+      "implemented": true,
+      "shape_compatible": true,
+      "layout_compatible": true,
+      "parameters_compatible": true,
+      "storage_compatible": true,
+      "supports": "same input/output shape and tile grid"
+    },
+    {
+      "node": "pool_2",
+      "operation": "max_pool2d",
+      "abi_symbol": "maxpool_kernel",
+      "input_shapes": [
+        [
+          1,
+          8,
+          8,
+          8
+        ]
+      ],
+      "output_shape": [
+        1,
+        8,
+        4,
+        4
+      ],
+      "library_source": "pooling_nchw_max.c",
+      "validation_reference": "aihw-ppci-compiler/test_validation_kernels/maxpool_2x2.c",
+      "implemented": true,
+      "shape_compatible": true,
+      "layout_compatible": true,
+      "parameters_compatible": true,
+      "storage_compatible": true,
+      "supports": "rank-4 NCHW BF16 max pooling, unit dilation, no ceil mode"
+    },
+    {
+      "node": "flatten",
+      "operation": "flatten",
+      "abi_symbol": "flatten_kernel",
+      "input_shapes": [
+        [
+          1,
+          8,
+          4,
+          4
+        ]
+      ],
+      "output_shape": [
+        1,
+        128
+      ],
+      "library_source": "layout.c",
+      "validation_reference": null,
+      "implemented": true,
+      "shape_compatible": true,
+      "layout_compatible": true,
+      "parameters_compatible": true,
+      "storage_compatible": true,
+      "supports": "rank-4 NCHW to rank-2 flatten from dimension 1"
+    },
+    {
+      "node": "matmul",
+      "operation": "matmul",
+      "abi_symbol": "matmul_kernel",
+      "input_shapes": [
+        [
+          1,
+          128
+        ],
+        [
+          128,
+          128
+        ]
+      ],
+      "output_shape": [
+        1,
+        128
+      ],
+      "library_source": "gemm.c",
+      "validation_reference": "aihw-ppci-compiler/test_validation_kernels/gemm_tiled_pipelined.c",
+      "implemented": true,
+      "shape_compatible": true,
+      "layout_compatible": true,
+      "parameters_compatible": true,
+      "storage_compatible": true,
+      "supports": "rank-2 BF16 input and output, constant RHS packed in storage_layout 1"
+    },
+    {
+      "node": "add",
+      "operation": "add",
+      "abi_symbol": "add_kernel",
+      "input_shapes": [
+        [
+          1,
+          128
+        ],
+        [
+          128
+        ]
+      ],
+      "output_shape": [
+        1,
+        128
+      ],
+      "library_source": "add.c",
+      "validation_reference": null,
+      "implemented": true,
+      "shape_compatible": true,
+      "layout_compatible": true,
+      "parameters_compatible": true,
+      "storage_compatible": true,
+      "supports": "equal-shaped tensors, or same-shaped lhs/output plus a rank-1 trailing-dimension rhs broadcast"
+    },
+    {
+      "node": "relu_5",
+      "operation": "relu",
+      "abi_symbol": "relu_kernel",
+      "input_shapes": [
+        [
+          1,
+          128
+        ]
+      ],
+      "output_shape": [
+        1,
+        128
+      ],
+      "library_source": "relu.c",
+      "validation_reference": null,
+      "implemented": true,
+      "shape_compatible": true,
+      "layout_compatible": true,
+      "parameters_compatible": true,
+      "storage_compatible": true,
+      "supports": "same input/output shape and tile grid"
+    },
+    {
+      "node": "matmul_1",
+      "operation": "matmul",
+      "abi_symbol": "matmul_kernel",
+      "input_shapes": [
+        [
+          1,
+          128
+        ],
+        [
+          128,
+          128
+        ]
+      ],
+      "output_shape": [
+        1,
+        128
+      ],
+      "library_source": "gemm.c",
+      "validation_reference": "aihw-ppci-compiler/test_validation_kernels/gemm_tiled_pipelined.c",
+      "implemented": true,
+      "shape_compatible": true,
+      "layout_compatible": true,
+      "parameters_compatible": true,
+      "storage_compatible": true,
+      "supports": "rank-2 BF16 input and output, constant RHS packed in storage_layout 1"
+    },
+    {
+      "node": "add_1",
+      "operation": "add",
+      "abi_symbol": "add_kernel",
+      "input_shapes": [
+        [
+          1,
+          128
+        ],
+        [
+          128
+        ]
+      ],
+      "output_shape": [
+        1,
+        128
+      ],
+      "library_source": "add.c",
+      "validation_reference": null,
+      "implemented": true,
+      "shape_compatible": true,
+      "layout_compatible": true,
+      "parameters_compatible": true,
+      "storage_compatible": true,
+      "supports": "equal-shaped tensors, or same-shaped lhs/output plus a rank-1 trailing-dimension rhs broadcast"
+    },
+    {
+      "node": "relu_6",
+      "operation": "relu",
+      "abi_symbol": "relu_kernel",
+      "input_shapes": [
+        [
+          1,
+          128
+        ]
+      ],
+      "output_shape": [
+        1,
+        128
+      ],
+      "library_source": "relu.c",
+      "validation_reference": null,
+      "implemented": true,
+      "shape_compatible": true,
+      "layout_compatible": true,
+      "parameters_compatible": true,
+      "storage_compatible": true,
+      "supports": "same input/output shape and tile grid"
+    },
+    {
+      "node": "matmul_2",
+      "operation": "matmul",
+      "abi_symbol": "matmul_kernel",
+      "input_shapes": [
+        [
+          1,
+          128
+        ],
+        [
+          128,
+          4
+        ]
+      ],
+      "output_shape": [
+        1,
+        4
+      ],
+      "library_source": "gemm.c",
+      "validation_reference": "aihw-ppci-compiler/test_validation_kernels/gemm_tiled_pipelined.c",
+      "implemented": true,
+      "shape_compatible": true,
+      "layout_compatible": true,
+      "parameters_compatible": true,
+      "storage_compatible": true,
+      "supports": "rank-2 BF16 input and output, constant RHS packed in storage_layout 1"
+    },
+    {
+      "node": "add_2",
+      "operation": "add",
+      "abi_symbol": "add_kernel",
+      "input_shapes": [
+        [
+          1,
+          4
+        ],
+        [
+          4
+        ]
+      ],
+      "output_shape": [
+        1,
+        4
+      ],
+      "library_source": "add.c",
+      "validation_reference": null,
+      "implemented": true,
+      "shape_compatible": true,
+      "layout_compatible": true,
+      "parameters_compatible": true,
+      "storage_compatible": true,
+      "supports": "equal-shaped tensors, or same-shaped lhs/output plus a rank-1 trailing-dimension rhs broadcast"
+    }
+  ],
+  "unsupported": [],
+  "kernel_coverage": true,
+  "linkable": true,
+  "link_blocker": null,
+  "elf": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/alexnet_small_checkpoint__shapes-low-tri_wide__20261129-1634/build-cycle-accurate/output.elf",
+  "dram_base": 524288,
+  "dram_bytes": 684032,
+  "entry": "main",
+  "linked_sources": [
+    "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/alexnet_small_checkpoint__shapes-low-tri_wide__20261129-1634/build-cycle-accurate/graph_dram.o",
+    "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/alexnet_small_checkpoint__shapes-low-tri_wide__20261129-1634/build-cycle-accurate/graph_schedule.o",
+    "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/alexnet_small_checkpoint__shapes-low-tri_wide__20261129-1634/build-cycle-accurate/graph_entry.o",
+    "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/alexnet_small_checkpoint__shapes-low-tri_wide__20261129-1634/build-cycle-accurate/add.o",
+    "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/alexnet_small_checkpoint__shapes-low-tri_wide__20261129-1634/build-cycle-accurate/conv_2d_nchw_fchw.o",
+    "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/alexnet_small_checkpoint__shapes-low-tri_wide__20261129-1634/build-cycle-accurate/gemm.o",
+    "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/alexnet_small_checkpoint__shapes-low-tri_wide__20261129-1634/build-cycle-accurate/graph_tiles.o",
+    "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/alexnet_small_checkpoint__shapes-low-tri_wide__20261129-1634/build-cycle-accurate/layout.o",
+    "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/alexnet_small_checkpoint__shapes-low-tri_wide__20261129-1634/build-cycle-accurate/pooling_nchw_max.o",
+    "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/alexnet_small_checkpoint__shapes-low-tri_wide__20261129-1634/build-cycle-accurate/relu.o"
+  ]
+}

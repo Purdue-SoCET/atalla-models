@@ -1,0 +1,9 @@
+template_key,map_kind,map_M,map_N,map_K,n_layers,layer_names,sum_packets_executed,sum_instructions_executed,sum_sched_packets,sum_flops_total,sum_flops_matmul,mean_packet_share,sum_bytes_loaded,sum_bytes_written,sum_bytes_loaded_sp0,sum_bytes_loaded_sp1,sum_bytes_stored_sp0,sum_bytes_stored_sp1,reuse_R_A_gemm,reuse_R_W_gemm,sum_dyn_retired_branch_control,sum_dyn_retired_sdma,sum_dyn_retired_scalar_mem,sum_dyn_retired_scalar_alu,sum_dyn_retired_vector_mem,sum_dyn_retired_vector_alu,sum_dyn_retired_gemm_systolic,sum_dyn_retired_move_convert
+add|rows128|width32,add,128,32,,1,add_7,3498,4544,102,5945,0,0.071816,16384,8192,8192,8192,8192,0,,,275,12,996,1853,1152,128,0,128
+add|rows32|width32,add,32,32,,8,add_3;add_4;add_5;add;add_6;add_1;add_8;add_2,7224,9376,816,12016,0,0.018539,32768,16384,16384,16384,16384,0,,,568,24,2112,3856,2304,256,0,256
+gemm|M32|N128|K32,gemm,32,128,32,1,matmul_6,6038,7366,273,268843,262144,0.123963,24576,8192,8192,16384,8192,0,32.817749,16.408875,447,16,2248,2607,1536,128,256,128
+gemm|M32|N32|K128,gemm,32,32,128,1,matmul_7,5852,7180,273,268798,262144,0.120145,18432,2048,2048,16384,2048,0,131.249023,16.406128,438,10,2122,2562,1536,128,256,128
+gemm|M32|N32|K32,gemm,32,32,32,6,matmul_2;matmul_3;matmul_4;matmul;matmul_1;matmul_5,9462,11526,1638,403458,393216,0.032377,36864,12288,12288,24576,12288,0,32.833496,16.416748,702,24,3606,4122,2304,192,384,192
+layernorm|M32|D32,layernorm,32,32,,2,layer_norm;layer_norm_1,13336,16048,502,23214,0,0.136897,20480,4096,20480,0,4096,0,,,774,384,4724,6902,2112,512,0,640
+mul|mul|mul|,mul,mul,mul,,1,mul,1000,1269,106,1499,0,0.020531,4096,2048,2048,2048,2048,0,,,71,3,364,479,288,32,0,32
+softmax|rows32|len32,softmax,32,32,,1,softmax,2298,2884,102,6224,0,0.047179,2048,2048,2048,0,2048,0,,,67,64,751,1138,512,160,0,192

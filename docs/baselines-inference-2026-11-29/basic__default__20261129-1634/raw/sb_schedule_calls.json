@@ -1,0 +1,81 @@
+[
+ {
+  "index": 0,
+  "abi_symbol": "matmul_kernel",
+  "tensors": [
+   "x",
+   "weights_0",
+   "matmul"
+  ]
+ },
+ {
+  "index": 1,
+  "abi_symbol": "add_kernel",
+  "tensors": [
+   "matmul",
+   "biases_0",
+   "add"
+  ]
+ },
+ {
+  "index": 2,
+  "abi_symbol": "relu_kernel",
+  "tensors": [
+   "add",
+   "relu"
+  ]
+ },
+ {
+  "index": 3,
+  "abi_symbol": "matmul_kernel",
+  "tensors": [
+   "relu",
+   "weights_1",
+   "matmul_1"
+  ]
+ },
+ {
+  "index": 4,
+  "abi_symbol": "add_kernel",
+  "tensors": [
+   "matmul_1",
+   "biases_1",
+   "add_1"
+  ]
+ },
+ {
+  "index": 5,
+  "abi_symbol": "relu_kernel",
+  "tensors": [
+   "add_1",
+   "relu_1"
+  ]
+ },
+ {
+  "index": 6,
+  "abi_symbol": "add_kernel",
+  "tensors": [
+   "relu_1",
+   "relu",
+   "add_2"
+  ]
+ },
+ {
+  "index": 7,
+  "abi_symbol": "matmul_kernel",
+  "tensors": [
+   "add_2",
+   "transpose",
+   "matmul_2"
+  ]
+ },
+ {
+  "index": 8,
+  "abi_symbol": "add_kernel",
+  "tensors": [
+   "matmul_2",
+   "output_bias",
+   "add_3"
+  ]
+ }
+]

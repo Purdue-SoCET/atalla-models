@@ -1,0 +1,865 @@
+{
+ "toolchain": {
+  "atalla_sim": "a7f22093fd09aec54a8ec1995fb998cd87b46868",
+  "atalla_sim_version": "v1.4.0-2-ga7f2209",
+  "compiler": "a9f5d529f1665e78581533acaaa90c01012537ed",
+  "functional_sim": "d3bff9db335eee6ff8e3c2bcd352f5d5d041db3c",
+  "native_kernels": false
+ },
+ "kernels": [
+  {
+   "kernel": "add",
+   "source": "atalla-sim/third_party/aihw-ppci-compiler/test_validation_kernels/add.c",
+   "source_sha256": "9e3626d60bb4c7a2c8793c1328bd708bccc6bae91bd6197de9d06138d46324ef",
+   "compile_flags": "atalla_cc --machine atalla -O 2 -p -S",
+   "asm_sha256": "0f355b41970ecc5ac07199f856b59d9ca9db3042167302279543b41147a8d8b2",
+   "image_sha256": "7159b5cccef316f48405dac4e67227a823873f267266d42eed6cbf7c7051ad8f",
+   "seeded_dram_words": 195,
+   "atalla_sim_default": {
+    "machine": "atalla-0x01: MEISSA, 16 lanes, 16 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-row scratchpad order",
+    "cycles": 619,
+    "packets_issued": 58,
+    "ops_issued": 63,
+    "cycle_breakdown": {
+     "frontend:icache": 164,
+     "halt:drain": 157,
+     "stall:hazard:sdma": 112,
+     "frontend:refill": 72,
+     "issue": 58,
+     "stall:hazard:scalar_load": 24,
+     "stall:hazard:scalar_alu": 17,
+     "stall:hazard:branch": 13,
+     "stall:regfile": 2
+    },
+    "dram_bytes": 2112,
+    "packet_rule_violations": 0,
+    "dependency_findings": 0
+   },
+   "numpy_reference": {
+    "result": "PASS",
+    "message": "matches the numpy reference",
+    "known_compiler_bug": null
+   },
+   "dram_final_nonzero_words": 196,
+   "dram_final_sha256": "62ea9e362401f0d7ff376821a1575457e5609355b7ce130580857a64aa7b4f41",
+   "functional_sim": {
+    "packets_executed": 130,
+    "packets_executed_non_nop": 58,
+    "instructions_executed": 63,
+    "packets_static_total": 57,
+    "bytes_moved": 768.0,
+    "final_state_differences_vs_atalla_sim": 0,
+    "first_differences": []
+   },
+   "atalla_sim_rtl_like": {
+    "machine": "atalla-0x01-rtl-like: MEISSA, 16 lanes, 8 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-pad scratchpad order",
+    "cycles": 619,
+    "packets_issued": 58,
+    "cycle_breakdown": {
+     "frontend:icache": 164,
+     "halt:drain": 157,
+     "stall:hazard:sdma": 112,
+     "frontend:refill": 72,
+     "issue": 58,
+     "stall:hazard:scalar_load": 24,
+     "stall:hazard:scalar_alu": 17,
+     "stall:hazard:branch": 13,
+     "stall:regfile": 2
+    },
+    "dram_final_sha256": "62ea9e362401f0d7ff376821a1575457e5609355b7ce130580857a64aa7b4f41",
+    "dram_equals_default": true
+   },
+   "toolchain": {
+    "atalla_sim": "a7f22093fd09aec54a8ec1995fb998cd87b46868",
+    "atalla_sim_version": "v1.4.0-2-ga7f2209",
+    "compiler": "a9f5d529f1665e78581533acaaa90c01012537ed",
+    "functional_sim": "d3bff9db335eee6ff8e3c2bcd352f5d5d041db3c",
+    "native_kernels": false
+   }
+  },
+  {
+   "kernel": "relu",
+   "source": "atalla-sim/third_party/aihw-ppci-compiler/test_validation_kernels/relu.c",
+   "source_sha256": "83812e19fac30aec773680acd6d11ba78b5b2d5d45a9241aa6ef783fc27c6700",
+   "compile_flags": "atalla_cc --machine atalla -O 2 -p -S",
+   "asm_sha256": "e38e8fd0b84008bf3c0fc38fac8720f7015acf6c2e633c304dd086c52e01c155",
+   "image_sha256": "4402561cccab624cec7deca429b825bfd3884d3f1782647ac4121a98df72f468",
+   "seeded_dram_words": 130,
+   "atalla_sim_default": {
+    "machine": "atalla-0x01: MEISSA, 16 lanes, 16 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-row scratchpad order",
+    "cycles": 643,
+    "packets_issued": 54,
+    "ops_issued": 59,
+    "cycle_breakdown": {
+     "frontend:icache": 236,
+     "halt:drain": 157,
+     "frontend:refill": 88,
+     "stall:scpad_order": 55,
+     "issue": 54,
+     "stall:hazard:scalar_load": 25,
+     "stall:hazard:branch": 13,
+     "stall:hazard:scalar_alu": 10,
+     "stall:hazard:vector_lane": 3,
+     "stall:regfile": 2
+    },
+    "dram_bytes": 2112,
+    "packet_rule_violations": 0,
+    "dependency_findings": 0
+   },
+   "numpy_reference": {
+    "result": "PASS",
+    "message": "matches the numpy reference",
+    "known_compiler_bug": null
+   },
+   "dram_final_nonzero_words": 131,
+   "dram_final_sha256": "29c2b3e1239b2a90fa783690a217c53ee36f470e8ebf518bfe5f22de2538f191",
+   "functional_sim": {
+    "packets_executed": 152,
+    "packets_executed_non_nop": 54,
+    "instructions_executed": 59,
+    "packets_static_total": 70,
+    "bytes_moved": 512.0,
+    "final_state_differences_vs_atalla_sim": 0,
+    "first_differences": []
+   },
+   "atalla_sim_rtl_like": {
+    "machine": "atalla-0x01-rtl-like: MEISSA, 16 lanes, 8 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-pad scratchpad order",
+    "cycles": 643,
+    "packets_issued": 54,
+    "cycle_breakdown": {
+     "frontend:icache": 236,
+     "halt:drain": 157,
+     "frontend:refill": 88,
+     "stall:scpad_order": 55,
+     "issue": 54,
+     "stall:hazard:scalar_load": 25,
+     "stall:hazard:branch": 13,
+     "stall:hazard:scalar_alu": 10,
+     "stall:hazard:vector_lane": 3,
+     "stall:regfile": 2
+    },
+    "dram_final_sha256": "29c2b3e1239b2a90fa783690a217c53ee36f470e8ebf518bfe5f22de2538f191",
+    "dram_equals_default": true
+   },
+   "toolchain": {
+    "atalla_sim": "a7f22093fd09aec54a8ec1995fb998cd87b46868",
+    "atalla_sim_version": "v1.4.0-2-ga7f2209",
+    "compiler": "a9f5d529f1665e78581533acaaa90c01012537ed",
+    "functional_sim": "d3bff9db335eee6ff8e3c2bcd352f5d5d041db3c",
+    "native_kernels": false
+   }
+  },
+  {
+   "kernel": "softmax",
+   "source": "atalla-sim/third_party/aihw-ppci-compiler/test_validation_kernels/softmax.c",
+   "source_sha256": "51c95991cdcc969d78e6080e9d13bca986304bbdf397da5d9182c7e0fd8b65f3",
+   "compile_flags": "atalla_cc --machine atalla -O 2 -p -S",
+   "asm_sha256": "8272e59138843928c19bb2bf3178cffdf4b7fd8aec57917b9541c3d008054b07",
+   "image_sha256": "fcd8130940fc253e09461dcfc975f67ec06509a6a55358a95084d03747124555",
+   "seeded_dram_words": 18,
+   "atalla_sim_default": {
+    "machine": "atalla-0x01: MEISSA, 16 lanes, 16 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-row scratchpad order",
+    "cycles": 647,
+    "packets_issued": 34,
+    "ops_issued": 38,
+    "cycle_breakdown": {
+     "frontend:icache": 391,
+     "halt:drain": 131,
+     "frontend:refill": 39,
+     "issue": 34,
+     "stall:hazard:scalar_load": 28,
+     "stall:hazard:sdma": 15,
+     "stall:hazard:scalar_alu": 6,
+     "stall:regfile": 2,
+     "stall:hazard:branch": 1
+    },
+    "dram_bytes": 2432,
+    "packet_rule_violations": 0,
+    "dependency_findings": 0
+   },
+   "numpy_reference": {
+    "result": "PASS",
+    "message": "matches the numpy reference",
+    "known_compiler_bug": null
+   },
+   "dram_final_nonzero_words": 18,
+   "dram_final_sha256": "427311ff9dcead46b8c43d7b4e1fc6784f2d8e75ef78360ee656a88e0c15ae6c",
+   "functional_sim": {
+    "packets_executed": 105,
+    "packets_executed_non_nop": 34,
+    "instructions_executed": 38,
+    "packets_static_total": 110,
+    "bytes_moved": 128.0,
+    "final_state_differences_vs_atalla_sim": 0,
+    "first_differences": []
+   },
+   "atalla_sim_rtl_like": {
+    "machine": "atalla-0x01-rtl-like: MEISSA, 16 lanes, 8 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-pad scratchpad order",
+    "cycles": 647,
+    "packets_issued": 34,
+    "cycle_breakdown": {
+     "frontend:icache": 391,
+     "halt:drain": 131,
+     "frontend:refill": 39,
+     "issue": 34,
+     "stall:hazard:scalar_load": 28,
+     "stall:hazard:sdma": 15,
+     "stall:hazard:scalar_alu": 6,
+     "stall:regfile": 2,
+     "stall:hazard:branch": 1
+    },
+    "dram_final_sha256": "427311ff9dcead46b8c43d7b4e1fc6784f2d8e75ef78360ee656a88e0c15ae6c",
+    "dram_equals_default": true
+   },
+   "toolchain": {
+    "atalla_sim": "a7f22093fd09aec54a8ec1995fb998cd87b46868",
+    "atalla_sim_version": "v1.4.0-2-ga7f2209",
+    "compiler": "a9f5d529f1665e78581533acaaa90c01012537ed",
+    "functional_sim": "d3bff9db335eee6ff8e3c2bcd352f5d5d041db3c",
+    "native_kernels": false
+   }
+  },
+  {
+   "kernel": "layernorm",
+   "source": "atalla-sim/third_party/aihw-ppci-compiler/test_validation_kernels/layernorm.c",
+   "source_sha256": "35a440c13fc11007bd46c497df6548ca6178f543f0d6c81ac6d901d329aba181",
+   "compile_flags": "atalla_cc --machine atalla -O 2 -p -S",
+   "asm_sha256": "112276240885b3345e8f81f5504bcfc439b9ce790aef32635b9c4b40e6b20881",
+   "image_sha256": "fdd81415a74defe798c8e3ff0254889bbb9f2138896ef94bbcab36d2da677060",
+   "seeded_dram_words": 68,
+   "atalla_sim_default": {
+    "machine": "atalla-0x01: MEISSA, 16 lanes, 16 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-row scratchpad order",
+    "cycles": 1377,
+    "packets_issued": 121,
+    "ops_issued": 136,
+    "cycle_breakdown": {
+     "frontend:icache": 904,
+     "halt:drain": 154,
+     "issue": 121,
+     "frontend:refill": 83,
+     "stall:hazard:sdma": 49,
+     "stall:hazard:scalar_load": 28,
+     "stall:regfile": 23,
+     "stall:hazard:scalar_alu": 12,
+     "stall:hazard:move": 3
+    },
+    "dram_bytes": 5760,
+    "packet_rule_violations": 0,
+    "dependency_findings": 0
+   },
+   "numpy_reference": {
+    "result": "PASS",
+    "message": "matches the numpy reference",
+    "known_compiler_bug": null
+   },
+   "dram_final_nonzero_words": 69,
+   "dram_final_sha256": "735cb13cc291b2e6b7247dbb7b133a1ce67c468a73797594ade45d3a6f411f8a",
+   "functional_sim": {
+    "packets_executed": 250,
+    "packets_executed_non_nop": 121,
+    "instructions_executed": 136,
+    "packets_static_total": 257,
+    "bytes_moved": 512.0,
+    "final_state_differences_vs_atalla_sim": 0,
+    "first_differences": []
+   },
+   "atalla_sim_rtl_like": {
+    "machine": "atalla-0x01-rtl-like: MEISSA, 16 lanes, 8 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-pad scratchpad order",
+    "cycles": 1377,
+    "packets_issued": 121,
+    "cycle_breakdown": {
+     "frontend:icache": 904,
+     "halt:drain": 154,
+     "issue": 121,
+     "frontend:refill": 83,
+     "stall:hazard:sdma": 49,
+     "stall:hazard:scalar_load": 28,
+     "stall:regfile": 23,
+     "stall:hazard:scalar_alu": 12,
+     "stall:hazard:move": 3
+    },
+    "dram_final_sha256": "735cb13cc291b2e6b7247dbb7b133a1ce67c468a73797594ade45d3a6f411f8a",
+    "dram_equals_default": true
+   },
+   "toolchain": {
+    "atalla_sim": "a7f22093fd09aec54a8ec1995fb998cd87b46868",
+    "atalla_sim_version": "v1.4.0-2-ga7f2209",
+    "compiler": "a9f5d529f1665e78581533acaaa90c01012537ed",
+    "functional_sim": "d3bff9db335eee6ff8e3c2bcd352f5d5d041db3c",
+    "native_kernels": false
+   }
+  },
+  {
+   "kernel": "maxpool",
+   "source": "atalla-sim/third_party/aihw-ppci-compiler/test_validation_kernels/maxpool.c",
+   "source_sha256": "ebdc731e3e2a1f4f233fc231e2dedefe3fb9d355618c43bf0de5e64fa4885ae7",
+   "compile_flags": "atalla_cc --machine atalla -O 2 -p -S",
+   "asm_sha256": "ca458cff4be0c39abc2263fef0d0e160b405c07e88fde215b5a5950fd97e7a6f",
+   "image_sha256": "22c6fc773122d27190e792e98e09604f87b4137091e25a374d61e26f512ba38d",
+   "seeded_dram_words": 50,
+   "atalla_sim_default": {
+    "machine": "atalla-0x01: MEISSA, 16 lanes, 16 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-row scratchpad order",
+    "cycles": 722,
+    "packets_issued": 85,
+    "ops_issued": 93,
+    "cycle_breakdown": {
+     "frontend:icache": 309,
+     "halt:drain": 114,
+     "frontend:refill": 100,
+     "issue": 85,
+     "stall:hazard:sdma": 58,
+     "stall:hazard:scalar_alu": 27,
+     "stall:hazard:branch": 16,
+     "stall:regfile": 7,
+     "stall:hazard:scalar_muldiv": 6
+    },
+    "dram_bytes": 2176,
+    "packet_rule_violations": 0,
+    "dependency_findings": 0
+   },
+   "numpy_reference": {
+    "result": "PASS",
+    "message": "matches the numpy reference",
+    "known_compiler_bug": null
+   },
+   "dram_final_nonzero_words": 51,
+   "dram_final_sha256": "ea317e330824d2f25c0ca1762cee6623be1e833c5f2bd883183590a5f15d203a",
+   "functional_sim": {
+    "packets_executed": 190,
+    "packets_executed_non_nop": 85,
+    "instructions_executed": 93,
+    "packets_static_total": 89,
+    "bytes_moved": 192.0,
+    "final_state_differences_vs_atalla_sim": 0,
+    "first_differences": []
+   },
+   "atalla_sim_rtl_like": {
+    "machine": "atalla-0x01-rtl-like: MEISSA, 16 lanes, 8 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-pad scratchpad order",
+    "cycles": 722,
+    "packets_issued": 85,
+    "cycle_breakdown": {
+     "frontend:icache": 309,
+     "halt:drain": 114,
+     "frontend:refill": 100,
+     "issue": 85,
+     "stall:hazard:sdma": 58,
+     "stall:hazard:scalar_alu": 27,
+     "stall:hazard:branch": 16,
+     "stall:regfile": 7,
+     "stall:hazard:scalar_muldiv": 6
+    },
+    "dram_final_sha256": "ea317e330824d2f25c0ca1762cee6623be1e833c5f2bd883183590a5f15d203a",
+    "dram_equals_default": true
+   },
+   "toolchain": {
+    "atalla_sim": "a7f22093fd09aec54a8ec1995fb998cd87b46868",
+    "atalla_sim_version": "v1.4.0-2-ga7f2209",
+    "compiler": "a9f5d529f1665e78581533acaaa90c01012537ed",
+    "functional_sim": "d3bff9db335eee6ff8e3c2bcd352f5d5d041db3c",
+    "native_kernels": false
+   }
+  },
+  {
+   "kernel": "maxpool_2x2",
+   "source": "atalla-sim/third_party/aihw-ppci-compiler/test_validation_kernels/maxpool_2x2.c",
+   "source_sha256": "3655aa5e7ec14fee8f6eac9cda8347e43b4574ea65553a08fae9e6812427d3fd",
+   "compile_flags": "atalla_cc --machine atalla -O 2 -p -S",
+   "asm_sha256": "0a854b9cd880611d457af7e00eef7b12b953a669debb8aad603edd627457a249",
+   "image_sha256": "45c658638df424a6f9ad160443b12169703e1d647e0af9a0a69c0de279986f17",
+   "seeded_dram_words": 42,
+   "atalla_sim_default": {
+    "machine": "atalla-0x01: MEISSA, 16 lanes, 16 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-row scratchpad order",
+    "cycles": 1356,
+    "packets_issued": 192,
+    "ops_issued": 220,
+    "cycle_breakdown": {
+     "frontend:icache": 557,
+     "frontend:refill": 257,
+     "issue": 192,
+     "halt:drain": 114,
+     "stall:hazard:scalar_alu": 83,
+     "stall:hazard:sdma": 63,
+     "stall:hazard:move": 31,
+     "stall:hazard:branch": 30,
+     "stall:regfile": 23,
+     "stall:hazard:scalar_muldiv": 6
+    },
+    "dram_bytes": 3552,
+    "packet_rule_violations": 0,
+    "dependency_findings": 0
+   },
+   "numpy_reference": {
+    "result": "PASS",
+    "message": "matches the numpy reference",
+    "known_compiler_bug": null
+   },
+   "dram_final_nonzero_words": 43,
+   "dram_final_sha256": "c1f77c26a00540d56033ca522a03732ec32d2658add2c3e8e452c5339cbf699d",
+   "functional_sim": {
+    "packets_executed": 473,
+    "packets_executed_non_nop": 192,
+    "instructions_executed": 220,
+    "packets_static_total": 160,
+    "bytes_moved": 160.0,
+    "final_state_differences_vs_atalla_sim": 0,
+    "first_differences": []
+   },
+   "atalla_sim_rtl_like": {
+    "machine": "atalla-0x01-rtl-like: MEISSA, 16 lanes, 8 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-pad scratchpad order",
+    "cycles": 1356,
+    "packets_issued": 192,
+    "cycle_breakdown": {
+     "frontend:icache": 557,
+     "frontend:refill": 257,
+     "issue": 192,
+     "halt:drain": 114,
+     "stall:hazard:scalar_alu": 83,
+     "stall:hazard:sdma": 63,
+     "stall:hazard:move": 31,
+     "stall:hazard:branch": 30,
+     "stall:regfile": 23,
+     "stall:hazard:scalar_muldiv": 6
+    },
+    "dram_final_sha256": "c1f77c26a00540d56033ca522a03732ec32d2658add2c3e8e452c5339cbf699d",
+    "dram_equals_default": true
+   },
+   "toolchain": {
+    "atalla_sim": "a7f22093fd09aec54a8ec1995fb998cd87b46868",
+    "atalla_sim_version": "v1.4.0-2-ga7f2209",
+    "compiler": "a9f5d529f1665e78581533acaaa90c01012537ed",
+    "functional_sim": "d3bff9db335eee6ff8e3c2bcd352f5d5d041db3c",
+    "native_kernels": false
+   }
+  },
+  {
+   "kernel": "conv_baseline",
+   "source": "atalla-sim/third_party/aihw-ppci-compiler/test_validation_kernels/conv_baseline.c",
+   "source_sha256": "c278424dbf291f287d1b9db20e6701a952b3d809669cff2bfe5e2cd0edc727ac",
+   "compile_flags": "atalla_cc --machine atalla -O 2 -p -S",
+   "asm_sha256": "a8d44c4c3dc5547cae5d1abdf9f985935e03a3568a6f7ac2f45acdfe9af126bb",
+   "image_sha256": "bb3026f9463d9aa6916e4ee574fa99a7c59c441594ce69f886540cb2ab89987a",
+   "seeded_dram_words": 122,
+   "atalla_sim_default": {
+    "machine": "atalla-0x01: MEISSA, 16 lanes, 16 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-row scratchpad order",
+    "cycles": 1178,
+    "packets_issued": 94,
+    "ops_issued": 107,
+    "cycle_breakdown": {
+     "frontend:icache": 448,
+     "frontend:refill": 273,
+     "stall:hazard:sdma": 131,
+     "halt:drain": 130,
+     "issue": 94,
+     "stall:hazard:scalar_alu": 34,
+     "stall:hazard:scalar_load": 32,
+     "stall:hazard:branch": 26,
+     "stall:regfile": 10
+    },
+    "dram_bytes": 3256,
+    "packet_rule_violations": 0,
+    "dependency_findings": 0
+   },
+   "numpy_reference": {
+    "result": "PASS",
+    "message": "matches the numpy reference",
+    "known_compiler_bug": null
+   },
+   "dram_final_nonzero_words": 120,
+   "dram_final_sha256": "1b443c0f2c06ac6c968553e74df5d42fb3e3593d8b09e6a933b3ea24345bb57e",
+   "functional_sim": {
+    "packets_executed": 390,
+    "packets_executed_non_nop": 94,
+    "instructions_executed": 107,
+    "packets_static_total": 127,
+    "bytes_moved": 496.0,
+    "final_state_differences_vs_atalla_sim": 0,
+    "first_differences": []
+   },
+   "atalla_sim_rtl_like": {
+    "machine": "atalla-0x01-rtl-like: MEISSA, 16 lanes, 8 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-pad scratchpad order",
+    "cycles": 1178,
+    "packets_issued": 94,
+    "cycle_breakdown": {
+     "frontend:icache": 448,
+     "frontend:refill": 273,
+     "stall:hazard:sdma": 131,
+     "halt:drain": 130,
+     "issue": 94,
+     "stall:hazard:scalar_alu": 34,
+     "stall:hazard:scalar_load": 32,
+     "stall:hazard:branch": 26,
+     "stall:regfile": 10
+    },
+    "dram_final_sha256": "1b443c0f2c06ac6c968553e74df5d42fb3e3593d8b09e6a933b3ea24345bb57e",
+    "dram_equals_default": true
+   },
+   "toolchain": {
+    "atalla_sim": "a7f22093fd09aec54a8ec1995fb998cd87b46868",
+    "atalla_sim_version": "v1.4.0-2-ga7f2209",
+    "compiler": "a9f5d529f1665e78581533acaaa90c01012537ed",
+    "functional_sim": "d3bff9db335eee6ff8e3c2bcd352f5d5d041db3c",
+    "native_kernels": false
+   }
+  },
+  {
+   "kernel": "conv_pipelined",
+   "source": "atalla-sim/third_party/aihw-ppci-compiler/test_validation_kernels/conv_pipelined.c",
+   "source_sha256": "c6596328e6a9dd558b084c75635d04e1ce439b3de096cc89a0cc0b70481986e7",
+   "compile_flags": "atalla_cc --machine atalla -O 2 -p -S",
+   "asm_sha256": "766928ab601b1e54ccc900397ba1fd703baefa1ce5fb38971b346b4ec7c88181",
+   "image_sha256": "2a1ac266221df80d48f5a5d4873155358fb30c79bad7dbe493b800f8bb7eb30b",
+   "seeded_dram_words": 122,
+   "atalla_sim_default": {
+    "machine": "atalla-0x01: MEISSA, 16 lanes, 16 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-row scratchpad order",
+    "cycles": 1670,
+    "packets_issued": 88,
+    "ops_issued": 97,
+    "cycle_breakdown": {
+     "frontend:icache": 1080,
+     "frontend:refill": 155,
+     "stall:hazard:sdma": 149,
+     "halt:drain": 124,
+     "issue": 88,
+     "stall:hazard:scalar_load": 32,
+     "stall:hazard:scalar_alu": 19,
+     "stall:hazard:branch": 13,
+     "stall:regfile": 10
+    },
+    "dram_bytes": 6520,
+    "packet_rule_violations": 0,
+    "dependency_findings": 0
+   },
+   "numpy_reference": {
+    "result": "PASS",
+    "message": "matches the numpy reference",
+    "known_compiler_bug": null
+   },
+   "dram_final_nonzero_words": 120,
+   "dram_final_sha256": "1b443c0f2c06ac6c968553e74df5d42fb3e3593d8b09e6a933b3ea24345bb57e",
+   "functional_sim": {
+    "packets_executed": 342,
+    "packets_executed_non_nop": 88,
+    "instructions_executed": 97,
+    "packets_static_total": 291,
+    "bytes_moved": 496.0,
+    "final_state_differences_vs_atalla_sim": 0,
+    "first_differences": []
+   },
+   "atalla_sim_rtl_like": {
+    "machine": "atalla-0x01-rtl-like: MEISSA, 16 lanes, 8 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-pad scratchpad order",
+    "cycles": 1670,
+    "packets_issued": 88,
+    "cycle_breakdown": {
+     "frontend:icache": 1080,
+     "frontend:refill": 155,
+     "stall:hazard:sdma": 149,
+     "halt:drain": 124,
+     "issue": 88,
+     "stall:hazard:scalar_load": 32,
+     "stall:hazard:scalar_alu": 19,
+     "stall:hazard:branch": 13,
+     "stall:regfile": 10
+    },
+    "dram_final_sha256": "1b443c0f2c06ac6c968553e74df5d42fb3e3593d8b09e6a933b3ea24345bb57e",
+    "dram_equals_default": true
+   },
+   "toolchain": {
+    "atalla_sim": "a7f22093fd09aec54a8ec1995fb998cd87b46868",
+    "atalla_sim_version": "v1.4.0-2-ga7f2209",
+    "compiler": "a9f5d529f1665e78581533acaaa90c01012537ed",
+    "functional_sim": "d3bff9db335eee6ff8e3c2bcd352f5d5d041db3c",
+    "native_kernels": false
+   }
+  },
+  {
+   "kernel": "conv_pipelined_unrolled",
+   "source": "atalla-sim/third_party/aihw-ppci-compiler/test_validation_kernels/conv_pipelined_unrolled.c",
+   "source_sha256": "64d6f4e7e50ce0872524d265b10ab96c0459b957c5614e4041b59cd68adadd7d",
+   "compile_flags": "atalla_cc --machine atalla -O 2 -p -S",
+   "asm_sha256": "34ae86f67f2fb69803428dfda7c815ddcc3b7b9069f3c4c9e665fddb2da2e165",
+   "image_sha256": "a5c717f7aa20700c75249f270b904c007a8a43972a63b8dae50892142a6adfcd",
+   "seeded_dram_words": 122,
+   "atalla_sim_default": {
+    "machine": "atalla-0x01: MEISSA, 16 lanes, 16 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-row scratchpad order",
+    "cycles": 1790,
+    "packets_issued": 78,
+    "ops_issued": 86,
+    "cycle_breakdown": {
+     "frontend:icache": 1259,
+     "stall:hazard:sdma": 153,
+     "halt:drain": 130,
+     "frontend:refill": 125,
+     "issue": 78,
+     "stall:hazard:scalar_load": 29,
+     "stall:hazard:scalar_alu": 12,
+     "stall:regfile": 4
+    },
+    "dram_bytes": 7416,
+    "packet_rule_violations": 0,
+    "dependency_findings": 0
+   },
+   "numpy_reference": {
+    "result": "PASS",
+    "message": "matches the numpy reference",
+    "known_compiler_bug": null
+   },
+   "dram_final_nonzero_words": 120,
+   "dram_final_sha256": "1b443c0f2c06ac6c968553e74df5d42fb3e3593d8b09e6a933b3ea24345bb57e",
+   "functional_sim": {
+    "packets_executed": 328,
+    "packets_executed_non_nop": 78,
+    "instructions_executed": 86,
+    "packets_static_total": 335,
+    "bytes_moved": 496.0,
+    "final_state_differences_vs_atalla_sim": 0,
+    "first_differences": []
+   },
+   "atalla_sim_rtl_like": {
+    "machine": "atalla-0x01-rtl-like: MEISSA, 16 lanes, 8 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-pad scratchpad order",
+    "cycles": 1790,
+    "packets_issued": 78,
+    "cycle_breakdown": {
+     "frontend:icache": 1259,
+     "stall:hazard:sdma": 153,
+     "halt:drain": 130,
+     "frontend:refill": 125,
+     "issue": 78,
+     "stall:hazard:scalar_load": 29,
+     "stall:hazard:scalar_alu": 12,
+     "stall:regfile": 4
+    },
+    "dram_final_sha256": "1b443c0f2c06ac6c968553e74df5d42fb3e3593d8b09e6a933b3ea24345bb57e",
+    "dram_equals_default": true
+   },
+   "toolchain": {
+    "atalla_sim": "a7f22093fd09aec54a8ec1995fb998cd87b46868",
+    "atalla_sim_version": "v1.4.0-2-ga7f2209",
+    "compiler": "a9f5d529f1665e78581533acaaa90c01012537ed",
+    "functional_sim": "d3bff9db335eee6ff8e3c2bcd352f5d5d041db3c",
+    "native_kernels": false
+   }
+  },
+  {
+   "kernel": "gemm_tiled_baseline",
+   "source": "atalla-sim/third_party/aihw-ppci-compiler/test_validation_kernels/gemm_tiled_baseline.c",
+   "source_sha256": "9211521f916e0004ee9de1a0a439eee83b43cb41be303fe6615c5e49db96f73f",
+   "compile_flags": "atalla_cc --machine atalla -O 2 -p -S",
+   "asm_sha256": "6674f3ab38cbbf10580e91f9f58ab427f35c79870fa7a322a8736414d13ad34c",
+   "image_sha256": "28a433ddcd5b44bae5b6ea19510d48b5b2b5c717d77ff67ef0df077ccad1981d",
+   "seeded_dram_words": 106,
+   "atalla_sim_default": {
+    "machine": "atalla-0x01: MEISSA, 16 lanes, 16 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-row scratchpad order",
+    "cycles": 5299,
+    "packets_issued": 767,
+    "ops_issued": 828,
+    "cycle_breakdown": {
+     "frontend:refill": 2549,
+     "issue": 767,
+     "frontend:icache": 631,
+     "stall:hazard:sdma": 492,
+     "stall:hazard:branch": 283,
+     "stall:hazard:scalar_alu": 279,
+     "halt:drain": 116,
+     "stall:hazard:scalar_muldiv": 68,
+     "stall:regfile": 52,
+     "stall:ex4": 48,
+     "stall:hazard:scalar_load": 14
+    },
+    "dram_bytes": 4672,
+    "packet_rule_violations": 0,
+    "dependency_findings": 0
+   },
+   "numpy_reference": {
+    "result": "PASS",
+    "message": "matches the numpy reference",
+    "known_compiler_bug": null
+   },
+   "dram_final_nonzero_words": 107,
+   "dram_final_sha256": "21aba01adc894245f7abd0b24acf5dfc68b4ef6c8ac46da3a1ad01364856d6f4",
+   "functional_sim": {
+    "packets_executed": 3267,
+    "packets_executed_non_nop": 767,
+    "instructions_executed": 828,
+    "packets_static_total": 183,
+    "bytes_moved": 768.0,
+    "final_state_differences_vs_atalla_sim": 0,
+    "first_differences": []
+   },
+   "atalla_sim_rtl_like": {
+    "machine": "atalla-0x01-rtl-like: MEISSA, 16 lanes, 8 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-pad scratchpad order",
+    "cycles": 5299,
+    "packets_issued": 767,
+    "cycle_breakdown": {
+     "frontend:refill": 2549,
+     "issue": 767,
+     "frontend:icache": 631,
+     "stall:hazard:sdma": 492,
+     "stall:hazard:branch": 283,
+     "stall:hazard:scalar_alu": 279,
+     "halt:drain": 116,
+     "stall:hazard:scalar_muldiv": 68,
+     "stall:regfile": 52,
+     "stall:ex4": 48,
+     "stall:hazard:scalar_load": 14
+    },
+    "dram_final_sha256": "21aba01adc894245f7abd0b24acf5dfc68b4ef6c8ac46da3a1ad01364856d6f4",
+    "dram_equals_default": true
+   },
+   "toolchain": {
+    "atalla_sim": "a7f22093fd09aec54a8ec1995fb998cd87b46868",
+    "atalla_sim_version": "v1.4.0-2-ga7f2209",
+    "compiler": "a9f5d529f1665e78581533acaaa90c01012537ed",
+    "functional_sim": "d3bff9db335eee6ff8e3c2bcd352f5d5d041db3c",
+    "native_kernels": false
+   }
+  },
+  {
+   "kernel": "gemm_tiled_pipelined",
+   "source": "atalla-sim/third_party/aihw-ppci-compiler/test_validation_kernels/gemm_tiled_pipelined.c",
+   "source_sha256": "8bacc3d9a7c14f29bdc548f654d1a483efc4ca8c40f1c07dfb5a45ff9565f37b",
+   "compile_flags": "atalla_cc --machine atalla -O 2 -p -S",
+   "asm_sha256": "a6b1fe3c9836ffa260ba613d2e1008a9013924dd44b8a419b98444270e048f2e",
+   "image_sha256": "e43f258b66bee2c1d04025c7dae493bf187a28157149a28efcf5b049ef111529",
+   "seeded_dram_words": 106,
+   "atalla_sim_default": {
+    "machine": "atalla-0x01: MEISSA, 16 lanes, 16 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-row scratchpad order",
+    "cycles": 5410,
+    "packets_issued": 783,
+    "ops_issued": 848,
+    "cycle_breakdown": {
+     "frontend:refill": 2578,
+     "issue": 783,
+     "frontend:icache": 695,
+     "stall:hazard:sdma": 444,
+     "stall:hazard:scalar_alu": 286,
+     "stall:hazard:branch": 271,
+     "halt:drain": 116,
+     "stall:regfile": 104,
+     "stall:hazard:scalar_muldiv": 78,
+     "stall:ex4": 41,
+     "stall:hazard:scalar_load": 14
+    },
+    "dram_bytes": 4992,
+    "packet_rule_violations": 0,
+    "dependency_findings": 0
+   },
+   "numpy_reference": {
+    "result": "PASS",
+    "message": "matches the numpy reference",
+    "known_compiler_bug": null
+   },
+   "dram_final_nonzero_words": 107,
+   "dram_final_sha256": "21aba01adc894245f7abd0b24acf5dfc68b4ef6c8ac46da3a1ad01364856d6f4",
+   "functional_sim": {
+    "packets_executed": 3291,
+    "packets_executed_non_nop": 783,
+    "instructions_executed": 848,
+    "packets_static_total": 200,
+    "bytes_moved": 768.0,
+    "final_state_differences_vs_atalla_sim": 0,
+    "first_differences": []
+   },
+   "atalla_sim_rtl_like": {
+    "machine": "atalla-0x01-rtl-like: MEISSA, 16 lanes, 8 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-pad scratchpad order",
+    "cycles": 5410,
+    "packets_issued": 783,
+    "cycle_breakdown": {
+     "frontend:refill": 2578,
+     "issue": 783,
+     "frontend:icache": 695,
+     "stall:hazard:sdma": 444,
+     "stall:hazard:scalar_alu": 286,
+     "stall:hazard:branch": 271,
+     "halt:drain": 116,
+     "stall:regfile": 104,
+     "stall:hazard:scalar_muldiv": 78,
+     "stall:ex4": 41,
+     "stall:hazard:scalar_load": 14
+    },
+    "dram_final_sha256": "21aba01adc894245f7abd0b24acf5dfc68b4ef6c8ac46da3a1ad01364856d6f4",
+    "dram_equals_default": true
+   },
+   "toolchain": {
+    "atalla_sim": "a7f22093fd09aec54a8ec1995fb998cd87b46868",
+    "atalla_sim_version": "v1.4.0-2-ga7f2209",
+    "compiler": "a9f5d529f1665e78581533acaaa90c01012537ed",
+    "functional_sim": "d3bff9db335eee6ff8e3c2bcd352f5d5d041db3c",
+    "native_kernels": false
+   }
+  },
+  {
+   "kernel": "gemm_tiled_pipelined_unrolled",
+   "source": "atalla-sim/third_party/aihw-ppci-compiler/test_validation_kernels/gemm_tiled_pipelined_unrolled.c",
+   "source_sha256": "185dfd452919c081be70169e1f819d94b10978ad5a212c5246454b6a07591dc5",
+   "compile_flags": "atalla_cc --machine atalla -O 2 -p -S",
+   "asm_sha256": "6fca329ddf54961b3ac81ae4ef9ddfe65522ed493439a4a211a12169501f0c76",
+   "image_sha256": "31b97f706ed23243d70d574ddf4e4abb88eec1d6712e6d6337dd3a6ca4aa5822",
+   "seeded_dram_words": 106,
+   "atalla_sim_default": {
+    "machine": "atalla-0x01: MEISSA, 16 lanes, 16 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-row scratchpad order",
+    "cycles": 5467,
+    "packets_issued": 631,
+    "ops_issued": 680,
+    "cycle_breakdown": {
+     "frontend:refill": 2228,
+     "frontend:icache": 1612,
+     "issue": 631,
+     "stall:hazard:sdma": 428,
+     "stall:hazard:scalar_alu": 213,
+     "halt:drain": 118,
+     "stall:regfile": 108,
+     "stall:hazard:scalar_muldiv": 64,
+     "stall:ex4": 41,
+     "stall:hazard:scalar_load": 14,
+     "stall:hazard:branch": 10
+    },
+    "dram_bytes": 9536,
+    "packet_rule_violations": 0,
+    "dependency_findings": 0
+   },
+   "numpy_reference": {
+    "result": "PASS",
+    "message": "matches the numpy reference",
+    "known_compiler_bug": null
+   },
+   "dram_final_nonzero_words": 107,
+   "dram_final_sha256": "21aba01adc894245f7abd0b24acf5dfc68b4ef6c8ac46da3a1ad01364856d6f4",
+   "functional_sim": {
+    "packets_executed": 2939,
+    "packets_executed_non_nop": 631,
+    "instructions_executed": 680,
+    "packets_static_total": 427,
+    "bytes_moved": 768.0,
+    "final_state_differences_vs_atalla_sim": 0,
+    "first_differences": []
+   },
+   "atalla_sim_rtl_like": {
+    "machine": "atalla-0x01-rtl-like: MEISSA, 16 lanes, 8 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-pad scratchpad order",
+    "cycles": 5467,
+    "packets_issued": 631,
+    "cycle_breakdown": {
+     "frontend:refill": 2228,
+     "frontend:icache": 1612,
+     "issue": 631,
+     "stall:hazard:sdma": 428,
+     "stall:hazard:scalar_alu": 213,
+     "halt:drain": 118,
+     "stall:regfile": 108,
+     "stall:hazard:scalar_muldiv": 64,
+     "stall:ex4": 41,
+     "stall:hazard:scalar_load": 14,
+     "stall:hazard:branch": 10
+    },
+    "dram_final_sha256": "21aba01adc894245f7abd0b24acf5dfc68b4ef6c8ac46da3a1ad01364856d6f4",
+    "dram_equals_default": true
+   },
+   "toolchain": {
+    "atalla_sim": "a7f22093fd09aec54a8ec1995fb998cd87b46868",
+    "atalla_sim_version": "v1.4.0-2-ga7f2209",
+    "compiler": "a9f5d529f1665e78581533acaaa90c01012537ed",
+    "functional_sim": "d3bff9db335eee6ff8e3c2bcd352f5d5d041db3c",
+    "native_kernels": false
+   }
+  }
+ ]
+}

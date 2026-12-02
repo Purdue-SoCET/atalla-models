@@ -1,0 +1,40 @@
+  21. add_2: add -> kernel_add_2() [kernels/add.py, output=(1, 10) at 0x67D00]
+  Memory image: /Users/robertzhang/Documents/GitHub/aihw/sem-close/cycles-work/pr6_alexnet/dram.bin; I/O addresses: /Users/robertzhang/Documents/GitHub/aihw/sem-close/cycles-work/pr6_alexnet/schedule.json
+
+Compile schedule: AtallaC -> PPCI assembly -> scheduled .in
+Run complete schedule in functional simulator...
+
+--- Schedule verification vs traced BF16 PyTorch graph ---
+  conv2d (conv): PASS cos=0.999996, max_abs=0.0078125, rmse=0.00143297, rel_l2=0.00270087, relmax=0.00409836
+  relu (relu): PASS cos=0.999996, max_abs=0.0078125, rmse=0.000869703, rel_l2=0.00293691, relmax=0.00497512
+  pool (maxpool): PASS cos=0.999996, max_abs=0.0078125, rmse=0.00151227, rel_l2=0.00291233, relmax=0.00497512
+  conv2d_1 (conv): PASS cos=0.999993, max_abs=0.00390625, rmse=0.00148384, rel_l2=0.00368206, relmax=0.00442478
+  relu_1 (relu): PASS cos=0.999994, max_abs=0.00390625, rmse=0.00144334, rel_l2=0.00358828, relmax=0.00442478
+  pool_1 (maxpool): PASS cos=0.999995, max_abs=0.00390625, rmse=0.00199838, rel_l2=0.00341902, relmax=0.00442478
+  conv2d_2 (conv): PASS cos=0.999987, max_abs=0.00390625, rmse=0.00119396, rel_l2=0.00514373, relmax=0.00847458
+  relu_2 (relu): PASS cos=0.999987, max_abs=0.00390625, rmse=0.000952595, rel_l2=0.00516785, relmax=0.00956938
+  conv2d_3 (conv): PASS cos=0.999994, max_abs=0.00195312, rmse=0.000770504, rel_l2=0.0034662, relmax=0.00434783
+  relu_3 (relu): FAIL cos=0.999837, max_abs=0.00134277, rmse=0.000209096, rel_l2=0.0200424, relmax=0.0219124
+  conv2d_4 (conv): PASS cos=0.999999, max_abs=0.000976562, rmse=0.000240296, rel_l2=0.00154143, relmax=0.00429185
+  relu_4 (relu): PASS cos=0.999999, max_abs=0.000976562, rmse=0.000240296, rel_l2=0.00154143, relmax=0.00429185
+  pool_2 (maxpool): PASS cos=0.999999, max_abs=0.000976562, rmse=0.000240296, rel_l2=0.00151218, relmax=0.00429185
+  matmul (matmul): PASS cos=0.999996, max_abs=0.000976562, rmse=0.000238935, rel_l2=0.00274073, relmax=0.00520833
+  add (add): PASS cos=0.999998, max_abs=0.000976562, rmse=0.000268138, rel_l2=0.00209579, relmax=0.00367647
+  relu_5 (relu): PASS cos=0.999996, max_abs=0.000976562, rmse=0.000247174, rel_l2=0.00295002, relmax=0.00465116
+  matmul_1 (matmul): PASS cos=0.999994, max_abs=0.000488281, rmse=0.000211982, rel_l2=0.00367279, relmax=0.00416667
+  add_1 (add): PASS cos=0.999997, max_abs=0.000976562, rmse=0.000264114, rel_l2=0.00240369, relmax=0.00395257
+  relu_6 (relu): PASS cos=0.999998, max_abs=0.000976562, rmse=0.000161772, rel_l2=0.00220181, relmax=0.00395257
+  matmul_2 (matmul): PASS cos=0.999994, max_abs=0.000488281, rmse=0.00020392, rel_l2=0.00356312, relmax=0.00392157
+  add_2 (add): PASS cos=0.999999, max_abs=0.000488281, rmse=0.000154408, rel_l2=0.00128689, relmax=0.00239234
+  Graph output add_2, shape=(1, 10): PASS
+  Overall: FAIL (cos>=0.999, rel_l2<=0.02, relmax<=0.05)
+  Metrics: /Users/robertzhang/Documents/GitHub/aihw/sem-close/cycles-work/pr6_alexnet/schedule_verify.json; tensors: /Users/robertzhang/Documents/GitHub/aihw/sem-close/cycles-work/pr6_alexnet/schedule_outputs.npz
+Traceback (most recent call last):
+  File "/Users/robertzhang/Documents/GitHub/aihw/poster-exp/merge-inference-dev/atalla-graph/run_graph.py", line 1532, in <module>
+    main()
+  File "/Users/robertzhang/Documents/GitHub/aihw/poster-exp/merge-inference-dev/atalla-graph/run_graph.py", line 1516, in main
+    run_schedule(gm_sched, example_input, args.out_dir, verbose=verbose,
+  File "/Users/robertzhang/Documents/GitHub/aihw/poster-exp/merge-inference-dev/atalla-graph/run_graph.py", line 542, in run_schedule
+    raise RuntimeError(f"Schedule compiled and ran, but accuracy checks failed for {failed}; "
+RuntimeError: Schedule compiled and ran, but accuracy checks failed for relu_3; see /Users/robertzhang/Documents/GitHub/aihw/sem-close/cycles-work/pr6_alexnet/schedule_verify.json
+~/.venvs/atalla/bin/python atalla-graph/run_graph.py --model alexnet_small     55.38s user 0.57s system 91% cpu 1:01.31 total

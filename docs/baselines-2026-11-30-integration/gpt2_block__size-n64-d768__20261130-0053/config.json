@@ -1,0 +1,228 @@
+{
+  "run_id": "gpt2_block__size-n64-d768__20261130-0053",
+  "model": "gpt2_block",
+  "model_class": "GPT2Block",
+  "tag": "size-n64-d768",
+  "scale": null,
+  "seed": 42,
+  "seed_effective": 42,
+  "extra_args": "--tokens 64 --dim 768",
+  "env": {},
+  "mode": "validate",
+  "validate_inputs": "chained",
+  "command": "/Users/robertzhang/.venvs/atalla/bin/python run_graph.py --model gpt2_block --mode validate --out-dir /private/tmp/claude-501/-Users-robertzhang-Documents-GitHub-aihw-atalla-models/43002a6e-c4c9-42dc-946d-da035146a080/scratchpad/int/runs2/gpt2_block__size-n64-d768__20261130-0053/out --metrics-json /private/tmp/claude-501/-Users-robertzhang-Documents-GitHub-aihw-atalla-models/43002a6e-c4c9-42dc-946d-da035146a080/scratchpad/int/runs2/gpt2_block__size-n64-d768__20261130-0053/metrics.json --layer-metrics-csv /private/tmp/claude-501/-Users-robertzhang-Documents-GitHub-aihw-atalla-models/43002a6e-c4c9-42dc-946d-da035146a080/scratchpad/int/runs2/gpt2_block__size-n64-d768__20261130-0053/layers.csv --seed 42 --quiet --tokens 64 --dim 768",
+  "cwd": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/final/atalla-graph",
+  "returncode": 0,
+  "elapsed_s": 743.357,
+  "timestamp_utc": "2026-11-30T00:53:22.233680+00:00",
+  "hostname": "Roberts-MacBook-Pro-3",
+  "platform": "macOS-26.0.1-arm64-arm-64bit",
+  "versions": {
+    "python": "3.11.6",
+    "python_exe": "/Users/robertzhang/.venvs/atalla/bin/python",
+    "torch": "2.15.0",
+    "numpy": "2.4.6"
+  },
+  "git": {
+    "atalla_models": {
+      "path": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/final",
+      "sha": "d8d4f51bc5e83b794603bf56a2edf218dc65141a",
+      "short_sha": "d8d4f51",
+      "branch": "close/fa26-final",
+      "dirty": false
+    },
+    "compiler": {
+      "path": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/final/aihw-ppci-compiler",
+      "sha": "a9f5d529f1665e78581533acaaa90c01012537ed",
+      "short_sha": "a9f5d529",
+      "branch": "HEAD",
+      "dirty": false
+    },
+    "functional_sim": {
+      "path": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/final/functional_sim",
+      "sha": "d3bff9db335eee6ff8e3c2bcd352f5d5d041db3c",
+      "short_sha": "d3bff9d",
+      "branch": "HEAD",
+      "dirty": false
+    }
+  },
+  "shapes": [
+    {
+      "node": "layer_norm",
+      "op": "layernorm",
+      "shape": [
+        64,
+        768
+      ]
+    },
+    {
+      "node": "matmul_2",
+      "op": "matmul",
+      "shape": [
+        64,
+        768
+      ]
+    },
+    {
+      "node": "add_3",
+      "op": "add",
+      "shape": [
+        64,
+        768
+      ]
+    },
+    {
+      "node": "matmul_3",
+      "op": "matmul",
+      "shape": [
+        64,
+        768
+      ]
+    },
+    {
+      "node": "add_4",
+      "op": "add",
+      "shape": [
+        64,
+        768
+      ]
+    },
+    {
+      "node": "matmul_4",
+      "op": "matmul",
+      "shape": [
+        64,
+        768
+      ]
+    },
+    {
+      "node": "add_5",
+      "op": "add",
+      "shape": [
+        64,
+        768
+      ]
+    },
+    {
+      "node": "matmul",
+      "op": "matmul",
+      "shape": [
+        64,
+        64
+      ]
+    },
+    {
+      "node": "mul",
+      "op": "mul",
+      "shape": [
+        64,
+        64
+      ]
+    },
+    {
+      "node": "add",
+      "op": "add",
+      "shape": [
+        64,
+        64
+      ]
+    },
+    {
+      "node": "softmax",
+      "op": "softmax",
+      "shape": [
+        64,
+        64
+      ]
+    },
+    {
+      "node": "matmul_1",
+      "op": "matmul",
+      "shape": [
+        64,
+        768
+      ]
+    },
+    {
+      "node": "matmul_5",
+      "op": "matmul",
+      "shape": [
+        64,
+        768
+      ]
+    },
+    {
+      "node": "add_6",
+      "op": "add",
+      "shape": [
+        64,
+        768
+      ]
+    },
+    {
+      "node": "add_1",
+      "op": "add",
+      "shape": [
+        64,
+        768
+      ]
+    },
+    {
+      "node": "layer_norm_1",
+      "op": "layernorm",
+      "shape": [
+        64,
+        768
+      ]
+    },
+    {
+      "node": "matmul_6",
+      "op": "matmul",
+      "shape": [
+        64,
+        3072
+      ]
+    },
+    {
+      "node": "add_7",
+      "op": "add",
+      "shape": [
+        64,
+        3072
+      ]
+    },
+    {
+      "node": "gelu",
+      "op": "gelu",
+      "shape": [
+        64,
+        3072
+      ]
+    },
+    {
+      "node": "matmul_7",
+      "op": "matmul",
+      "shape": [
+        64,
+        768
+      ]
+    },
+    {
+      "node": "add_8",
+      "op": "add",
+      "shape": [
+        64,
+        768
+      ]
+    },
+    {
+      "node": "add_2",
+      "op": "add",
+      "shape": [
+        64,
+        768
+      ]
+    }
+  ],
+  "notes": []
+}

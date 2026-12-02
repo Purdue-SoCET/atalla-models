@@ -13,3 +13,21 @@ build/
 .pytest_cache/
 out/
 atalla-graph/out/
+*.in
+.venv/
+.venvs/
+.DS_Store
+atalla-graph/out/**
+out/**
+*.hex
+
+# per-run program directories of the GEMM shape matrix (summaries are committed, runs are not)
+cycle_runs/sim_a7f2209_shapes/programs/
+
+# local scratch and generated previews
+tmp/
+output/*_preview.png
+output/*_check.png
+output/runs/
+docs/baselines/*envcheck*/
+docs/baselines/*livecheck*/

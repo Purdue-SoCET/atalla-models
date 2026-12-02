@@ -1,0 +1,63 @@
+{
+ "kernel": "softmax",
+ "source": "atalla-sim/third_party/aihw-ppci-compiler/test_validation_kernels/softmax.c",
+ "source_sha256": "51c95991cdcc969d78e6080e9d13bca986304bbdf397da5d9182c7e0fd8b65f3",
+ "compile_flags": "atalla_cc --machine atalla -O 2 -p -S",
+ "asm_sha256": "8272e59138843928c19bb2bf3178cffdf4b7fd8aec57917b9541c3d008054b07",
+ "image_sha256": "fcd8130940fc253e09461dcfc975f67ec06509a6a55358a95084d03747124555",
+ "seeded_dram_words": 18,
+ "atalla_sim_default": {
+  "machine": "atalla-0x01: MEISSA, 16 lanes, 16 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-row scratchpad order",
+  "cycles": 647,
+  "packets_issued": 34,
+  "ops_issued": 38,
+  "cycle_breakdown": {
+   "frontend:icache": 391,
+   "halt:drain": 131,
+   "frontend:refill": 39,
+   "issue": 34,
+   "stall:hazard:scalar_load": 28,
+   "stall:hazard:sdma": 15,
+   "stall:hazard:scalar_alu": 6,
+   "stall:regfile": 2,
+   "stall:hazard:branch": 1
+  },
+  "dram_bytes": 2432,
+  "packet_rule_violations": 0,
+  "dependency_findings": 0
+ },
+ "numpy_reference": {
+  "result": "PASS",
+  "message": "matches the numpy reference",
+  "known_compiler_bug": null
+ },
+ "dram_final_nonzero_words": 18,
+ "dram_final_sha256": "427311ff9dcead46b8c43d7b4e1fc6784f2d8e75ef78360ee656a88e0c15ae6c",
+ "functional_sim": {
+  "packets_executed": 105,
+  "packets_executed_non_nop": 34,
+  "instructions_executed": 38,
+  "packets_static_total": 110,
+  "bytes_moved": 128.0,
+  "final_state_differences_vs_atalla_sim": 0,
+  "first_differences": []
+ },
+ "atalla_sim_rtl_like": {
+  "machine": "atalla-0x01-rtl-like: MEISSA, 16 lanes, 8 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-pad scratchpad order",
+  "cycles": 647,
+  "packets_issued": 34,
+  "cycle_breakdown": {
+   "frontend:icache": 391,
+   "halt:drain": 131,
+   "frontend:refill": 39,
+   "issue": 34,
+   "stall:hazard:scalar_load": 28,
+   "stall:hazard:sdma": 15,
+   "stall:hazard:scalar_alu": 6,
+   "stall:regfile": 2,
+   "stall:hazard:branch": 1
+  },
+  "dram_final_sha256": "427311ff9dcead46b8c43d7b4e1fc6784f2d8e75ef78360ee656a88e0c15ae6c",
+  "dram_equals_default": true
+ }
+}

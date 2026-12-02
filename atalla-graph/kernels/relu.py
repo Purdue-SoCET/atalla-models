@@ -15,15 +15,16 @@ def relu_c(total: int, width: int) -> str:
 
     return (
         "int main() {\n"
-        f"    int cfg = {ADDR_TABLE};\n"
-        "    int IN_GMEM;\n"
-        "    int OUT_GMEM;\n"
-        '    asm("lw_s %0, 0(%1)" : "=r"(IN_GMEM)  : "r"(cfg));\n'
-        '    asm("lw_s %0, 4(%1)" : "=r"(OUT_GMEM) : "r"(cfg));\n'
+        f"   int* cfg_ptr = (int*){ADDR_TABLE};\n"
+        "    int IN_GMEM = *(cfg_ptr + 0);\n"
+        "    int OUT_GMEM = *(cfg_ptr + 1);\n"
         "\n"
         "    int sp = 0;\n"
         "    int all_mask = -1;\n"
         "    int ncols = 1;\n"
+        "    /* Register operand: `reg + 2048` would select addi_s whose signed\n"
+        "     * 12-bit immediate wraps to -2048 (see kernels/add.py). */\n"
+        f"    int tile_bytes = {tile_bytes};\n"
         f"{sdma_s}"
         "\n"
         f"    vec zero_vec = vector_load(sp, 0, {w_m1}, 0);\n"
@@ -45,12 +46,12 @@ def relu_c(total: int, width: int) -> str:
         "        }\n"
         "\n"
         "        scpad_store(sp, OUT_GMEM, sdma_ctl);\n"
-        f"        IN_GMEM = IN_GMEM + {tile_bytes};\n"
-        f"        OUT_GMEM = OUT_GMEM + {tile_bytes};\n"
+        "        IN_GMEM = IN_GMEM + tile_bytes;\n"
+        "        OUT_GMEM = OUT_GMEM + tile_bytes;\n"
         "        tile = tile + 1;\n"
         "    }\n"
         "\n"
-        '    asm("halt");\n'
+        "    atalla_halt();\n"
         "    return 0;\n"
         "}\n"
     )
