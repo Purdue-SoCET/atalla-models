@@ -31,3 +31,13 @@ output/*_check.png
 output/runs/
 docs/baselines/*envcheck*/
 docs/baselines/*livecheck*/
+
+# unified harness (bench/atalla_bench.py): machine-local config and large or path-bearing leg files
+bench/harness.local.toml
+docs/baselines/*/artifacts/
+docs/baselines/*/rtl.dump
+docs/baselines/*/prog.ranges
+docs/baselines/*/prog.syms
+docs/baselines/*/tensors.json
+docs/baselines/*/raw/sb_tensors.*.json
+out/harness-smoke/

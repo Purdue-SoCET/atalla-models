@@ -1,0 +1,23 @@
+# Example configuration for bench/atalla_bench.py.
+#
+# Copy to bench/harness.local.toml (git-ignored) or point $ATALLA_BENCH_CONFIG at a copy.
+# Every key is optional. Resolution order per key: environment variable > this file >
+# discovery next to this repository > unset. Relative paths resolve against the directory
+# of this file; "~" expands. `bench/atalla_bench.py doctor` prints what was resolved and why.
+
+[python]
+# default = "../venv/bin/python"     # env ATALLA_PYTHON; needs torch and numpy (FX path)
+# elf     = "../venv-elf/bin/python" # env ATALLA_ELF_PYTHON; torch, numpy and pillow (ELF path)
+# cycle   = "../venv/bin/python"     # env ATALLA_CYCLE_PYTHON; numpy (atalla-sim on FX programs)
+
+[checkouts]
+# compiler         = "../aihw-ppci-compiler"     # env ATALLA_COMPILER_PATH; default: the submodule, if populated
+# functional_sim   = "../atalla-functional-sim"  # env ATALLA_SIM_PATH; default: the submodule, if populated
+# atalla_inference = "../atalla-inference"       # env ATALLA_INFERENCE_ROOT; ELF path (its submodule slots must be populated)
+# atalla_sim       = "../atalla-sim"             # env ATALLA_SIM_ROOT; default: atalla-inference's atalla-sim
+# rtl              = "../atalla"                 # env ATALLA_RTL_ROOT; RTL checkout with a prebuilt Vsystem_tb
+# mlir             = "../atalla-graph"           # env ATALLA_MLIR_ROOT; built ITaP atalla-graph (MLIR) checkout
+
+[rtl]
+# docker_image = "verilator/verilator:v5.028"        # env ATALLA_RTL_IMAGE; never pulled by the harness
+# binary       = "obj_dir/system_vl/obj/Vsystem_tb"  # relative to checkouts.rtl; never built by the harness

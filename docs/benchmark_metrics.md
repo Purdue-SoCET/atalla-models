@@ -209,9 +209,20 @@ set); a missing metric is never an error and never a zero.
 | `elapsed_s_run_graph`, `elapsed_s_wall` | number | seconds (host) | Python wall-clock time; not a hardware metric |
 | `host_compile_s`, `host_sim_s` | number or null | seconds (host, wall) | summed over emulated nodes: AtallaC -> assembly -> packets -> `.in` text, and the functional-simulator run (image load, execute, state dumps); depends on host load; null before 1.2 |
 | `host_compile_cpu_s`, `host_sim_cpu_s` | number or null | seconds (host, CPU) | the same two phases as user + system CPU time of the run_graph process and its children; not a hardware metric; null before 1.2 |
-| `cycles`, `stalls` | null | - | always null: the functional sim has no timing model |
+| `cycles`, `stalls` | int or null | cycles | null unless the leg's target is the cycle simulator (atalla-sim): the functional sim has no timing model, and RTL cycles are reported only in `target_metrics.rtl.cycles`, never here |
 | `layers` | list of object | - | one row per emulated node: `node`, `op`, `backend`, `shape`, `elems`, `cos_sim`, `rel_l2`, `rel_max`, `max_abs_error`, `sched_packets`, `dyn_packets`, `retired_instructions`, `static_fill`, `bytes_*`, `flops*`, `arithmetic_intensity`, `map_kind`, `dyn_retired_<c>`, `dyn_packets_non_nop`, `packet_violating_rows`, with the units above |
 | `provenance` | object | - | `atalla_models_sha`, `atalla_models_branch`, `compiler_sha`, `functional_sim_sha`, `python`, `torch`, `numpy`, `hostname`. `dirty` flags and the full command are in `config.json` |
+| `path` | string | - | graph-compilation path: `fx` (atalla-graph/run_graph.py), `elf` (atalla-inference linked ELF) or `mlir` (ITaP atalla-graph MLIR compiler); added in 1.4 |
+| `target` | string | - | where the program ran: `fsim` (functional simulator), `cycle` (atalla-sim) or `rtl` (Verilator testbench); `fsim+cycle` only from a stand-alone two-backend `bench/inference/run_inference_benchmark.py` run |
+| `run_group` | string or null | - | group id when the run is one leg of a `bench/atalla_bench.py run` group; null for a stand-alone run |
+| `leg_status` | string | - | `ran` (the simulator executed the program to completion; an accuracy miss is still `ran`) or `failed` |
+| `leg_status_reason` | string or null | - | why the leg failed |
+| `opt_level` | string or null | - | compiler optimisation level actually used (`O0` for the FX per-node programs, `O2` for ELF programs); null when it could not be determined, never guessed |
+| `program` | object | - | `kind` (`fx-node-images` or `elf`), `builder`, `linked`, `count`, `sha256` (for images: SHA-256 of the sorted `name:sha256` lines), `bytes` |
+| `tools` | object | - | `harness`, `path_driver`, `compiler`, `kernels`, `simulator`, `rtl`: each null or `sha`, `short_sha`, `branch`, `dirty` plus a `name` (and `invocation` / `config`); `rtl` also has `verilator`, `docker_image`, `image_id`, `testbench`, `memory_model`. No filesystem paths |
+| `target_metrics` | object | - | exactly one key equal to `target` (two, `fsim` and `cycle`, for `fsim+cycle`). `fsim`: `dyn_packets`, `dyn_packets_non_nop`, `retired_instructions`, `bytes_loaded`, `bytes_written`, `bytes_total`, `flops`, `programs_run`, `scope`. `cycle`: `cycles`, `stalls`, `cycle_breakdown`, `cycles_by_function`, `per_program`, `programs_run`, `programs_failed`, `nodes_not_simulated`, `limit`, `scope`. `rtl`: `cycles`, `timed_out`, `timeout_cycles`, `verilator_wall_s`, `axi_summary`, `axi_by_master`, `dump_bytes`, `scope`. `scope` says what was summed (one linked ELF, or N per-node programs from cold starts) |
+| `output_check` | object | - | `verdict` (`pass`, `fail` or `not_checked`), `reference`, `method`, `source`, `atol`, `rtol`, `nodes_total`, `nodes_passed`, `failing_nodes`, `final_cosine`, `reason` (always given when `not_checked`) |
+| `cross_checks` | list or null | - | copies of the group's cross-check records that involve this leg (`pair`, `legs`, `program_equal`, `values`, `cycles`, `verdict`, `reason`); `[]` when none was requested; null for a stand-alone run |
 | `notes` | list of string | - | harness remarks (for example a rejected `--seed`) |
 <!-- summary-schema-end -->
 

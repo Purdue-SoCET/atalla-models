@@ -34,7 +34,7 @@ import re
 from pathlib import Path
 
 SCHEMA_VERSION = 1
-HARNESS_SCHEMA_VERSION = "1.3"  # bench/run_benchmark.py SUMMARY_SCHEMA_VERSION
+HARNESS_SCHEMA_VERSION = "1.4"  # bench/run_benchmark.py SUMMARY_SCHEMA_VERSION
 
 # Same list as bench/run_benchmark.py RETIRED_CLASSES (functional-sim buckets).
 RETIRED_CLASSES = [
@@ -63,6 +63,9 @@ HARNESS_SUMMARY_KEYS = [
     "packet_rows_checked", "packet_violating_rows", "packet_rule_counts", "packet_legality",
     # schema 1.3 (the size fields of close/size-push): not measured on the ELF path, always null
     "model_size", "host_compile_s", "host_sim_s", "host_compile_cpu_s", "host_sim_cpu_s",
+    # schema 1.4: unified harness (bench/harness/schema.py)
+    "path", "target", "run_group", "leg_status", "leg_status_reason", "opt_level", "program",
+    "tools", "target_metrics", "output_check", "cross_checks",
 ] + [f"dyn_retired_{c}" for c in RETIRED_CLASSES]
 
 HARNESS_LAYER_KEYS = [
@@ -349,8 +352,131 @@ def _layer_rows(raw: Path, manifest: dict, notes: list[str]) -> tuple[list[dict]
     return rows, other
 
 
+BACKEND_TARGET = {"functional": "fsim", "cycle-accurate": "cycle"}
+
+
+def leg_targets(raw: Path, meta: dict) -> list[str]:
+    """Which simulators this raw directory is a run of: ``["fsim"]``, ``["cycle"]`` or both.
+
+    The runner records the requested backends in ``sb_runner_meta.json``; a raw
+    directory without that file is classified by the reports it contains, and an
+    empty one counts as the legacy two-backend run (the wrapper's default).
+    """
+    asked = [BACKEND_TARGET[b] for b in (meta.get("backends") or []) if b in BACKEND_TARGET]
+    if not asked and not meta.get("backends"):
+        if (raw / "functional_perf.out").is_file() or (raw / "sb_functional_report.json").is_file():
+            asked.append("fsim")
+        if (raw / "atalla_sim_perf.json").is_file() or (raw / "sb_cycle_report.json").is_file():
+            asked.append("cycle")
+    return [t for t in ("fsim", "cycle") if t in asked] or ["fsim", "cycle"]
+
+
+def _tool(repos: dict, repo: str, **extra):
+    r = repos.get(repo) or {}
+    if not r.get("sha") and not extra:
+        return None
+    return {"sha": r.get("sha"), "short_sha": r.get("short_sha"), "branch": r.get("branch"),
+            "dirty": r.get("dirty"), **extra}
+
+
+def _v14_fields(s: dict, targets: list[str], meta: dict, repos: dict, reports: dict,
+                perf: dict | None, profile: dict | None) -> dict:
+    """Schema-1.4 keys of an ELF leg (see bench/harness/schema.py for the layout)."""
+    missing = []
+    if "fsim" in targets and s["dyn_packets"] is None:
+        missing.append("the functional simulator produced no functional_perf.out")
+    if "cycle" in targets and s["cycles"] is None:
+        missing.append("atalla-sim produced no cycle count")
+    errors = [str(e).strip().splitlines()[-1] for e in (meta.get("errors") or []) if str(e).strip()]
+    reason = "; ".join(missing + errors[:2]) or None
+
+    used = [reports[k] for k in (("sb_functional",) if targets == ["fsim"] else
+                                 ("sb_cycle", "upstream") if targets == ["cycle"] else
+                                 ("sb_cycle", "upstream", "sb_functional")) if reports.get(k) is not None]
+    if used:
+        main = used[0]
+        res = main.get("results") or []
+        failing = sorted({r["node"] for rep in used for r in (rep.get("results") or []) if not r.get("passed")})
+        ok = all(bool(rep.get("passed")) for rep in used)
+        check = {"verdict": "pass" if ok else "fail",
+                 "reference": "PyTorch bfloat16 activations of the traced graph (torch.fx Interpreter)",
+                 "method": "per node, |actual - expected| <= atol + rtol * |expected| (numpy.allclose)",
+                 "source": "bench/inference/sb_stack_runner.py compare_layers"
+                           + (" and atalla-inference numerical_report.json" if reports.get("upstream") is not None
+                              and "cycle" in targets else ""),
+                 "atol": main.get("atol"), "rtol": main.get("rtol"),
+                 "nodes_total": len(res), "nodes_passed": sum(1 for r in res if r.get("passed")),
+                 "failing_nodes": failing, "final_cosine": s.get("final_cosine"),
+                 "reason": None if ok else "outside tolerance: " + ", ".join(failing)}
+    else:
+        check = {"verdict": "not_checked", "reference": None, "method": None,
+                 "source": "bench/inference/sb_stack_runner.py compare_layers", "atol": None, "rtol": None,
+                 "nodes_total": None, "nodes_passed": None, "failing_nodes": [], "final_cosine": None,
+                 "reason": "no per-layer accuracy report in raw/ (the simulator did not finish, or the "
+                           "comparison itself failed)"}
+
+    sim_cfg = meta.get("atalla_sim_config") or {}
+    cycle_cfg = None
+    if sim_cfg:
+        ic = sim_cfg.get("icache") or {}
+        cycle_cfg = "atalla-sim %s, default machine config of verify_model.py: icache %s bytes %s, DRAM %s" % (
+            sim_cfg.get("atalla_sim_version"), ic.get("size_bytes"), ic.get("starts"), sim_cfg.get("dram_model"))
+    fsim_tool = _tool(repos, "functional_sim", name="atalla-functional-sim",
+                      config="atalla-inference functional_fourpad (four scratchpads)")
+    cycle_tool = _tool(repos, "atalla_sim", name="atalla-sim", config=cycle_cfg)
+    if targets == ["fsim"]:
+        simulator = fsim_tool
+    elif targets == ["cycle"]:
+        simulator = cycle_tool
+    else:
+        simulator = _tool(repos, "atalla_sim", name="atalla-sim (cycle) + atalla-functional-sim %s (functional)"
+                          % ((repos.get("functional_sim") or {}).get("short_sha")), config=cycle_cfg)
+    opt = meta.get("compiler_opt_level")
+    scope = "one linked ELF, whole model"
+    tm = {}
+    if "fsim" in targets:
+        tm["fsim"] = {"dyn_packets": s["dyn_packets"], "dyn_packets_non_nop": s["dyn_packets_non_nop"],
+                      "retired_instructions": s["retired_instructions"], "bytes_loaded": s["bytes_loaded"],
+                      "bytes_written": s["bytes_written"], "bytes_total": s["bytes_total"], "flops": s["flops"],
+                      "programs_run": 1 if s["dyn_packets"] is not None else 0, "scope": scope}
+    if "cycle" in targets:
+        by_fn = {f["function"]: f["cycles"] for f in (profile or {}).get("by_function") or []} or None
+        tm["cycle"] = {"cycles": s["cycles"], "stalls": s["stalls"],
+                       "cycle_breakdown": (perf or {}).get("cycle_breakdown"), "cycles_by_function": by_fn,
+                       "per_program": None, "programs_run": 1 if s["cycles"] is not None else 0,
+                       "programs_failed": 0 if s["cycles"] is not None else 1, "nodes_not_simulated": 0,
+                       "limit": meta.get("limit"), "scope": scope}
+    return {
+        "path": "elf",
+        "target": "+".join(targets),
+        "run_group": None,
+        "leg_status": "failed" if missing else "ran",
+        "leg_status_reason": reason if missing else None,
+        "opt_level": None if opt is None else f"O{opt}",
+        "program": {"kind": "elf", "builder": "atalla-inference build_model.py", "linked": True, "count": 1,
+                    "sha256": s["provenance"].get("elf_sha256"), "bytes": s["provenance"].get("elf_bytes")},
+        "tools": {
+            "harness": _tool(repos, "atalla_models"),
+            "path_driver": _tool(repos, "atalla_inference", name="atalla-inference build_model.py"),
+            "compiler": _tool(repos, "compiler", name="aihw-ppci-compiler",
+                              invocation=meta.get("compiler_policy")),
+            "kernels": _tool(repos, "atalla_kernels", name="atalla-kernels"),
+            "simulator": simulator,
+            "rtl": None,
+        },
+        "target_metrics": tm,
+        "output_check": check,
+        "cross_checks": None,
+    }
+
+
 def summarize(raw_dir, config: dict | None = None) -> dict:
-    """Build the harness-schema summary dict from a raw artifact directory."""
+    """Build the harness-schema summary dict from a raw artifact directory.
+
+    A raw directory may hold one backend only (a leg of ``bench/atalla_bench.py``):
+    the fields the other simulator would have measured are then null. Nothing is
+    copied between sibling legs.
+    """
     raw = Path(raw_dir)
     config = config or {}
     notes: list[str] = list(config.get("notes") or [])
@@ -366,6 +492,10 @@ def summarize(raw_dir, config: dict | None = None) -> dict:
     inf = {}
     for p in sorted(raw.glob("inference.*.json")):
         inf[p.name[len("inference."):-len(".json")]] = json.loads(p.read_text())
+
+    targets = leg_targets(raw, meta)
+    if "cycle" not in targets:
+        upstream = None            # numerical_report.json is atalla-sim's; not this leg's
 
     layers, attr_meta = _layer_rows(raw, manifest, notes)
     final = layers[-1] if layers else {}
@@ -584,6 +714,8 @@ def summarize(raw_dir, config: dict | None = None) -> dict:
         "layer_cycle_sum_equals_cycles": same((attr.get("cycle_accurate") or {}).get("total_cycles"), cycles),
     }
     s["dyn_packets_non_nop"] = nn
+    s.update(_v14_fields(s, targets, meta, repos,
+                         {"upstream": upstream, "sb_cycle": rep_ca, "sb_functional": rep_fn}, perf, profile))
     s["inference_stack"] = stack
     for n in meta.get("notes") or []:
         if n not in notes:

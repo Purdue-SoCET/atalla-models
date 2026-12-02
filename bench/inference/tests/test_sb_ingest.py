@@ -222,6 +222,77 @@ def test_functional_only_run_has_no_cycles(tmp_path):
     assert s["inference_stack"]["cycle_accurate"] is None
 
 
+def test_schema_14_fields_of_the_legacy_two_backend_run(summary):
+    assert summary["schema_version"] == "1.4" and summary["path"] == "elf"
+    assert summary["target"] == "fsim+cycle" and summary["run_group"] is None and summary["cross_checks"] is None
+    assert sorted(summary["target_metrics"]) == ["cycle", "fsim"]
+    assert summary["target_metrics"]["cycle"]["cycles"] == 36940
+    assert summary["target_metrics"]["fsim"]["dyn_packets"] == 16393
+    assert summary["leg_status"] == "ran" and summary["opt_level"] == "O2"
+    assert summary["program"]["kind"] == "elf" and summary["program"]["sha256"].startswith("07c162815f98")
+    oc = summary["output_check"]
+    assert (oc["verdict"], oc["nodes_total"], oc["nodes_passed"], oc["failing_nodes"]) == ("pass", 9, 9, [])
+    tools = summary["tools"]
+    assert tools["simulator"]["short_sha"] == "42245aa" and tools["kernels"]["short_sha"] == "760e389"
+    assert "<stack>" not in json.dumps(tools) and '"path"' not in json.dumps(tools)
+
+
+def test_functional_only_leg(tmp_path):
+    """An elf-fsim leg: only the functional simulator's files are in raw/."""
+    raw = tmp_path / "raw"
+    shutil.copytree(FIXTURE / "raw", raw)
+    for name in ("atalla_sim_perf.json", "atalla_sim_profile.json", "numerical_report.json",
+                 "sb_cycle_report.json"):
+        (raw / name).unlink()
+    attr = json.loads((raw / "sb_layer_attribution.json").read_text())
+    del attr["cycle_accurate"]
+    (raw / "sb_layer_attribution.json").write_text(json.dumps(attr))
+    meta = json.loads((raw / "sb_runner_meta.json").read_text())
+    meta["backends"] = ["functional"]
+    (raw / "sb_runner_meta.json").write_text(json.dumps(meta))
+    s = sb_ingest.summarize(raw, {})
+    assert s["target"] == "fsim" and list(s["target_metrics"]) == ["fsim"] and s["leg_status"] == "ran"
+    assert s["cycles"] is None and s["stalls"] is None and "cycles" not in s["target_metrics"]["fsim"]
+    assert s["dyn_packets"] == 16393 and s["retired_instructions"] == 5666
+    assert s["output_check"]["verdict"] == "pass" and s["output_check"]["nodes_passed"] == 9
+    assert s["tools"]["simulator"]["name"] == "atalla-functional-sim"
+
+
+def test_cycle_only_leg(tmp_path):
+    """An elf-cycle leg: no functional_perf.out, so every functional-sim-only field is null."""
+    raw = tmp_path / "raw"
+    shutil.copytree(FIXTURE / "raw", raw)
+    for name in ("functional_perf.out", "sb_functional_report.json"):
+        (raw / name).unlink()
+    attr = json.loads((raw / "sb_layer_attribution.json").read_text())
+    del attr["functional"]
+    (raw / "sb_layer_attribution.json").write_text(json.dumps(attr))
+    meta = json.loads((raw / "sb_runner_meta.json").read_text())
+    meta["backends"] = ["cycle-accurate"]
+    (raw / "sb_runner_meta.json").write_text(json.dumps(meta))
+    s = sb_ingest.summarize(raw, {})
+    assert s["target"] == "cycle" and list(s["target_metrics"]) == ["cycle"] and s["leg_status"] == "ran"
+    assert s["cycles"] == 36940 and s["stalls"] == 13315
+    for k in ("dyn_packets", "dyn_packets_non_nop", "retired_instructions", "bytes_loaded", "bytes_written",
+              "bytes_total", "flops", "flops_matmul", "dyn_retired_sdma"):
+        assert s[k] is None, k
+    assert s["layers"][0]["cycles"] == 6200 and s["layers"][0]["dyn_packets"] is None
+    assert s["output_check"]["verdict"] == "pass" and s["output_check"]["nodes_total"] == 9
+    assert s["target_metrics"]["cycle"]["cycles_by_function"]
+    assert s["tools"]["simulator"]["name"] == "atalla-sim" and "icache" in s["tools"]["simulator"]["config"]
+
+
+def test_a_leg_whose_simulator_did_not_finish_is_failed(tmp_path):
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    (raw / "sb_runner_meta.json").write_text(json.dumps(
+        {"backends": ["functional"], "errors": ["functional: Traceback\nModuleNotFoundError: No module named 'PIL'"]}))
+    s = sb_ingest.summarize(raw, {})
+    assert s["target"] == "fsim" and s["leg_status"] == "failed"
+    assert "PIL" in s["leg_status_reason"] and s["output_check"]["verdict"] == "not_checked"
+    assert s["output_check"]["reason"]
+
+
 def test_invalid_attribution_is_dropped_and_noted(tmp_path):
     raw = tmp_path / "raw"
     shutil.copytree(FIXTURE / "raw", raw)

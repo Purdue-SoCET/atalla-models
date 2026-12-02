@@ -74,7 +74,7 @@ def test_summary_values_and_rollups():
     assert s["flops_matmul"] == 60 and s["flops_vector"] == 40 and s["flops_scalar"] is None
     assert s["flops_per_dyn_packet"] == 5.0
     assert s["dyn_retired_scalar_alu"] == 7 and s["dyn_retired_sdma"] is None
-    assert s["cycles"] is None and s["stalls"] is None  # functional sim: never a number
+    assert s["cycles"] is None and s["stalls"] is None  # functional-sim leg: never a number
     assert [r["dyn_packets"] for r in s["layers"]] == [12, 8]
     assert (s["dyn_packets"], s["dyn_packets_non_nop"], s["sched_packets_empty"]) == (20, 15, 3)
     assert s["provenance"]["compiler_sha"] == "b" * 40
@@ -126,3 +126,45 @@ def test_documented_fields_match_summary_keys():
                     documented.add(name)
     written = set(rb.summarize(METRICS, CONFIG)) | {"notes"}  # main() appends "notes" after summarize()
     assert documented == written, (sorted(documented - written), sorted(written - documented))
+
+
+def test_schema_14_fields_for_a_standalone_fx_run():
+    cfg = {**CONFIG, "opt_level": "O0",
+           "program": {"images": [{"name": "matmul", "sha256": "0" * 64, "bytes": 10}], "sha256": "1" * 64, "bytes": 10}}
+    s = rb.summarize(METRICS, cfg)
+    assert (s["path"], s["target"], s["run_group"], s["cross_checks"]) == ("fx", "fsim", None, None)
+    assert s["leg_status"] == "ran" and s["leg_status_reason"] is None and s["opt_level"] == "O0"
+    assert s["program"] == {"kind": "fx-node-images", "builder": "atalla-graph/run_graph.py --mode validate",
+                            "linked": False, "count": 1, "sha256": "1" * 64, "bytes": 10}
+    assert list(s["target_metrics"]) == ["fsim"] and s["target_metrics"]["fsim"]["dyn_packets"] == 20
+    assert s["tools"]["compiler"]["sha"] == "b" * 40 and s["tools"]["rtl"] is None
+    assert '"path"' not in json.dumps(s["tools"])        # no filesystem paths in the tools block
+    assert s["output_check"]["verdict"] == "not_checked" and s["output_check"]["reason"]  # METRICS has no verdict
+    assert rb.summarize({**METRICS, "verdict": "pass"}, cfg)["output_check"]["verdict"] == "pass"
+    assert rb.summarize({**METRICS, "verdict": "fail", "strict_fail_reasons": ["cos"]}, cfg)["output_check"] \
+        ["verdict"] == "fail"
+    keys = list(s)
+    assert keys.index("provenance") < keys.index("path") < keys.index("cross_checks")
+    # a run that produced no metrics is a failed leg, with the reason
+    f = rb.summarize({}, {})
+    assert f["leg_status"] == "failed" and f["leg_status_reason"] and f["output_check"]["verdict"] == "not_checked"
+
+
+def test_provenance_is_null_for_a_directory_that_is_not_its_own_checkout(tmp_path):
+    """`git -C <empty submodule dir>` would report the parent repo's commit; record null instead."""
+    inside = REPO_ROOT / "bench"                       # inside the repo, not a top level
+    (tmp_path / "atalla_cc").mkdir()
+    (tmp_path / "src").mkdir()
+    old = dict(rb.SUBMODULES)
+    try:
+        rb.SUBMODULES["compiler"] = inside
+        prov = rb.git_provenance({})
+        assert prov["compiler"]["sha"] is None and prov["compiler"]["dirty"] is None
+        assert prov["atalla_models"]["sha"]             # the repo root itself is a top level
+        # an env override that points at a real compiler / simulator directory wins over the submodule
+        dirs = rb.effective_dirs({"ATALLA_COMPILER_PATH": str(tmp_path), "ATALLA_SIM_PATH": str(tmp_path)})
+        assert dirs["compiler"] == tmp_path and dirs["functional_sim"] == tmp_path
+        assert rb.git_provenance({"ATALLA_COMPILER_PATH": str(tmp_path)})["compiler"]["sha"] is None
+    finally:
+        rb.SUBMODULES.clear()
+        rb.SUBMODULES.update(old)

@@ -34,11 +34,13 @@ from __future__ import annotations
 
 import argparse
 import datetime as _dt
+import hashlib
 import json
 import os
 import platform
 import shlex
 import socket
+import re
 import subprocess
 import sys
 import time
@@ -85,7 +87,11 @@ BACKEND_BUCKET = {
 #   (docs/baselines-size-2026-11-29: size/host fields, legacy packetizer;
 #   docs/baselines-2026-11-29-legal: packet fields).
 # 1.3 (2026-11-30): the union of both 1.2 field sets; nothing removed or renamed.
-SUMMARY_SCHEMA_VERSION = "1.3"
+# 1.4 (2026-12-02): eleven keys for the unified harness (bench/atalla_bench.py): path, target,
+#   run_group, leg_status, leg_status_reason, opt_level, program, tools, target_metrics,
+#   output_check, cross_checks. Nothing removed or renamed; a stand-alone run of this
+#   script is path "fx", target "fsim", run_group null. Layout: bench/harness/schema.py.
+SUMMARY_SCHEMA_VERSION = "1.4"
 
 RETIRED_CLASSES = [
     "branch_control", "sdma", "scalar_mem", "scalar_alu",
@@ -107,17 +113,75 @@ def _git(repo: Path, *args: str) -> str | None:
         return None
 
 
-def git_provenance() -> dict:
+def effective_dirs(env=None) -> dict:
+    """The directories run_graph.py will really use: ``ATALLA_COMPILER_PATH`` /
+    ``ATALLA_SIM_PATH`` when they point at a compiler / functional simulator, else the
+    submodule directories (same rule as atalla-graph/codegen/c_emitter.py and run_graph.py)."""
+    env = os.environ if env is None else env
+    dirs = dict(SUBMODULES)
+    comp = env.get("ATALLA_COMPILER_PATH")
+    if comp and (Path(comp) / "atalla_cc").exists():
+        dirs["compiler"] = Path(comp)
+    sim = env.get("ATALLA_SIM_PATH")
+    if sim and (Path(sim) / "src").exists():
+        dirs["functional_sim"] = Path(sim)
+    return dirs
+
+
+def git_provenance(env=None) -> dict:
+    """SHA / branch / dirty flag of each effective directory, and only when that
+    directory is the top level of its own checkout: ``git -C`` on an empty submodule
+    directory would otherwise report the parent repository's commit."""
     prov = {}
-    for name, path in SUBMODULES.items():
+    for name, path in effective_dirs(env).items():
+        top = _git(path, "rev-parse", "--show-toplevel")
+        own = top is not None and Path(top).resolve() == Path(path).resolve()
         prov[name] = {
             "path": str(path),
-            "sha": _git(path, "rev-parse", "HEAD"),
-            "short_sha": _git(path, "rev-parse", "--short", "HEAD"),
-            "branch": _git(path, "rev-parse", "--abbrev-ref", "HEAD"),
-            "dirty": bool(_git(path, "status", "--porcelain", "--untracked-files=no")),
+            "sha": _git(path, "rev-parse", "HEAD") if own else None,
+            "short_sha": _git(path, "rev-parse", "--short", "HEAD") if own else None,
+            "branch": _git(path, "rev-parse", "--abbrev-ref", "HEAD") if own else None,
+            "dirty": bool(_git(path, "status", "--porcelain", "--untracked-files=no")) if own else None,
         }
     return prov
+
+
+def fx_opt_level(compiler_dir: Path | None) -> tuple[str | None, str | None]:
+    """(opt level, note). Read from the compile call, never guessed: atalla-graph's
+    ``compile_c`` runs ``python -m ppci atalla_cc`` and, when it passes no ``-O``, the
+    level is the default of the compiler CLI's ``-O`` option."""
+    try:
+        src = (GRAPH_DIR / "codegen" / "c_emitter.py").read_text(errors="replace")
+        call = re.search(r'"-m",\s*"ppci",\s*"atalla_cc"(.*?)\]', src, re.S)
+        if call is None:
+            return None, "opt_level: the ppci atalla_cc call was not found in codegen/c_emitter.py"
+        explicit = re.search(r'"-O(\w)?"(?:\s*,\s*"(\w)")?', call.group(1))
+        if explicit and (explicit.group(1) or explicit.group(2)):
+            return "O" + (explicit.group(1) or explicit.group(2)), None
+        cli = (Path(compiler_dir) / "ppci" / "cli" / "compile_base.py").read_text(errors="replace")
+        default = re.search(r'"-O".*?default\s*=\s*"(\w)"', cli, re.S)
+        if default:
+            return "O" + default.group(1), None
+        return None, "opt_level: no default for -O found in the compiler's ppci/cli/compile_base.py"
+    except (OSError, TypeError) as e:
+        return None, f"opt_level could not be determined ({type(e).__name__})"
+
+
+def node_images(run_dir: Path, metrics: dict) -> dict:
+    """The per-node programs the functional sim executed: ``out/<node>.in`` of every
+    emulated node. ``sha256`` is the SHA-256 of the sorted ``name:sha256`` lines."""
+    rows = []
+    for k in metrics.get("kernel_metrics") or []:
+        if str(k.get("backend", "")).lower() not in ("emulator", "emu", "atalla"):
+            continue
+        p = Path(run_dir) / "out" / f"{k.get('name')}.in"
+        if p.is_file():
+            data = p.read_bytes()
+            rows.append({"name": k.get("name"), "sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data)})
+    lines = sorted(f"{r['name']}:{r['sha256']}" for r in rows)
+    return {"images": rows,
+            "sha256": hashlib.sha256("\n".join(lines).encode()).hexdigest() if rows else None,
+            "bytes": sum(r["bytes"] for r in rows) if rows else None}
 
 
 def lib_versions() -> dict:
@@ -301,7 +365,74 @@ def summarize(metrics: dict, config: dict) -> dict:
         "numpy": _get(config, "versions", "numpy"),
         "hostname": config.get("hostname"),
     }
+    s.update(_v14_fields(metrics, config, s))
     return s
+
+
+def _tool(cfg: dict, repo: str, **extra):
+    g = _get(cfg, "git", repo) or {}
+    if not g.get("sha") and not extra:
+        return None
+    return {"sha": g.get("sha"), "short_sha": g.get("short_sha"), "branch": g.get("branch"),
+            "dirty": g.get("dirty"), **extra}
+
+
+def _v14_fields(metrics: dict, config: dict, s: dict) -> dict:
+    """The schema-1.4 keys for a stand-alone FX run on the functional simulator."""
+    ran = bool(metrics.get("kernel_metrics")) or bool(metrics.get("end_to_end"))
+    prog = config.get("program") or {}
+    n = len(prog.get("images") or []) or s.get("emulated_layer_count")
+    verdict = metrics.get("verdict")
+    if not ran:
+        check = {"verdict": "not_checked", "reason": "the run produced no metrics.json"}
+    elif verdict is None:
+        check = {"verdict": "not_checked",
+                 "reason": "run_graph.py reported no end-to-end verdict (oracle inputs or an old run_graph.py)"}
+    else:
+        strict_miss = "; ".join(metrics.get("strict_fail_reasons") or []) or None
+        check = {"verdict": "fail" if verdict == "fail" else "pass",
+                 "reason": None if verdict == "pass" else
+                 ("relaxed gate only (final cosine > 0.95); strict thresholds missed: %s" % strict_miss
+                  if verdict == "relaxed_pass" else strict_miss)}
+    return {
+        "path": "fx",
+        "target": "fsim",
+        "run_group": None,
+        "leg_status": "ran" if ran else "failed",
+        "leg_status_reason": None if ran else "run_graph.py wrote no usable metrics.json (see run.log)",
+        "opt_level": config.get("opt_level"),
+        "program": {"kind": "fx-node-images", "builder": "atalla-graph/run_graph.py --mode validate",
+                    "linked": False, "count": n or 0, "sha256": prog.get("sha256"), "bytes": prog.get("bytes")},
+        "tools": {
+            "harness": _tool(config, "atalla_models"),
+            "path_driver": _tool(config, "atalla_models", name="atalla-graph/run_graph.py"),
+            "compiler": _tool(config, "compiler", name="aihw-ppci-compiler",
+                              invocation="python -m ppci atalla_cc -m atalla -S (per node)"),
+            "kernels": _tool(config, "atalla_models", name="atalla-graph/kernels (in-tree generators)"),
+            "simulator": _tool(config, "functional_sim", name="atalla-functional-sim",
+                               config="src.functional_sim.run, one program per emulated node"),
+            "rtl": None,
+        },
+        "target_metrics": {"fsim": {
+            "dyn_packets": s.get("dyn_packets"), "dyn_packets_non_nop": s.get("dyn_packets_non_nop"),
+            "retired_instructions": s.get("retired_instructions"), "bytes_loaded": s.get("bytes_loaded"),
+            "bytes_written": s.get("bytes_written"), "bytes_total": s.get("bytes_total"),
+            "flops": s.get("flops"), "programs_run": s.get("emulated_layer_count"),
+            "scope": ("sum over %s per-node programs, each from a cold start, host hand-off between nodes"
+                      % (s.get("emulated_layer_count") if s.get("emulated_layer_count") is not None else "the")),
+        }},
+        "output_check": {
+            "verdict": check["verdict"],
+            "reference": "BF16 PyTorch output of the traced graph" if ran else None,
+            "method": "run_graph.py end_to_end_verdict on the final output (cos >= 0.999, rel-L2 <= 0.02, "
+                      "rel-max <= 0.05, packet legality)" if ran else None,
+            "source": "atalla-graph/run_graph.py metrics.json",
+            "atol": None, "rtol": None, "nodes_total": None, "nodes_passed": None, "failing_nodes": [],
+            "final_cosine": s.get("final_cosine"),
+            "reason": check["reason"],
+        },
+        "cross_checks": None,
+    }
 
 
 # --------------------------------------------------------------------------- #
@@ -425,10 +556,14 @@ def main(argv=None) -> int:
         "hostname": socket.gethostname(),
         "platform": platform.platform(),
         "versions": lib_versions(),
-        "git": git_provenance(),
+        "git": git_provenance(env),
         "shapes": shapes,
         "notes": notes,
     }
+    config["opt_level"], opt_note = fx_opt_level(effective_dirs(env)["compiler"])
+    if opt_note:
+        notes.append(opt_note)
+    config["program"] = node_images(run_dir, metrics)
     (run_dir / "config.json").write_text(json.dumps(config, indent=2))
     summary = summarize(metrics, config)
     if metrics and summary["packet_rtl_legal"] is not True:
