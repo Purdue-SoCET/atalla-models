@@ -1,0 +1,5 @@
+$ /Users/robertzhang/.venvs/atalla/bin/python run_graph.py --model vit_micro --mode validate --out-dir /private/tmp/claude-501/-Users-robertzhang-Documents-GitHub-aihw-atalla-models/43002a6e-c4c9-42dc-946d-da035146a080/scratchpad/int/runs/vit_micro__default-sdpa-chained__20261130-0046/out --metrics-json /private/tmp/claude-501/-Users-robertzhang-Documents-GitHub-aihw-atalla-models/43002a6e-c4c9-42dc-946d-da035146a080/scratchpad/int/runs/vit_micro__default-sdpa-chained__20261130-0046/metrics.json --layer-metrics-csv /private/tmp/claude-501/-Users-robertzhang-Documents-GitHub-aihw-atalla-models/43002a6e-c4c9-42dc-946d-da035146a080/scratchpad/int/runs/vit_micro__default-sdpa-chained__20261130-0046/layers.csv --seed 42 --quiet
+  COVERAGE (validate): 28 operators = 19 emulated on the simulator, 2 host NumPy, 0 skipped, 7 passthrough (7 layout-only, 0 PyTorch reference / not executed)
+    layout-only passthrough (host reshape/alias/cast of the chained value): transpose x7
+    host NumPy: atalla_sdpa x1, gelu x1
+  Packets: packetizer=compiler; 5810 rows in 19/19 images audited, 0 violate the RTL packet rules -> RTL-legal

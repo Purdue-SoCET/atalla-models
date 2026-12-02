@@ -1,0 +1,325 @@
+{
+ "conditions": "One ELF per model via atalla-inference build_model (compile_kernels.py: ppci O2, packetized), seed 42, scale 0.01; atalla-sim 42245aa default platform as atalla-inference builds it (strict, cold 8 KB direct-mapped icache, fixed 6-cycle DRAM latency), pure-Python models, profile=True plus read-only per-cycle observer (bench/inference/sb_stack_runner.py). basic and alexnet_small: committed runs in atalla-models close/fa26-final docs/baselines-inference-2026-11-29 (atalla-inference 0707ac4, atalla-kernels 760e389). layernorm_smoke, gpt2_mlp, gpt2_attn, gpt2_block, vit_micro: run 2026-11-30 on LOCAL unpushed atalla-inference feat/transformer-blocks e765f23 + atalla-kernels feat/transformer-blocks 1d5daab, compiler 4830deaa. Cycle totals equal the un-instrumented verify_model counts for all seven. Not RTL.",
+ "method": "Every simulated cycle is charged to the kernel call of run_graph in flight (packet address -> function symbol -> call index, call sequence checked against graph_schedule.c); each call maps to one operator kind by its ABI symbol: matmul_kernel+matmul_dynamic_kernel -> matmul_linear (whole kernel call: operand staging, array, write-back); conv_kernel -> convolution (includes on-device im2col helpers atalla_stage_row+atalla_extract_row, the tile compute and write-back); maxpool_kernel -> max_pool; layernorm_kernel -> layer_norm; softmax_kernel -> softmax; gelu_kernel -> gelu; add_kernel+mul_scalar_kernel -> add_residual_scale_mask (bias adds of linear layers are add_kernel calls and land here, see linear_bias_add_pct); relu_kernel -> relu; flatten_kernel -> flatten; run_graph/main/boot stub glue + halt drain -> other_startup. array_busy_pct = cycles in which the systolic array did a multiply (PerfMonitor 'array'); vector_busy_pct = cycles with a vector-lane op in flight (PerfMonitor 'lanes'); both are shares of total cycles and overlap other units. im2col_pct = cycles whose packet is in atalla_stage_row/atalla_extract_row during conv calls, share of total cycles.",
+ "limits": [
+  "Shares are of cycles on atalla-sim 42245aa at its default config, not RTL and not wall time; a cold icache means first-use fetch misses are charged to whichever kernel runs first.",
+  "Linear = matmul + bias add in the graph; only the matmul part is in matmul_linear. Attention scale is folded at build time except vit_micro's mul_scalar call; causal mask is an add_kernel call.",
+  "A few cycles at call boundaries carry a neighbouring function's packet (1-40 per call); they stay with the call in flight.",
+  "Transformer models are tiny (width 32, one block), single seed, single run; simulator is deterministic so no variance was measured.",
+  "relu and flatten are reported as their own kinds because the requested eight groups have no slot for them; add them to other_startup if exactly eight groups are needed."
+ ],
+ "kind_order": [
+  "matmul_linear",
+  "convolution",
+  "max_pool",
+  "layer_norm",
+  "softmax",
+  "gelu",
+  "add_residual_scale_mask",
+  "relu",
+  "flatten",
+  "other_startup"
+ ],
+ "models": [
+  {
+   "model": "basic",
+   "cycles": 36940,
+   "shares": {
+    "matmul_linear": 48.79,
+    "convolution": 0.0,
+    "max_pool": 0.0,
+    "layer_norm": 0.0,
+    "softmax": 0.0,
+    "gelu": 0.0,
+    "add_residual_scale_mask": 34.14,
+    "relu": 14.06,
+    "flatten": 0.0,
+    "other_startup": 3.01
+   },
+   "cycles_by_kind": {
+    "matmul_linear": 18023,
+    "convolution": 0,
+    "max_pool": 0,
+    "layer_norm": 0,
+    "softmax": 0,
+    "gelu": 0,
+    "add_residual_scale_mask": 12612,
+    "relu": 5192,
+    "flatten": 0,
+    "other_startup": 1113
+   },
+   "array_busy_pct": 8.32,
+   "vector_busy_pct": 2.61,
+   "im2col_pct": 0.0,
+   "im2col_pct_of_convolution": 0.0,
+   "linear_bias_add_pct": 25.54,
+   "runtime_rhs_matmul_pct": 0.0,
+   "kernel_calls": {
+    "matmul_kernel": 3,
+    "add_kernel": 4,
+    "relu_kernel": 2
+   },
+   "elf_sha256": "07c162815f9873a71b4425707120be8b4e8f18ca07bff50d794b5418a979dc6c",
+   "source": "docs/baselines-inference-2026-11-29/basic__default__20261129-1634"
+  },
+  {
+   "model": "layernorm_smoke",
+   "cycles": 12668,
+   "shares": {
+    "matmul_linear": 49.08,
+    "convolution": 0.0,
+    "max_pool": 0.0,
+    "layer_norm": 19.21,
+    "softmax": 0.0,
+    "gelu": 0.0,
+    "add_residual_scale_mask": 26.26,
+    "relu": 0.0,
+    "flatten": 0.0,
+    "other_startup": 5.45
+   },
+   "cycles_by_kind": {
+    "matmul_linear": 6218,
+    "convolution": 0,
+    "max_pool": 0,
+    "layer_norm": 2434,
+    "softmax": 0,
+    "gelu": 0,
+    "add_residual_scale_mask": 3326,
+    "relu": 0,
+    "flatten": 0,
+    "other_startup": 690
+   },
+   "array_busy_pct": 8.08,
+   "vector_busy_pct": 2.23,
+   "im2col_pct": 0.0,
+   "im2col_pct_of_convolution": 0.0,
+   "linear_bias_add_pct": 26.26,
+   "runtime_rhs_matmul_pct": 0.0,
+   "kernel_calls": {
+    "matmul_kernel": 1,
+    "add_kernel": 1,
+    "layernorm_kernel": 1
+   },
+   "elf_sha256": "0185c723b4cdc3061b5067b952ad9cf7d1e29a53a4db6295dc3c51935054d4bb",
+   "source": "docs/crossref/per_model_cycles_2026-11-30/layernorm_smoke"
+  },
+  {
+   "model": "gpt2_mlp",
+   "cycles": 93953,
+   "shares": {
+    "matmul_linear": 42.74,
+    "convolution": 0.0,
+    "max_pool": 0.0,
+    "layer_norm": 8.46,
+    "softmax": 0.0,
+    "gelu": 28.86,
+    "add_residual_scale_mask": 18.89,
+    "relu": 0.0,
+    "flatten": 0.0,
+    "other_startup": 1.05
+   },
+   "cycles_by_kind": {
+    "matmul_linear": 40162,
+    "convolution": 0,
+    "max_pool": 0,
+    "layer_norm": 7949,
+    "softmax": 0,
+    "gelu": 27115,
+    "add_residual_scale_mask": 17745,
+    "relu": 0,
+    "flatten": 0,
+    "other_startup": 982
+   },
+   "array_busy_pct": 8.72,
+   "vector_busy_pct": 13.7,
+   "im2col_pct": 0.0,
+   "im2col_pct_of_convolution": 0.0,
+   "linear_bias_add_pct": 15.69,
+   "runtime_rhs_matmul_pct": 0.0,
+   "kernel_calls": {
+    "layernorm_kernel": 1,
+    "matmul_kernel": 2,
+    "add_kernel": 3,
+    "gelu_kernel": 1
+   },
+   "elf_sha256": "ea74b4ce3250116fda28bd8493c1c43a13a214ed9ff383d57033e694c9ab7cbb",
+   "source": "docs/crossref/per_model_cycles_2026-11-30/gpt2_mlp"
+  },
+  {
+   "model": "gpt2_attn",
+   "cycles": 75775,
+   "shares": {
+    "matmul_linear": 53.67,
+    "convolution": 0.0,
+    "max_pool": 0.0,
+    "layer_norm": 10.52,
+    "softmax": 8.33,
+    "gelu": 0.0,
+    "add_residual_scale_mask": 25.05,
+    "relu": 0.0,
+    "flatten": 0.0,
+    "other_startup": 2.43
+   },
+   "cycles_by_kind": {
+    "matmul_linear": 40671,
+    "convolution": 0,
+    "max_pool": 0,
+    "layer_norm": 7972,
+    "softmax": 6309,
+    "gelu": 0,
+    "add_residual_scale_mask": 18979,
+    "relu": 0,
+    "flatten": 0,
+    "other_startup": 1844
+   },
+   "array_busy_pct": 9.46,
+   "vector_busy_pct": 9.09,
+   "im2col_pct": 0.0,
+   "im2col_pct_of_convolution": 0.0,
+   "linear_bias_add_pct": 16.67,
+   "runtime_rhs_matmul_pct": 22.22,
+   "kernel_calls": {
+    "layernorm_kernel": 1,
+    "matmul_kernel": 4,
+    "add_kernel": 6,
+    "matmul_dynamic_kernel": 2,
+    "softmax_kernel": 1
+   },
+   "elf_sha256": "9ac57acc18f0c947c05898ff3cd73d2a859f9785b99d9ebd155b8e9b6b6be00e",
+   "source": "docs/crossref/per_model_cycles_2026-11-30/gpt2_attn"
+  },
+  {
+   "model": "gpt2_block",
+   "cycles": 169993,
+   "shares": {
+    "matmul_linear": 47.62,
+    "convolution": 0.0,
+    "max_pool": 0.0,
+    "layer_norm": 9.28,
+    "softmax": 3.73,
+    "gelu": 15.95,
+    "add_residual_scale_mask": 21.93,
+    "relu": 0.0,
+    "flatten": 0.0,
+    "other_startup": 1.49
+   },
+   "cycles_by_kind": {
+    "matmul_linear": 80931,
+    "convolution": 0,
+    "max_pool": 0,
+    "layer_norm": 15773,
+    "softmax": 6348,
+    "gelu": 27121,
+    "add_residual_scale_mask": 37282,
+    "relu": 0,
+    "flatten": 0,
+    "other_startup": 2538
+   },
+   "array_busy_pct": 9.04,
+   "vector_busy_pct": 11.63,
+   "im2col_pct": 0.0,
+   "im2col_pct_of_convolution": 0.0,
+   "linear_bias_add_pct": 16.36,
+   "runtime_rhs_matmul_pct": 10.05,
+   "kernel_calls": {
+    "layernorm_kernel": 2,
+    "matmul_kernel": 6,
+    "add_kernel": 9,
+    "matmul_dynamic_kernel": 2,
+    "softmax_kernel": 1,
+    "gelu_kernel": 1
+   },
+   "elf_sha256": "7d5baccb460f99be2f7e299dcab624ba0a41d4517a445ef34b4dd738b8701b3a",
+   "source": "docs/crossref/per_model_cycles_2026-11-30/gpt2_block"
+  },
+  {
+   "model": "vit_micro",
+   "cycles": 145960,
+   "shares": {
+    "matmul_linear": 46.84,
+    "convolution": 0.0,
+    "max_pool": 0.0,
+    "layer_norm": 10.91,
+    "softmax": 4.36,
+    "gelu": 9.74,
+    "add_residual_scale_mask": 26.13,
+    "relu": 0.0,
+    "flatten": 0.0,
+    "other_startup": 2.02
+   },
+   "cycles_by_kind": {
+    "matmul_linear": 68371,
+    "convolution": 0,
+    "max_pool": 0,
+    "layer_norm": 15919,
+    "softmax": 6366,
+    "gelu": 14222,
+    "add_residual_scale_mask": 38139,
+    "relu": 0,
+    "flatten": 0,
+    "other_startup": 2943
+   },
+   "array_busy_pct": 8.42,
+   "vector_busy_pct": 10.34,
+   "im2col_pct": 0.0,
+   "im2col_pct_of_convolution": 0.0,
+   "linear_bias_add_pct": 17.95,
+   "runtime_rhs_matmul_pct": 11.65,
+   "kernel_calls": {
+    "matmul_kernel": 7,
+    "add_kernel": 10,
+    "layernorm_kernel": 2,
+    "matmul_dynamic_kernel": 2,
+    "mul_scalar_kernel": 1,
+    "softmax_kernel": 1,
+    "gelu_kernel": 1
+   },
+   "elf_sha256": "2026b25135cdaf3fe82ca12cd15d8c30505d63900569d013e4fd572b43fb3189",
+   "source": "docs/crossref/per_model_cycles_2026-11-30/vit_micro"
+  },
+  {
+   "model": "alexnet_small",
+   "cycles": 4772253,
+   "shares": {
+    "matmul_linear": 0.86,
+    "convolution": 86.86,
+    "max_pool": 11.06,
+    "layer_norm": 0.0,
+    "softmax": 0.0,
+    "gelu": 0.0,
+    "add_residual_scale_mask": 0.32,
+    "relu": 0.64,
+    "flatten": 0.21,
+    "other_startup": 0.05
+   },
+   "cycles_by_kind": {
+    "matmul_linear": 41136,
+    "convolution": 4144820,
+    "max_pool": 527982,
+    "layer_norm": 0,
+    "softmax": 0,
+    "gelu": 0,
+    "add_residual_scale_mask": 15316,
+    "relu": 30621,
+    "flatten": 10009,
+    "other_startup": 2369
+   },
+   "array_busy_pct": 1.16,
+   "vector_busy_pct": 2.65,
+   "im2col_pct": 67.59,
+   "im2col_pct_of_convolution": 77.82,
+   "linear_bias_add_pct": 0.32,
+   "runtime_rhs_matmul_pct": 0.0,
+   "kernel_calls": {
+    "conv_kernel": 5,
+    "relu_kernel": 7,
+    "maxpool_kernel": 3,
+    "flatten_kernel": 1,
+    "matmul_kernel": 3,
+    "add_kernel": 3
+   },
+   "elf_sha256": "1d56f6d49edecb880f2b8b8dae023d57e2118bf43193f18fd98c577aaedd0a92",
+   "source": "docs/baselines-inference-2026-11-29/alexnet_small__scale0.01__20261129-1634"
+  }
+ ]
+}

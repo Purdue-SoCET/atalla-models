@@ -1,0 +1,128 @@
+[
+ {
+  "index": 0,
+  "abi_symbol": "layernorm_kernel",
+  "tensors": [
+   "x",
+   "ln_1_weight",
+   "ln_1_bias",
+   "layer_norm"
+  ]
+ },
+ {
+  "index": 1,
+  "abi_symbol": "matmul_kernel",
+  "tensors": [
+   "layer_norm",
+   "transpose_1",
+   "matmul_2"
+  ]
+ },
+ {
+  "index": 2,
+  "abi_symbol": "add_kernel",
+  "tensors": [
+   "matmul_2",
+   "q_proj_bias",
+   "add_2"
+  ]
+ },
+ {
+  "index": 3,
+  "abi_symbol": "matmul_kernel",
+  "tensors": [
+   "layer_norm",
+   "transpose_2",
+   "matmul_3"
+  ]
+ },
+ {
+  "index": 4,
+  "abi_symbol": "add_kernel",
+  "tensors": [
+   "matmul_3",
+   "k_proj_bias",
+   "add_3"
+  ]
+ },
+ {
+  "index": 5,
+  "abi_symbol": "matmul_kernel",
+  "tensors": [
+   "layer_norm",
+   "transpose_3",
+   "matmul_4"
+  ]
+ },
+ {
+  "index": 6,
+  "abi_symbol": "add_kernel",
+  "tensors": [
+   "matmul_4",
+   "v_proj_bias",
+   "add_4"
+  ]
+ },
+ {
+  "index": 7,
+  "abi_symbol": "matmul_dynamic_kernel",
+  "tensors": [
+   "add_2",
+   "add_3",
+   "matmul"
+  ]
+ },
+ {
+  "index": 8,
+  "abi_symbol": "add_kernel",
+  "tensors": [
+   "causal_mask",
+   "matmul",
+   "add"
+  ]
+ },
+ {
+  "index": 9,
+  "abi_symbol": "softmax_kernel",
+  "tensors": [
+   "add",
+   "softmax"
+  ]
+ },
+ {
+  "index": 10,
+  "abi_symbol": "matmul_dynamic_kernel",
+  "tensors": [
+   "softmax",
+   "add_4",
+   "matmul_1"
+  ]
+ },
+ {
+  "index": 11,
+  "abi_symbol": "matmul_kernel",
+  "tensors": [
+   "matmul_1",
+   "transpose_4",
+   "matmul_5"
+  ]
+ },
+ {
+  "index": 12,
+  "abi_symbol": "add_kernel",
+  "tensors": [
+   "matmul_5",
+   "c_proj_bias",
+   "add_5"
+  ]
+ },
+ {
+  "index": 13,
+  "abi_symbol": "add_kernel",
+  "tensors": [
+   "x",
+   "add_5",
+   "add_1"
+  ]
+ }
+]

@@ -1,0 +1,2 @@
+run_dir: /Users/robertzhang/Documents/GitHub/aihw/poster-exp/weight-stationary/runs/basic__sched-weight_stationary__20261117-0124
+returncode=0 elapsed=8.3s strict_pass=None final_cosine=1.0 coverage E/N/P=10/0/1 sched_pkts=1572 dyn_pkts=2722 retired=3192 bytes L/W=7296/640 flops=7860.0

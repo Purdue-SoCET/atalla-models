@@ -1,0 +1,49 @@
+/Users/robertzhang/Documents/GitHub/aihw/sem-close/wrapup/cycle_runs/sim_a7f2209_merged/programs/baseline_32x32x128/O0/prog.in: 37557 cycles (9.2 s)
+machine: atalla-0x01: MEISSA, 16 lanes, 16 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-row scratchpad order
+
+37557 cycles
+
+where the cycles went:
+  frontend:refill           15300   40.7%
+  issue                      7241   19.3%
+  stall:hazard:scalar_load     6905   18.4%
+  stall:scpad_order          2708    7.2%
+  stall:hazard:sdma          2227    5.9%
+  stall:hazard:scalar_alu     1728    4.6%
+  stall:hazard:branch         647    1.7%
+  stall:regfile               349    0.9%
+  halt:drain                  341    0.9%
+  stall:hazard:scalar_muldiv       72    0.2%
+  stall:ex5                    35    0.1%
+  stall:ex1                     4    0.0%
+
+issue: 7241 packets (0.193/cycle), 7569 ops (0.202/cycle), slots 26.1% full
+instruction mix: scalar_alu 2578, scalar_load 1920, vreg_load 900, vreg_store 644, branch 554, scalar_store 374, weight_load 128, convert 128, gemm 128, vector_lane 128, scalar_muldiv 66, sdma_load 16, sdma_store 4, halt 1
+
+unit busy:
+  lsu                7155   19.1%
+  dcache             6339   16.9%
+  gsau               4992   13.3%
+  dram_channel       4208   11.2%
+  sdma1              4136   11.0%
+  array              4096   10.9%
+  vlsu3              3712    9.9%
+  vlsu1              2048    5.5%
+  sdma0              1584    4.2%
+  vlsu0              1056    2.8%
+  lanes               256    0.7%
+  ex4                 132    0.4%
+  ex2                 128    0.3%
+
+DRAM: 33664 bytes in 4208 bursts, 0.90 B/cycle of 8 peak, channel busy 11.2%
+  dcache       80 bursts      640 bytes  waited 0 cycles
+  scpad0     1056 bursts     8448 bytes  waited 396 cycles
+  scpad1     3072 bursts    24576 bytes  waited 1792 cycles
+
+work: 266240 FLOPs (lanes 4096, array 262144), 7.1 FLOP/cycle, array MAC use 0.34%
+arithmetic intensity: 7.91 FLOP/DRAM byte
+
+performance report written to perf.json
+dependency check: nothing found
+output 0x7000 (bf16): shape 32x32, min -7.406, max 7.781, mean 0.1087: [-0.3125, 1.109, -0.4453, -1.508, 0.9648, -1.422, ...]
+  saved to C_cycle.npy

@@ -1,0 +1,6 @@
+name = "rtl40b7-dc2"
+description = "a7f2209 default plus RTL 40b7fcd9 dcache instance READ_LATENCY 2 and ld_st_unit DEPTH 8"
+[core]
+lsu_depth = 8
+[dcache]
+sram_read_latency = 2

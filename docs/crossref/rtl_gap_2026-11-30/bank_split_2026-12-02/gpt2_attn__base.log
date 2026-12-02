@@ -1,0 +1,57 @@
+~/Documents/GitHub/aihw/sem-close/rtl-run/inputs/gpt2_attn.elf: 73411 cycles (13.0 s)
+machine: atalla-0x01: MEISSA, 16 lanes, 16 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-row scratchpad order
+
+73411 cycles
+
+where the cycles went:
+  frontend:refill           28880   39.3%
+  stall:hazard:sdma         13231   18.0%
+  issue                     10604   14.4%
+  frontend:icache            7735   10.5%
+  stall:hazard:scalar_alu     3324    4.5%
+  stall:hazard:vector_reduce     1984    2.7%
+  stall:regfile              1875    2.6%
+  stall:hazard:branch        1530    2.1%
+  stall:hazard:scalar_load     1457    2.0%
+  stall:hazard:scalar_bf16      837    1.1%
+  stall:hazard:vector_lane      748    1.0%
+  stall:hazard:scalar_muldiv      456    0.6%
+  halt:drain                  299    0.4%
+  stall:ex5                   256    0.3%
+  stall:hazard:move           155    0.2%
+  stall:ex4                    29    0.0%
+  stall:ex1                    11    0.0%
+
+issue: 10604 packets (0.144/cycle), 11617 ops (0.158/cycle), slots 27.4% full
+instruction mix: scalar_alu 3574, branch 2404, convert 1125, vector_lane 1125, vreg_load 1061, scalar_load 571, vreg_store 544, scalar_muldiv 231, weight_load 224, gemm 224, scalar_bf16 162, scalar_store 133, vector_reduce 128, move 64, sdma_load 32, sdma_store 14, halt 1
+
+unit busy:
+  dram_channel      17104   23.3%
+  sdma0              9595   13.1%
+  gsau               8736   11.9%
+  array              7168    9.8%
+  lanes              6890    9.4%
+  sdma1              5639    7.7%
+  vlsu0              4616    6.3%
+  lsu                3178    4.3%
+  dcache             3171    4.3%
+  vlsu1              3088    4.2%
+  ex2                2588    3.5%
+  sdma2               784    1.1%
+  vlsu2               776    1.1%
+  ex4                 453    0.6%
+  ex3                  65    0.1%
+  sdma3                12    0.0%
+  vlsu3                 8    0.0%
+
+DRAM: 136832 bytes in 17104 bursts, 1.86 B/cycle of 8 peak, channel busy 23.3%
+  icache     5456 bursts    43648 bytes  waited 406 cycles
+  dcache      368 bursts     2944 bytes  waited 181 cycles
+  scpad0     6656 bursts    53248 bytes  waited 4732 cycles
+  scpad1     4096 bursts    32768 bytes  waited 2802 cycles
+  scpad2      520 bursts     4160 bytes  waited 201 cycles
+  scpad3        8 bursts       64 bytes  waited 3 cycles
+
+work: 498848 FLOPs (lanes 40096, array 458752), 6.8 FLOP/cycle, array MAC use 0.31%
+arithmetic intensity: 3.65 FLOP/DRAM byte
+

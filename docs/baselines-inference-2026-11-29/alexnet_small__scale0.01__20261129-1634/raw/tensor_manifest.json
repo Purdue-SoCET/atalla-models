@@ -1,0 +1,494 @@
+{
+  "x": {
+    "address": 524288,
+    "shape": [
+      1,
+      3,
+      32,
+      32
+    ],
+    "bytes": 6144,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "conv1_weight": {
+    "address": 530432,
+    "shape": [
+      1,
+      3,
+      3,
+      3
+    ],
+    "bytes": 2048,
+    "storage_layout": 2,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "conv1_bias": {
+    "address": 532480,
+    "shape": [
+      1
+    ],
+    "bytes": 2048,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "conv2d": {
+    "address": 534528,
+    "shape": [
+      1,
+      1,
+      32,
+      32
+    ],
+    "bytes": 2048,
+    "storage_layout": 0,
+    "gather_addr": 669696,
+    "gather_bytes": 131072
+  },
+  "relu": {
+    "address": 536576,
+    "shape": [
+      1,
+      1,
+      32,
+      32
+    ],
+    "bytes": 2048,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "pool": {
+    "address": 538624,
+    "shape": [
+      1,
+      1,
+      16,
+      16
+    ],
+    "bytes": 2048,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "conv2_weight": {
+    "address": 540672,
+    "shape": [
+      1,
+      1,
+      3,
+      3
+    ],
+    "bytes": 2048,
+    "storage_layout": 2,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "conv2_bias": {
+    "address": 542720,
+    "shape": [
+      1
+    ],
+    "bytes": 2048,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "conv2d_1": {
+    "address": 544768,
+    "shape": [
+      1,
+      1,
+      16,
+      16
+    ],
+    "bytes": 2048,
+    "storage_layout": 0,
+    "gather_addr": 800768,
+    "gather_bytes": 32768
+  },
+  "relu_1": {
+    "address": 546816,
+    "shape": [
+      1,
+      1,
+      16,
+      16
+    ],
+    "bytes": 2048,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "pool_1": {
+    "address": 548864,
+    "shape": [
+      1,
+      1,
+      8,
+      8
+    ],
+    "bytes": 2048,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "conv3_weight": {
+    "address": 550912,
+    "shape": [
+      3,
+      1,
+      3,
+      3
+    ],
+    "bytes": 2048,
+    "storage_layout": 2,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "conv3_bias": {
+    "address": 552960,
+    "shape": [
+      3
+    ],
+    "bytes": 2048,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "conv2d_2": {
+    "address": 555008,
+    "shape": [
+      1,
+      3,
+      8,
+      8
+    ],
+    "bytes": 6144,
+    "storage_layout": 0,
+    "gather_addr": 833536,
+    "gather_bytes": 8192
+  },
+  "relu_2": {
+    "address": 561152,
+    "shape": [
+      1,
+      3,
+      8,
+      8
+    ],
+    "bytes": 6144,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "conv4_weight": {
+    "address": 567296,
+    "shape": [
+      2,
+      3,
+      3,
+      3
+    ],
+    "bytes": 2048,
+    "storage_layout": 2,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "conv4_bias": {
+    "address": 569344,
+    "shape": [
+      2
+    ],
+    "bytes": 2048,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "conv2d_3": {
+    "address": 571392,
+    "shape": [
+      1,
+      2,
+      8,
+      8
+    ],
+    "bytes": 4096,
+    "storage_layout": 0,
+    "gather_addr": 841728,
+    "gather_bytes": 8192
+  },
+  "relu_3": {
+    "address": 575488,
+    "shape": [
+      1,
+      2,
+      8,
+      8
+    ],
+    "bytes": 4096,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "conv5_weight": {
+    "address": 579584,
+    "shape": [
+      2,
+      2,
+      3,
+      3
+    ],
+    "bytes": 2048,
+    "storage_layout": 2,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "conv5_bias": {
+    "address": 581632,
+    "shape": [
+      2
+    ],
+    "bytes": 2048,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "conv2d_4": {
+    "address": 583680,
+    "shape": [
+      1,
+      2,
+      8,
+      8
+    ],
+    "bytes": 4096,
+    "storage_layout": 0,
+    "gather_addr": 849920,
+    "gather_bytes": 8192
+  },
+  "relu_4": {
+    "address": 587776,
+    "shape": [
+      1,
+      2,
+      8,
+      8
+    ],
+    "bytes": 4096,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "pool_2": {
+    "address": 591872,
+    "shape": [
+      1,
+      2,
+      4,
+      4
+    ],
+    "bytes": 4096,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "flatten": {
+    "address": 595968,
+    "shape": [
+      1,
+      32
+    ],
+    "bytes": 2048,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "fc1_weight": {
+    "address": 598016,
+    "shape": [
+      40,
+      32
+    ],
+    "bytes": 4096,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "transpose": {
+    "address": 602112,
+    "shape": [
+      32,
+      40
+    ],
+    "bytes": 4096,
+    "storage_layout": 1,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "matmul": {
+    "address": 606208,
+    "shape": [
+      1,
+      40
+    ],
+    "bytes": 4096,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "fc1_bias": {
+    "address": 610304,
+    "shape": [
+      40
+    ],
+    "bytes": 4096,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "add": {
+    "address": 614400,
+    "shape": [
+      1,
+      40
+    ],
+    "bytes": 4096,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "relu_5": {
+    "address": 618496,
+    "shape": [
+      1,
+      40
+    ],
+    "bytes": 4096,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "fc2_weight": {
+    "address": 622592,
+    "shape": [
+      40,
+      40
+    ],
+    "bytes": 8192,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "transpose_1": {
+    "address": 630784,
+    "shape": [
+      40,
+      40
+    ],
+    "bytes": 8192,
+    "storage_layout": 1,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "matmul_1": {
+    "address": 638976,
+    "shape": [
+      1,
+      40
+    ],
+    "bytes": 4096,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "fc2_bias": {
+    "address": 643072,
+    "shape": [
+      40
+    ],
+    "bytes": 4096,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "add_1": {
+    "address": 647168,
+    "shape": [
+      1,
+      40
+    ],
+    "bytes": 4096,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "relu_6": {
+    "address": 651264,
+    "shape": [
+      1,
+      40
+    ],
+    "bytes": 4096,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "fc3_weight": {
+    "address": 655360,
+    "shape": [
+      10,
+      40
+    ],
+    "bytes": 4096,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "transpose_2": {
+    "address": 659456,
+    "shape": [
+      40,
+      10
+    ],
+    "bytes": 4096,
+    "storage_layout": 1,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "matmul_2": {
+    "address": 663552,
+    "shape": [
+      1,
+      10
+    ],
+    "bytes": 2048,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "fc3_bias": {
+    "address": 665600,
+    "shape": [
+      10
+    ],
+    "bytes": 2048,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "add_2": {
+    "address": 667648,
+    "shape": [
+      1,
+      10
+    ],
+    "bytes": 2048,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  }
+}

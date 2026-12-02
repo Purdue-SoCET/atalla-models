@@ -1,0 +1,217 @@
+[
+ {
+  "index": 0,
+  "abi_symbol": "matmul_kernel",
+  "tensors": [
+   "x_matrix",
+   "transpose_1",
+   "matmul_2_matrix"
+  ]
+ },
+ {
+  "index": 1,
+  "abi_symbol": "add_kernel",
+  "tensors": [
+   "matmul_2",
+   "patch_embed_bias",
+   "add_3"
+  ]
+ },
+ {
+  "index": 2,
+  "abi_symbol": "add_kernel",
+  "tensors": [
+   "add_3",
+   "pos_embed",
+   "add"
+  ]
+ },
+ {
+  "index": 3,
+  "abi_symbol": "layernorm_kernel",
+  "tensors": [
+   "add",
+   "ln1_weight",
+   "ln1_bias",
+   "layer_norm"
+  ]
+ },
+ {
+  "index": 4,
+  "abi_symbol": "matmul_kernel",
+  "tensors": [
+   "layer_norm_matrix",
+   "transpose_2",
+   "matmul_3_matrix"
+  ]
+ },
+ {
+  "index": 5,
+  "abi_symbol": "add_kernel",
+  "tensors": [
+   "matmul_3",
+   "q_proj_bias",
+   "add_4"
+  ]
+ },
+ {
+  "index": 6,
+  "abi_symbol": "matmul_kernel",
+  "tensors": [
+   "layer_norm_matrix",
+   "transpose_3",
+   "matmul_4_matrix"
+  ]
+ },
+ {
+  "index": 7,
+  "abi_symbol": "add_kernel",
+  "tensors": [
+   "matmul_4",
+   "k_proj_bias",
+   "add_5"
+  ]
+ },
+ {
+  "index": 8,
+  "abi_symbol": "matmul_kernel",
+  "tensors": [
+   "layer_norm_matrix",
+   "transpose_4",
+   "matmul_5_matrix"
+  ]
+ },
+ {
+  "index": 9,
+  "abi_symbol": "add_kernel",
+  "tensors": [
+   "matmul_5",
+   "v_proj_bias",
+   "add_6"
+  ]
+ },
+ {
+  "index": 10,
+  "abi_symbol": "matmul_dynamic_kernel",
+  "tensors": [
+   "add_4",
+   "add_5",
+   "matmul"
+  ]
+ },
+ {
+  "index": 11,
+  "abi_symbol": "mul_scalar_kernel",
+  "tensors": [
+   "matmul",
+   "mul"
+  ]
+ },
+ {
+  "index": 12,
+  "abi_symbol": "softmax_kernel",
+  "tensors": [
+   "mul",
+   "softmax"
+  ]
+ },
+ {
+  "index": 13,
+  "abi_symbol": "matmul_dynamic_kernel",
+  "tensors": [
+   "softmax",
+   "add_6",
+   "matmul_1"
+  ]
+ },
+ {
+  "index": 14,
+  "abi_symbol": "matmul_kernel",
+  "tensors": [
+   "matmul_1_matrix",
+   "transpose_5",
+   "matmul_6_matrix"
+  ]
+ },
+ {
+  "index": 15,
+  "abi_symbol": "add_kernel",
+  "tensors": [
+   "matmul_6",
+   "attn_proj_bias",
+   "add_7"
+  ]
+ },
+ {
+  "index": 16,
+  "abi_symbol": "add_kernel",
+  "tensors": [
+   "add",
+   "add_7",
+   "add_1"
+  ]
+ },
+ {
+  "index": 17,
+  "abi_symbol": "layernorm_kernel",
+  "tensors": [
+   "add_1",
+   "ln2_weight",
+   "ln2_bias",
+   "layer_norm_1"
+  ]
+ },
+ {
+  "index": 18,
+  "abi_symbol": "matmul_kernel",
+  "tensors": [
+   "layer_norm_1_matrix",
+   "transpose_6",
+   "matmul_7_matrix"
+  ]
+ },
+ {
+  "index": 19,
+  "abi_symbol": "add_kernel",
+  "tensors": [
+   "matmul_7",
+   "ff1_bias",
+   "add_8"
+  ]
+ },
+ {
+  "index": 20,
+  "abi_symbol": "gelu_kernel",
+  "tensors": [
+   "add_8",
+   "gelu"
+  ]
+ },
+ {
+  "index": 21,
+  "abi_symbol": "matmul_kernel",
+  "tensors": [
+   "gelu_matrix",
+   "transpose_7",
+   "matmul_8_matrix"
+  ]
+ },
+ {
+  "index": 22,
+  "abi_symbol": "add_kernel",
+  "tensors": [
+   "matmul_8",
+   "ff2_bias",
+   "add_9"
+  ]
+ },
+ {
+  "index": 23,
+  "abi_symbol": "add_kernel",
+  "tensors": [
+   "add_1",
+   "add_9",
+   "add_2"
+  ]
+ }
+]

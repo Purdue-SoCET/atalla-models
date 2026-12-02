@@ -1,0 +1,226 @@
+{
+ "cycles": 93953,
+ "cycle_breakdown": {
+  "frontend:refill": 39542,
+  "stall:hazard:sdma": 18121,
+  "issue": 16037,
+  "frontend:icache": 5752,
+  "stall:hazard:vector_lane": 3393,
+  "stall:hazard:scalar_alu": 2874,
+  "stall:regfile": 2587,
+  "stall:hazard:branch": 1748,
+  "stall:hazard:vector_reduce": 992,
+  "stall:hazard:move": 826,
+  "stall:hazard:scalar_load": 816,
+  "stall:hazard:scalar_bf16": 558,
+  "halt:drain": 295,
+  "stall:hazard:scalar_muldiv": 210,
+  "stall:alu": 127,
+  "stall:ex5": 45,
+  "stall:ex4": 28,
+  "stall:ex1": 2
+ },
+ "issue": {
+  "packets": 16037,
+  "packets_per_cycle": 0.17069172884314499,
+  "ops": 16905,
+  "ops_per_cycle": 0.17993039072727854,
+  "slot_utilization": 0.2635312090790048,
+  "flushes": 1276,
+  "packets_fetched": 54559
+ },
+ "instruction_mix": {
+  "vector_lane": 4550,
+  "convert": 3526,
+  "scalar_alu": 3256,
+  "branch": 2318,
+  "vreg_load": 1318,
+  "vreg_store": 608,
+  "scalar_load": 349,
+  "weight_load": 256,
+  "gemm": 256,
+  "scalar_muldiv": 151,
+  "scalar_bf16": 98,
+  "scalar_store": 66,
+  "vector_reduce": 64,
+  "sdma_load": 40,
+  "move": 32,
+  "sdma_store": 16,
+  "halt": 1
+ },
+ "unit_busy": {
+  "dram_channel": {
+   "cycles": 18240,
+   "fraction": 0.19413962300299087
+  },
+  "sdma0": {
+   "cycles": 13553,
+   "fraction": 0.14425297755260608
+  },
+  "lanes": {
+   "cycles": 12876,
+   "fraction": 0.13704724702776921
+  },
+  "gsau": {
+   "cycles": 9984,
+   "fraction": 0.10626589890690026
+  },
+  "array": {
+   "cycles": 8192,
+   "fraction": 0.08719253243643098
+  },
+  "vlsu0": {
+   "cycles": 6944,
+   "fraction": 0.07390929507306845
+  },
+  "sdma1": {
+   "cycles": 5576,
+   "fraction": 0.05934882334784414
+  },
+  "ex2": {
+   "cycles": 4637,
+   "fraction": 0.04935446446627569
+  },
+  "vlsu1": {
+   "cycles": 3584,
+   "fraction": 0.03814673294093855
+  },
+  "dcache": {
+   "cycles": 1834,
+   "fraction": 0.0195203984971209
+  },
+  "lsu": {
+   "cycles": 1739,
+   "fraction": 0.018509254627313655
+  },
+  "ex4": {
+   "cycles": 295,
+   "fraction": 0.0031398678062435474
+  },
+  "ex3": {
+   "cycles": 33,
+   "fraction": 0.00035123944951199
+  },
+  "sdma3": {
+   "cycles": 13,
+   "fraction": 0.00013836705586835971
+  },
+  "sdma2": {
+   "cycles": 12,
+   "fraction": 0.00012772343618617818
+  },
+  "vlsu2": {
+   "cycles": 8,
+   "fraction": 8.514895745745213e-05
+  },
+  "vlsu3": {
+   "cycles": 8,
+   "fraction": 8.514895745745213e-05
+  }
+ },
+ "memory": {
+  "dram_bursts": 18240,
+  "dram_bytes": 145920,
+  "dram_bytes_per_cycle": 1.553116984023927,
+  "dram_peak_bytes_per_cycle": 8,
+  "dram_channel_busy": 0.19413962300299087,
+  "axi": null,
+  "masters": {
+   "icache": {
+    "bursts": 4184,
+    "bytes": 33472,
+    "read_bytes": 33472,
+    "write_bytes": 0,
+    "wait_cycles": 164
+   },
+   "dcache": {
+    "bursts": 216,
+    "bytes": 1728,
+    "read_bytes": 1600,
+    "write_bytes": 128,
+    "wait_cycles": 89
+   },
+   "scpad0": {
+    "bursts": 9728,
+    "bytes": 77824,
+    "wait_cycles": 5926
+   },
+   "scpad1": {
+    "bursts": 4096,
+    "bytes": 32768,
+    "wait_cycles": 2367
+   },
+   "scpad2": {
+    "bursts": 8,
+    "bytes": 64,
+    "wait_cycles": 3
+   },
+   "scpad3": {
+    "bursts": 8,
+    "bytes": 64,
+    "wait_cycles": 5
+   }
+  },
+  "icache": {
+   "fills": 523,
+   "iwait_cycles": 2779
+  },
+  "dcache": {
+   "requests": 431,
+   "hits": 381,
+   "misses": 25,
+   "secondary": 9,
+   "retries": 16,
+   "fills": 25,
+   "present_fills": 0,
+   "evictions": 0,
+   "writebacks": 0,
+   "flush_writebacks": 2,
+   "max_mshrs": 4,
+   "fill_wait_cycles": 26,
+   "mem_wait_cycles": 214
+  },
+  "scratchpad": [
+   {
+    "tile": 0,
+    "reads": 1220,
+    "writes": 1216,
+    "stalls": 0,
+    "read_queue": 0,
+    "write_queue": 0
+   },
+   {
+    "tile": 1,
+    "reads": 608,
+    "writes": 608,
+    "stalls": 0,
+    "read_queue": 0,
+    "write_queue": 0
+   },
+   {
+    "tile": 2,
+    "reads": 1,
+    "writes": 1,
+    "stalls": 0,
+    "read_queue": 0,
+    "write_queue": 0
+   },
+   {
+    "tile": 3,
+    "reads": 1,
+    "writes": 1,
+    "stalls": 0,
+    "read_queue": 0,
+    "write_queue": 0
+   }
+  ]
+ },
+ "work": {
+  "flops": 671936,
+  "lane_flops": 147648,
+  "array_flops": 524288,
+  "flops_per_cycle": 7.15183123476632,
+  "array_mac_utilization": 0.002724766638638468,
+  "arithmetic_intensity": 4.604824561403508
+ }
+}

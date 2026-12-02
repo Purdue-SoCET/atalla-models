@@ -1,0 +1,57 @@
+checker: <repo>/functional_sim/src/misc/packet_checker.py limits sr/vr/mr: 4 4 2
+alexnet_small__strict__20261129-1638: 21 images, 3557 packet rows, 237 violating rows
+     208 x ALU.S slots 2 > 1
+     21 x ALU.S slots 3 > 1
+     8 x ALU.S slots 4 > 1
+     e.g. add.in: packet 0x28: lui.s, muli.s, addi.s, addi.s: ALU.S slots 3 > 1
+     images with violations: 21 of 21
+basic__strict__20261129-1638: 10 images, 1531 packet rows, 95 violating rows
+     82 x ALU.S slots 2 > 1
+     10 x ALU.S slots 3 > 1
+     3 x ALU.S slots 4 > 1
+     e.g. add.in: packet 0x28: lui.s, muli.s, addi.s, addi.s: ALU.S slots 3 > 1
+     images with violations: 10 of 10
+gpt2_attn__strict__20261129-1639: 15 images, 2685 packet rows, 163 violating rows
+     141 x ALU.S slots 2 > 1
+     16 x ALU.S slots 3 > 1
+     6 x ALU.S slots 4 > 1
+     e.g. add.in: packet 0x28: lui.s, muli.s, addi.s, addi.s: ALU.S slots 3 > 1
+     images with violations: 15 of 15
+gpt2_block__strict__20261129-1639: 21 images, 3780 packet rows, 231 violating rows
+     201 x ALU.S slots 2 > 1
+     22 x ALU.S slots 3 > 1
+     8 x ALU.S slots 4 > 1
+     e.g. add.in: packet 0x28: lui.s, muli.s, addi.s, addi.s: ALU.S slots 3 > 1
+     images with violations: 21 of 21
+gpt2_mlp__strict__20261129-1639: 6 images, 1095 packet rows, 68 violating rows
+     60 x ALU.S slots 2 > 1
+     6 x ALU.S slots 3 > 1
+     2 x ALU.S slots 4 > 1
+     e.g. add.in: packet 0x28: lui.s, muli.s, addi.s, addi.s: ALU.S slots 3 > 1
+     images with violations: 6 of 6
+layernorm_smoke__strict__20261129-1638: 3 images, 622 packet rows, 41 violating rows
+     37 x ALU.S slots 2 > 1
+     3 x ALU.S slots 3 > 1
+     1 x ALU.S slots 4 > 1
+     e.g. add.in: packet 0x28: lui.s, muli.s, addi.s, addi.s: ALU.S slots 3 > 1
+     images with violations: 3 of 3
+vit_micro__strict__20261129-1639: 19 images, 3405 packet rows, 205 violating rows
+     179 x ALU.S slots 2 > 1
+     19 x ALU.S slots 3 > 1
+     7 x ALU.S slots 4 > 1
+     e.g. add.in: packet 0x28: lui.s, muli.s, addi.s, addi.s: ALU.S slots 3 > 1
+     images with violations: 19 of 19
+alexnet_small__strict__20261129-1633: 21 images, 6107 packet rows, 0 violating rows
+     images with violations: 0 of 21
+basic__strict__20261129-1633: 10 images, 2535 packet rows, 0 violating rows
+     images with violations: 0 of 10
+gpt2_attn__strict__20261129-1634: 15 images, 4605 packet rows, 0 violating rows
+     images with violations: 0 of 15
+gpt2_block__strict__20261129-1635: 21 images, 6524 packet rows, 0 violating rows
+     images with violations: 0 of 21
+gpt2_mlp__strict__20261129-1634: 6 images, 1919 packet rows, 0 violating rows
+     images with violations: 0 of 6
+layernorm_smoke__strict__20261129-1634: 3 images, 1153 packet rows, 0 violating rows
+     images with violations: 0 of 3
+vit_micro__strict__20261129-1634: 19 images, 5810 packet rows, 0 violating rows
+     images with violations: 0 of 19

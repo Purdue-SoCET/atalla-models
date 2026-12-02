@@ -1,0 +1,477 @@
+{
+ "method": "kernel call in flight, from issued/fetched packet addresses; see bench/inference/sb_stack_runner.py",
+ "cycle_accurate": {
+  "valid": true,
+  "reason": null,
+  "entered": [
+   "layernorm_kernel",
+   "matmul_kernel",
+   "add_kernel",
+   "gelu_kernel",
+   "matmul_kernel",
+   "add_kernel",
+   "add_kernel"
+  ],
+  "layers": [
+   {
+    "cycles": 7949,
+    "buckets": {
+     "frontend:refill": 2872,
+     "frontend:icache": 1167,
+     "issue": 1120,
+     "stall:hazard:vector_reduce": 992,
+     "stall:hazard:sdma": 669,
+     "stall:hazard:scalar_bf16": 558,
+     "stall:hazard:scalar_load": 155,
+     "stall:hazard:vector_lane": 155,
+     "stall:regfile": 106,
+     "stall:hazard:scalar_alu": 74,
+     "stall:hazard:move": 63,
+     "stall:hazard:branch": 8,
+     "stall:hazard:scalar_muldiv": 8,
+     "stall:ex4": 2
+    },
+    "busy": {
+     "lanes": 2756,
+     "dram_channel": 1416,
+     "ex2": 1103,
+     "sdma0": 652,
+     "lsu": 266,
+     "dcache": 260,
+     "vlsu0": 256,
+     "ex4": 35,
+     "ex3": 33,
+     "sdma3": 13,
+     "sdma2": 12,
+     "vlsu2": 8,
+     "vlsu3": 8
+    },
+    "functions": {
+     "layernorm_kernel": 7945,
+     "run_graph": 3,
+     "(boot stub)": 1
+    },
+    "mix": {
+     "branch": 107,
+     "scalar_alu": 156,
+     "scalar_store": 9,
+     "scalar_load": 42,
+     "scalar_muldiv": 18,
+     "convert": 322,
+     "sdma_load": 3,
+     "vreg_load": 34,
+     "scalar_bf16": 98,
+     "vector_lane": 322,
+     "vector_reduce": 64,
+     "move": 32,
+     "vreg_store": 32,
+     "sdma_store": 1
+    },
+    "packets": 1120,
+    "slots_filled": 1240,
+    "flushes": 59,
+    "icache_fills": 105,
+    "icache_wait_cycles": 544,
+    "mac_ops": 0,
+    "lane_ops": 386,
+    "dram_bytes": 11320,
+    "index": 0,
+    "entered_function": "layernorm_kernel"
+   },
+   {
+    "cycles": 21193,
+    "buckets": {
+     "frontend:refill": 10337,
+     "stall:hazard:sdma": 5675,
+     "issue": 2289,
+     "frontend:icache": 965,
+     "stall:hazard:scalar_alu": 706,
+     "stall:regfile": 574,
+     "stall:hazard:branch": 527,
+     "stall:hazard:scalar_load": 101,
+     "stall:hazard:scalar_muldiv": 18,
+     "stall:ex1": 1
+    },
+    "busy": {
+     "gsau": 4992,
+     "dram_channel": 4822,
+     "array": 4096,
+     "sdma0": 3076,
+     "sdma1": 2606,
+     "vlsu0": 2048,
+     "vlsu1": 1024,
+     "lanes": 256,
+     "lsu": 248,
+     "dcache": 235,
+     "ex2": 128,
+     "ex4": 64
+    },
+    "functions": {
+     "matmul_kernel": 21168,
+     "run_graph": 25
+    },
+    "mix": {
+     "branch": 588,
+     "scalar_alu": 732,
+     "scalar_store": 11,
+     "scalar_load": 51,
+     "scalar_muldiv": 32,
+     "convert": 128,
+     "sdma_load": 12,
+     "vreg_load": 384,
+     "vector_lane": 128,
+     "vreg_store": 128,
+     "sdma_store": 4,
+     "weight_load": 128,
+     "gemm": 128
+    },
+    "packets": 2289,
+    "slots_filled": 2454,
+    "flushes": 304,
+    "icache_fills": 88,
+    "icache_wait_cycles": 450,
+    "mac_ops": 131072,
+    "lane_ops": 128,
+    "dram_bytes": 38568,
+    "index": 1,
+    "entered_function": "matmul_kernel"
+   },
+   {
+    "cycles": 11429,
+    "buckets": {
+     "stall:hazard:sdma": 3815,
+     "frontend:refill": 3385,
+     "issue": 2084,
+     "stall:hazard:scalar_alu": 680,
+     "frontend:icache": 587,
+     "stall:regfile": 268,
+     "stall:hazard:branch": 264,
+     "stall:hazard:scalar_load": 136,
+     "stall:hazard:vector_lane": 127,
+     "stall:hazard:scalar_muldiv": 68,
+     "stall:ex4": 15
+    },
+    "busy": {
+     "dram_channel": 3319,
+     "sdma0": 2411,
+     "sdma1": 1541,
+     "vlsu0": 1024,
+     "vlsu1": 1024,
+     "ex2": 520,
+     "lanes": 512,
+     "lsu": 213,
+     "dcache": 207,
+     "ex4": 44
+    },
+    "functions": {
+     "add_kernel": 11424,
+     "run_graph": 3,
+     "gelu_kernel": 2
+    },
+    "mix": {
+     "branch": 429,
+     "scalar_alu": 808,
+     "scalar_store": 7,
+     "scalar_load": 60,
+     "scalar_muldiv": 26,
+     "convert": 256,
+     "sdma_load": 8,
+     "vreg_load": 256,
+     "vector_lane": 256,
+     "vreg_store": 128,
+     "sdma_store": 4
+    },
+    "packets": 2084,
+    "slots_filled": 2238,
+    "flushes": 285,
+    "icache_fills": 56,
+    "icache_wait_cycles": 301,
+    "mac_ops": 0,
+    "lane_ops": 256,
+    "dram_bytes": 26560,
+    "index": 2,
+    "entered_function": "add_kernel"
+   },
+   {
+    "cycles": 27115,
+    "buckets": {
+     "frontend:refill": 10839,
+     "issue": 7016,
+     "stall:hazard:vector_lane": 3048,
+     "stall:hazard:sdma": 2684,
+     "frontend:icache": 951,
+     "stall:regfile": 939,
+     "stall:hazard:move": 763,
+     "stall:hazard:scalar_alu": 375,
+     "stall:hazard:branch": 268,
+     "stall:alu": 127,
+     "stall:hazard:scalar_load": 93,
+     "stall:hazard:scalar_muldiv": 8,
+     "stall:ex4": 4
+    },
+    "busy": {
+     "lanes": 8840,
+     "dram_channel": 2927,
+     "sdma0": 2860,
+     "ex2": 2564,
+     "vlsu0": 1056,
+     "lsu": 207,
+     "dcache": 196,
+     "ex4": 36
+    },
+    "functions": {
+     "gelu_kernel": 27088,
+     "run_graph": 26,
+     "matmul_kernel": 1
+    },
+    "mix": {
+     "branch": 297,
+     "scalar_alu": 385,
+     "scalar_store": 10,
+     "scalar_load": 46,
+     "scalar_muldiv": 16,
+     "convert": 2564,
+     "sdma_load": 4,
+     "vreg_load": 132,
+     "vector_lane": 3588,
+     "vreg_store": 128,
+     "sdma_store": 4
+    },
+    "packets": 7016,
+    "slots_filled": 7174,
+    "flushes": 153,
+    "icache_fills": 85,
+    "icache_wait_cycles": 456,
+    "mac_ops": 0,
+    "lane_ops": 3588,
+    "dram_bytes": 23408,
+    "index": 3,
+    "entered_function": "gelu_kernel"
+   },
+   {
+    "cycles": 18969,
+    "buckets": {
+     "frontend:refill": 10303,
+     "stall:hazard:sdma": 3725,
+     "issue": 2202,
+     "frontend:icache": 837,
+     "stall:hazard:scalar_alu": 647,
+     "stall:regfile": 560,
+     "stall:hazard:branch": 532,
+     "stall:hazard:scalar_load": 118,
+     "stall:ex5": 29,
+     "stall:hazard:scalar_muldiv": 16
+    },
+    "busy": {
+     "gsau": 4992,
+     "array": 4096,
+     "dram_channel": 3196,
+     "sdma0": 3076,
+     "vlsu0": 2048,
+     "vlsu1": 1024,
+     "sdma1": 656,
+     "lanes": 256,
+     "lsu": 242,
+     "dcache": 232,
+     "ex2": 128,
+     "ex4": 52
+    },
+    "functions": {
+     "matmul_kernel": 18952,
+     "run_graph": 15,
+     "layernorm_kernel": 2
+    },
+    "mix": {
+     "branch": 573,
+     "scalar_alu": 666,
+     "scalar_store": 11,
+     "scalar_load": 45,
+     "scalar_muldiv": 26,
+     "convert": 128,
+     "sdma_load": 9,
+     "vreg_load": 384,
+     "vector_lane": 128,
+     "vreg_store": 128,
+     "sdma_store": 1,
+     "weight_load": 128,
+     "gemm": 128
+    },
+    "packets": 2202,
+    "slots_filled": 2355,
+    "flushes": 289,
+    "icache_fills": 77,
+    "icache_wait_cycles": 389,
+    "mac_ops": 131072,
+    "lane_ops": 128,
+    "dram_bytes": 25568,
+    "index": 4,
+    "entered_function": "matmul_kernel"
+   },
+   {
+    "cycles": 3313,
+    "buckets": {
+     "frontend:refill": 862,
+     "stall:hazard:sdma": 779,
+     "issue": 596,
+     "frontend:icache": 576,
+     "stall:hazard:scalar_alu": 163,
+     "stall:hazard:scalar_load": 97,
+     "stall:regfile": 70,
+     "stall:hazard:branch": 68,
+     "stall:hazard:scalar_muldiv": 68,
+     "stall:hazard:vector_lane": 31,
+     "stall:ex4": 3
+    },
+    "busy": {
+     "dram_channel": 1018,
+     "sdma0": 461,
+     "sdma1": 389,
+     "vlsu0": 256,
+     "vlsu1": 256,
+     "lsu": 168,
+     "dcache": 163,
+     "ex2": 130,
+     "lanes": 128,
+     "ex4": 26
+    },
+    "functions": {
+     "add_kernel": 3308,
+     "run_graph": 3,
+     "gelu_kernel": 2
+    },
+    "mix": {
+     "branch": 126,
+     "scalar_alu": 232,
+     "scalar_store": 7,
+     "scalar_load": 36,
+     "scalar_muldiv": 14,
+     "convert": 64,
+     "sdma_load": 2,
+     "vreg_load": 64,
+     "vector_lane": 64,
+     "vreg_store": 32,
+     "sdma_store": 1
+    },
+    "packets": 596,
+    "slots_filled": 642,
+    "flushes": 83,
+    "icache_fills": 56,
+    "icache_wait_cycles": 300,
+    "mac_ops": 0,
+    "lane_ops": 64,
+    "dram_bytes": 8144,
+    "index": 5,
+    "entered_function": "add_kernel"
+   },
+   {
+    "cycles": 3003,
+    "buckets": {
+     "frontend:refill": 908,
+     "stall:hazard:sdma": 774,
+     "issue": 639,
+     "stall:hazard:scalar_alu": 207,
+     "frontend:icache": 134,
+     "stall:hazard:scalar_load": 116,
+     "stall:hazard:branch": 80,
+     "stall:regfile": 68,
+     "stall:hazard:vector_lane": 32,
+     "stall:hazard:scalar_muldiv": 24,
+     "stall:ex5": 16,
+     "stall:ex4": 4,
+     "stall:ex1": 1
+    },
+    "busy": {
+     "dram_channel": 824,
+     "sdma0": 610,
+     "sdma1": 384,
+     "vlsu0": 256,
+     "vlsu1": 256,
+     "lsu": 156,
+     "dcache": 144,
+     "lanes": 128,
+     "ex2": 64,
+     "ex4": 38
+    },
+    "functions": {
+     "add_kernel": 3000,
+     "run_graph": 3
+    },
+    "mix": {
+     "branch": 174,
+     "scalar_alu": 218,
+     "scalar_store": 7,
+     "scalar_load": 46,
+     "scalar_muldiv": 19,
+     "convert": 64,
+     "sdma_load": 2,
+     "vreg_load": 64,
+     "vector_lane": 64,
+     "vreg_store": 32,
+     "sdma_store": 1
+    },
+    "packets": 639,
+    "slots_filled": 691,
+    "flushes": 86,
+    "icache_fills": 13,
+    "icache_wait_cycles": 61,
+    "mac_ops": 0,
+    "lane_ops": 64,
+    "dram_bytes": 6592,
+    "index": 6,
+    "entered_function": "add_kernel"
+   }
+  ],
+  "glue": {
+   "cycles": 687,
+   "buckets": {
+    "frontend:icache": 535,
+    "issue": 91,
+    "frontend:refill": 36,
+    "stall:hazard:scalar_alu": 22,
+    "stall:regfile": 2,
+    "stall:hazard:branch": 1
+   },
+   "busy": {
+    "dram_channel": 540,
+    "dcache": 273,
+    "sdma0": 241,
+    "lsu": 239
+   },
+   "functions": {
+    "run_graph": 571,
+    "matmul_kernel": 41,
+    "add_kernel": 40,
+    "layernorm_kernel": 20,
+    "(boot stub)": 12,
+    "gelu_kernel": 3
+   },
+   "mix": {
+    "branch": 24,
+    "scalar_alu": 59,
+    "scalar_store": 4,
+    "scalar_load": 23,
+    "halt": 1
+   },
+   "packets": 91,
+   "slots_filled": 111,
+   "flushes": 17,
+   "icache_fills": 43,
+   "icache_wait_cycles": 278,
+   "mac_ops": 0,
+   "lane_ops": 0,
+   "dram_bytes": 5760
+  },
+  "halt_drain": {
+   "cycles": 295,
+   "buckets": {
+    "halt:drain": 295
+   },
+   "busy": {
+    "sdma0": 166,
+    "dram_channel": 178,
+    "dcache": 124
+   }
+  },
+  "total_cycles": 93953
+ }
+}

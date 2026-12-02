@@ -1,0 +1,24 @@
+--- a/ppci/arch/atalla/packetizer.py	2026-11-29 23:08:50
++++ b/ppci/arch/atalla/packetizer.py	2026-11-29 23:08:50
+@@ -75,6 +75,8 @@
+     "or.s": FU_SCALAR_ALU, "and.s": FU_SCALAR_ALU,
+     "xor.s": FU_SCALAR_ALU, "sll.s": FU_SCALAR_ALU,
+     "srl.s": FU_SCALAR_ALU, "sra.s": FU_SCALAR_ALU,
++    "slt.s": FU_SCALAR_ALU, "sltu.s": FU_SCALAR_ALU,
++    "slti.s": FU_SCALAR_ALU, "sltui.s": FU_SCALAR_ALU,
+     "lui.s": FU_SCALAR_ALU, "li.s": FU_SCALAR_ALU,
+     "addi.s": FU_SCALAR_ALU, "subi.s": FU_SCALAR_ALU,
+     "ori.s": FU_SCALAR_ALU, "andi.s": FU_SCALAR_ALU,
+@@ -84,8 +86,11 @@
+     "divi.s": FU_SCALAR_DIV, "modi.s": FU_SCALAR_DIV,
+     "bfts.s": FU_SCALAR_DIV, "rcp.bf": FU_SCALAR_DIV,
+     "sqrt.bf": FU_SCALAR_DIV, "stbf.s": FU_SCALAR_DIV,
++    # mv.stm sets mask_reg_write, which the RTL crossbar routes to EX2 with
++    # the divider and the conversions (xbar_4x5_exec_comb.sv decode_dest).
++    "mv.stm": FU_SCALAR_DIV,
+     "add.bf": FU_BF16_ADD, "sub.bf": FU_BF16_ADD,
+-    "mul.bf": FU_BF16_ADD,
++    "mul.bf": FU_BF16_ADD, "slt.bf": FU_BF16_ADD,
+     "mul.s": FU_SCALAR_MUL, "muli.s": FU_SCALAR_MUL,
+     "lw.s": FU_SCALAR_LDST, "sw.s": FU_SCALAR_LDST,
+     "lhw.s": FU_SCALAR_LDST, "shw.s": FU_SCALAR_LDST,

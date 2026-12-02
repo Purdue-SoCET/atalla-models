@@ -1,0 +1,35 @@
+diff --git a/rtl/modules/scheduler/decode2/decode_2.sv b/rtl/modules/scheduler/decode2/decode_2.sv
+index 4dc665e6..78d38372 100644
+--- a/rtl/modules/scheduler/decode2/decode_2.sv
++++ b/rtl/modules/scheduler/decode2/decode_2.sv
+@@ -42,7 +42,7 @@ scalar_control_unit scu1(CLK, scif);
+ vector_control_unit vcu1(CLK, vcif);
+ sdma_control_unit sdmacu1(CLK, sdmacif);
+ 
+-reg_file srf1(.CLK(CLK), .nRST(nRST), .rif(srfif), .write_mask('1));
++reg_file #(.USE_SRAM(0)) srf1(.CLK(CLK), .nRST(nRST), .rif(srfif), .write_mask('1));
+ reg_file #(.DATA_WIDTH(16), .NUM_ELEMENTS(32)) vrf1(
+     .CLK(CLK), .nRST(nRST), .rif(vrfif), .write_mask(d2if.vector_WB_wstrb));
+ reg_file #(.BANK_COUNT(2), .BANK_REGS(8), .DREAD_PORTS(2), .DWRITE_PORTS(2), .ZERO_REG_VAL(1)) mrf1(
+diff --git a/tb/unit/memory/axi_adapters/run_system_verilator.sh b/tb/unit/memory/axi_adapters/run_system_verilator.sh
+index 8caa4e5b..ea5a0f8a 100755
+--- a/tb/unit/memory/axi_adapters/run_system_verilator.sh
++++ b/tb/unit/memory/axi_adapters/run_system_verilator.sh
+@@ -53,6 +53,8 @@ build() {
+     sed 's/^\(\s*\)gsau_control_unit_if\.gsau gsauif/\1gsau_control_unit_if gsauif/' rtl/modules/vector/vector_datapath.sv > "$P/vector_datapath.sv"
+     sed 's/\bscif\b/scalar_cuif/g' rtl/modules/scheduler/decode2/decode_2.sv > "$P/decode_2.sv"
+     sed -E "s/(input\s+logic\s+sp[23]_req)\s*=\s*1'b0,/\1,/" rtl/modules/memory/axi_bus/axi_read_arbiter.sv > "$P/axi_read_arbiter.sv"
++    # LOCAL (rtl-run): behavioral DDR array 64 KB -> 4 MB (= system_tb MEM_BYTES) so ELF images at 0x80000+ and the stack at 0x200000 fit
++    sed 's/parameter int MEM_BYTES    = 1 << 16/parameter int MEM_BYTES    = 1 << 22/' tb/unit/memory/axi_adapters/ddr_subsystem_model.sv > "$P/ddr_subsystem_model.sv"
+ 
+     local mk pk md
+     mk=$(make -pn nothing 2>/dev/null || true)
+@@ -75,7 +77,7 @@ def expand(lst, root, pkgs):
+ pks = expand(pk, 'rtl/include', True)
+ mds = expand(md, 'rtl/modules', False)
+ drop = ('rtl/modules/memory/ddr_cntrl/', 'rtl/modules/memory/ddr_subsystem.sv', 'tb/unit/memory/axi_bus/ddr/')
+-mds = [m for m in mds if not m.startswith(drop)] + ['tb/unit/memory/axi_adapters/ddr_subsystem_model.sv']
++mds = [m for m in mds if not m.startswith(drop)] + [os.path.join(P, 'ddr_subsystem_model.sv')]
+ patched = {'rtl/modules/memory/scratchpad/backend.sv': 'backend.sv',
+            'rtl/modules/vector/vector_datapath.sv': 'vector_datapath.sv',
+            'rtl/modules/scheduler/decode2/decode_2.sv': 'decode_2.sv',

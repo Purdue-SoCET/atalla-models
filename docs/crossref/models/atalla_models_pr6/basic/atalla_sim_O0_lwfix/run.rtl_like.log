@@ -1,0 +1,84 @@
+prog.in: 1360892 cycles (887.5 s)
+machine: atalla-0x01-rtl-like: MEISSA, 16 lanes, 8 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-pad scratchpad order
+
+1360892 cycles
+
+where the cycles went:
+  stall:ex2                378732   27.8%
+  stall:hazard:scalar_load   267338   19.6%
+  stall:hazard:scalar_muldiv   235728   17.3%
+  issue                    173297   12.7%
+  frontend:refill          141107   10.4%
+  stall:hazard:scalar_alu    54812    4.0%
+  stall:regfile             41228    3.0%
+  stall:hazard:sdma         36477    2.7%
+  frontend:icache           21064    1.5%
+  stall:ex1                  4475    0.3%
+  stall:ex5                  4442    0.3%
+  stall:hazard:branch        1021    0.1%
+  stall:scpad_order           978    0.1%
+  halt:drain                  184    0.0%
+  stall:ex4                     7    0.0%
+  stall:hazard:move             2    0.0%
+
+issue: 173297 packets (0.127/cycle), 204858 ops (0.151/cycle), slots 29.6% full
+instruction mix: scalar_alu 72187, scalar_load 50845, scalar_store 27758, scalar_muldiv 25883, branch 18541, sdma_load 4568, sdma_store 4554, vreg_load 251, vreg_store 141, weight_load 96, convert 14, vector_lane 14, gemm 3, move 2, halt 1
+
+unit busy:
+  ex2              734990   54.0%
+  lsu              310233   22.8%
+  dcache           269102   19.8%
+  sdma0             73097    5.4%
+  ex4               29494    2.2%
+  dram_channel      26584    2.0%
+  sdma1              1453    0.1%
+  vlsu3              1056    0.1%
+  vlsu1               832    0.1%
+  vlsu0               120    0.0%
+  gsau                117    0.0%
+  array                96    0.0%
+  lanes                28    0.0%
+
+DRAM: 212672 bytes in 26584 bursts, 0.16 B/cycle of 8 peak, channel busy 2.0%
+  icache    16224 bursts   129792 bytes  waited 196 cycles
+  dcache      256 bursts     2048 bytes  waited 28 cycles
+  scpad0     9248 bursts    73984 bytes  waited 262 cycles
+  scpad1      856 bursts     6848 bytes  waited 540 cycles
+
+work: 6592 FLOPs (lanes 448, array 6144), 0.0 FLOP/cycle, array MAC use 0.00%
+arithmetic intensity: 0.03 FLOP/DRAM byte
+
+performance report written to perf.rtl_like.json
+where the cycles went, by packet (top 15 of 3426 packets; 1360892 cycles):
+  cycles      %   issued  pc                        packet / waits
+  126176   9.3%     4544  0xf0                      scpad.ld x11, x10, x9
+                                                      stall:hazard:scalar_load 121141, frontend:icache 420, frontend:refill 71
+   70657   5.2%     1024  0x105a4                   divi.s x10, x10, 1 | lw.s x9, x8, 32
+                                                      stall:ex2 64512, stall:hazard:scalar_load 4096, frontend:refill 1023, frontend:icache 2
+   70655   5.2%     1024  0x10734                   modi.s x10, x10, 32
+                                                      stall:ex2 68601, frontend:refill 1024, frontend:icache 6
+   69634   5.1%     1024  0xd214                    divi.s x9, x9, 32
+                                                      stall:ex2 64512, stall:hazard:scalar_load 4096, frontend:icache 2
+   69632   5.1%     1024  0xe664                    divi.s x9, x9, 32
+                                                      stall:ex2 64512, stall:hazard:scalar_load 4096
+   69632   5.1%     1024  0x10d9c                   divi.s x9, x9, 32
+                                                      stall:ex2 64512, stall:hazard:scalar_load 4096
+   52178   3.8%     1024  0x108c4                   muli.s x10, x10, 32
+                                                      stall:hazard:scalar_muldiv 50127, frontend:refill 1023, frontend:icache 2, stall:ex4 2
+   50124   3.7%     4544  0x104                     lw.s x10, x8, 16 | addi.s x11, x0, 0
+                                                      stall:hazard:sdma 36352, stall:regfile 9088, frontend:icache 140
+   49107   3.6%     1024  0x10f54                   add.s x9, x10, x9
+                                                      stall:hazard:scalar_muldiv 48081, frontend:icache 2
+   48085   3.5%     1024  0x10720                   modi.s x11, x11, 32
+                                                      stall:ex2 46035, frontend:refill 1023, frontend:icache 3
+   47061   3.5%     1024  0xd3cc                    add.s x9, x10, x9
+                                                      stall:hazard:scalar_muldiv 46035, frontend:icache 2
+   47061   3.5%     1024  0xe81c                    add.s x9, x10, x9
+                                                      stall:hazard:scalar_muldiv 46035, frontend:icache 2
+   31808   2.3%     4544  0x12c                     scpad.st x11, x10, x9
+                                                      stall:hazard:scalar_load 22720, stall:hazard:scalar_alu 4544
+   22822   1.7%     4544  0x8c                      sw.s x8, x12, 20 | addi.s x11, x0, 0
+                                                      stall:regfile 13632, stall:hazard:scalar_alu 4472, frontend:icache 144, frontend:refill 30
+   14072   1.0%     4544  0x3c                      sw.s x2, x1, 4
+                                                      stall:hazard:scalar_alu 8948, frontend:icache 508, frontend:refill 72
+profile written to profile.rtl_like.json

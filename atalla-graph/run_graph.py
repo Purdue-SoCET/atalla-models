@@ -1,10 +1,10 @@
 """Unified pipeline: PyTorch model -> Atalla schedule + emulator validation.
 
-Uses Vihaan's graph front-end (lower_linear_modules, allocate_memory) with
-our kernel back-end (c_emitter, build_compiler, functional_sim).
+Uses the graph front-end (lower_linear_modules, tile planning) with the shared
+kernel back-end (c_emitter, build_compiler, functional_sim).
 
 Modes:
-    schedule  — emit graph_schedule.c (Vihaan's generate_schedule)
+    schedule  — emit an AtallaC program using available forward/backward kernels
     validate  — per-node compile + emulate + compare vs PyTorch
     both      — do both
 
@@ -17,6 +17,15 @@ Usage:
     python run_graph.py --model vit_micro --mode validate --validate-inputs oracle
     python run_graph.py --model vit_micro --mode validate --layer-metrics-csv out/graph/layers.csv
     python plot_graph_layer_packet_share.py --csv out/graph/vit_micro_layer_metrics.csv
+    python run_graph.py --model gpt2_block --mode both --seed 0        # GPT-2 block (issue #66)
+    ATALLA_GELU_KERNEL=horner python run_graph.py --model gpt2_mlp --mode validate  # GELU on emulator
+    ATALLA_SDPA_FLASH=1 python run_graph.py --model vit_micro --mode validate       # flash trial
+
+Env knobs: --seed (torch+numpy, before load_model); ATALLA_SDPA_FLASH (vit_micro fused
+attention), ATALLA_GELU_KERNEL=horner|tanh (emit_gelu on emulator), ATALLA_FFN_ADD_NUMPY=0
+(force AtallaC add above 1024 elems; multi-tile add kernel currently wrong, see
+docs/model_baselines_notes.md), ATALLA_GEMM_SCHEDULE=baseline|double_buffer (tiled GEMM
+schedule, docs/experiments/gemm_double_buffer_2026-11.md).
 """
 from __future__ import annotations
 
@@ -37,7 +46,14 @@ import torch.nn as nn
 from torch.fx import GraphModule, Tracer, symbolic_trace
 from torch.fx.passes.shape_prop import ShapeProp
 
-_FUNC_SIM = Path(__file__).resolve().parent.parent / "functional_sim"
+_FUNC_SIM = Path(os.environ.get("ATALLA_SIM_PATH", ""))
+if not (_FUNC_SIM / "src").exists():
+    _models_dir = Path(__file__).resolve().parents[1]
+    _ws_dir = Path(__file__).resolve().parents[2]
+    for cand in (_models_dir / "functional_sim", _ws_dir / "atalla-functional-sim", _ws_dir / "functional_sim"):
+        if (cand / "src").exists():
+            _FUNC_SIM = cand
+            break
 if str(_FUNC_SIM) not in sys.path:
     sys.path.insert(0, str(_FUNC_SIM))
 
@@ -50,17 +66,30 @@ from src.components.execute import ExecuteUnit
 from src.components.scpad import Scratchpad
 
 from graph.lower_modules import lower_linear_modules
-from graph.memoryallocator import allocate_memory
+from graph.backward import capture_backward
 from graph.fx_capture import normalize_ops, get_node_shape
 from graph.tile_planner import plan_tiles
+from graph.overrides import (
+    PlanOverrides, load_overrides, apply_global_env, apply_node_overrides, resolve_backend,
+    BackendDecision, snapshot_env, restore_env,
+)
 from model.atalla_ops import AtallaSdpa
-from scripts.generate_schedule import emit as emit_schedule
+from scripts.generate_schedule import write as write_schedule
+from codegen.kernel_schedule import schedule_issues
+from codegen.schedule_ops import op_for
 from codegen.c_emitter import (
     emit_node, render_in_file, compile_and_assemble, LayerEmission, _to_bf16_array,
+    crop_padded_result,
+    has_emitter,
 )
+from codegen import packet_legality as _pl
 from codegen.dram_builder import extract_input_data
 from graph.layer_metrics_csv import write_layer_metrics_csv, write_template_summary_csv
 
+
+# Output cosine a run must exceed to count as RELAXED PASS when the strict
+# end-to-end gate is switched off (--relaxed-end) or not applicable (oracle).
+RELAXED_MIN_COS = 0.95
 
 DEFAULT_KERNEL_BUNDLE_OPS: FrozenSet[str] = frozenset(
     {"conv", "relu", "maxpool", "matmul", "add", "layernorm", "gelu"}
@@ -123,6 +152,17 @@ def _run_emulator(in_file: str, out_dir: str, tag: str):
     return mem, EU
 
 
+def _cpu_seconds() -> float:
+    """User + system CPU seconds of this process and its finished children."""
+    try:
+        import resource
+        a = resource.getrusage(resource.RUSAGE_SELF)
+        b = resource.getrusage(resource.RUSAGE_CHILDREN)
+        return a.ru_utime + a.ru_stime + b.ru_utime + b.ru_stime
+    except Exception:  # noqa: BLE001  (resource is POSIX-only)
+        return time.process_time()
+
+
 def _read_bf16(mem: Memory, addr: int, count: int) -> np.ndarray:
     """Read ``count`` BF16 values from byte ``addr`` (packed two per 32-bit word in .data)."""
     result = np.zeros(count, dtype=np.float32)
@@ -134,10 +174,10 @@ def _read_bf16(mem: Memory, addr: int, count: int) -> np.ndarray:
 
 def _cos_sim(a: np.ndarray, b: np.ndarray) -> float:
     af, bf = a.flatten(), b.flatten()
-    n = min(len(af), len(bf))
-    af, bf = af[:n], bf[:n]
-    d = np.dot(af, bf)
-    return float(d / (np.linalg.norm(af) * np.linalg.norm(bf) + 1e-12))
+    an, bn = np.linalg.norm(af), np.linalg.norm(bf)
+    if an == 0 or bn == 0:
+        return 1.0 if an == bn == 0 else 0.0
+    return float(np.clip(np.dot(af / an, bf / bn), -1.0, 1.0))
 
 
 def _nz_count(a: np.ndarray, eps: float = 1e-8) -> int:
@@ -157,9 +197,14 @@ def _layer_compare_metrics(
     ref: np.ndarray, result: np.ndarray, eps: float = 1e-12
 ) -> Dict[str, float]:
     """Compare ref vs result: cos (direction-only), abs errors, rel ℓ₂, rel max error."""
-    rf = np.asarray(ref, dtype=np.float64).flatten()
-    ef = np.asarray(result, dtype=np.float64).flatten()
-    n = min(len(rf), len(ef))
+    rf = np.asarray(ref, dtype=np.float64)
+    ef = np.asarray(result, dtype=np.float64)
+    if rf.shape != ef.shape:
+        raise ValueError(f"Comparison shape mismatch: ref={rf.shape}, result={ef.shape}")
+    if not np.all(np.isfinite(rf)) or not np.all(np.isfinite(ef)):
+        raise ValueError("Cannot compare non-finite reference or computed values")
+    rf, ef = rf.flatten(), ef.flatten()
+    n = len(rf)
     if n == 0:
         return {
             "cos_sim": 1.0,
@@ -170,17 +215,13 @@ def _layer_compare_metrics(
             "ref_max_abs": 0.0,
             "rel_max_abs_error": 0.0,
         }
-    rf, ef = rf[:n], ef[:n]
     diff = ef - rf
     ref_norm = float(np.linalg.norm(rf))
     err_norm = float(np.linalg.norm(diff))
     ref_max_abs = float(np.max(np.abs(rf)))
     max_abs = float(np.max(np.abs(diff)))
     return {
-        "cos_sim": _cos_sim(
-            rf.astype(np.float32, copy=False),
-            ef.astype(np.float32, copy=False),
-        ),
+        "cos_sim": _cos_sim(rf, ef),
         "max_abs_error": max_abs,
         "mean_abs_error": float(np.mean(np.abs(diff))),
         "rmse": float(np.sqrt(np.mean(diff * diff))),
@@ -188,6 +229,21 @@ def _layer_compare_metrics(
         "ref_max_abs": ref_max_abs,
         "rel_max_abs_error": float(max_abs / (ref_max_abs + eps)),
     }
+
+
+def _compare_gradients(gradient_nodes: Dict, references: Dict, results: Dict) -> tuple:
+    """Compare each used gradient and return all metrics plus the worst cosine."""
+    gradient_metrics = {}
+    worst = None
+    for name, node in gradient_nodes.items():
+        if node is None:  # Unused trainable parameter.
+            gradient_metrics[name] = None
+            continue
+        metrics = _layer_compare_metrics(references[node.name], results[node.name])
+        gradient_metrics[name] = metrics
+        if worst is None or metrics["cos_sim"] < worst["cos_sim"]:
+            worst = {"name": name, **metrics}
+    return gradient_metrics, worst
 
 
 def _aggregate_kernel_metrics(kernel_metrics: list) -> Dict:
@@ -214,6 +270,10 @@ def _aggregate_kernel_metrics(kernel_metrics: list) -> Dict:
         )
         for k in emus
     )
+    emu_pkts_non_nop = sum(
+        int(k.get("packets_executed_non_nop", k.get("packets_executed", k.get("packets", 0))))
+        for k in emus
+    )
     mem_b = tot_bl + tot_bw
     hist: Counter = Counter()
     for k in emus:
@@ -233,6 +293,8 @@ def _aggregate_kernel_metrics(kernel_metrics: list) -> Dict:
         "total_sched_packets": tot_pkt,
         "total_sched_slots_filled": tot_slot,
         "total_emu_packets": emu_pkts,
+        # Executed packets that carry an instruction (total_emu_packets minus executed stall rows).
+        "total_emu_packets_non_nop": emu_pkts_non_nop,
         "total_emu_instructions_retired": emu_ins,
         "total_bytes_loaded": tot_bl,
         "total_bytes_written": tot_bw,
@@ -255,11 +317,191 @@ def _aggregate_kernel_metrics(kernel_metrics: list) -> Dict:
     }
 
 
+# ── Progress stream (bench/ui/API_CONTRACT.md section A) ─────────────────────
+
+def _json_default(o):
+    if isinstance(o, (np.integer,)):
+        return int(o)
+    if isinstance(o, (np.floating,)):
+        return float(o)
+    if isinstance(o, np.ndarray):
+        return o.tolist()
+    if isinstance(o, (set, frozenset, tuple)):
+        return list(o)
+    return str(o)
+
+
+class ProgressWriter:
+    """Append one JSON object per line to *path*, flushed after every event.
+
+    Events: start / node_start / node_done / done / error. ``current_node`` tracks the
+    node being executed so ``main`` can attribute a crash in its ``error`` event.
+    """
+
+    def __init__(self, path: Optional[str]):
+        self.path = path
+        self._fh = None
+        self.current_node: Optional[str] = None
+        if path:
+            Path(path).parent.mkdir(parents=True, exist_ok=True)
+            self._fh = open(path, "a", encoding="utf-8")
+
+    def emit(self, event: str, **fields) -> None:
+        if self._fh is None:
+            return
+        rec = {"event": event, **fields, "ts": time.time()}
+        self._fh.write(json.dumps(rec, default=_json_default) + "\n")
+        self._fh.flush()
+
+    def close(self) -> None:
+        if self._fh is not None:
+            self._fh.close()
+            self._fh = None
+
+
+def _progress_backend(dec: BackendDecision) -> str:
+    """Contract A label for a node event (graph nodes count as passthrough)."""
+    return "passthrough" if dec.backend == "graph" else dec.backend
+
+
+def _node_event_fields(index: int, node, dec: BackendDecision) -> Dict:
+    shape = get_node_shape(node)
+    return {
+        "index": index,
+        "name": node.name,
+        "op": node.meta.get("atalla_op") or node.op,
+        "backend": _progress_backend(dec),
+        "shape": list(shape) if shape is not None else None,
+    }
+
+
+def _null_metrics() -> Dict:
+    return {k: None for k in ("cos", "rel_l2", "rel_max", "sched_packets", "packets",
+                              "instructions", "bytes_loaded", "bytes_written", "flops")}
+
+
+def _km_to_progress(km: Optional[Dict]) -> Dict:
+    m = _null_metrics()
+    if not km:
+        return m
+    m["cos"] = km.get("cos_sim")
+    m["rel_l2"] = km.get("rel_l2_error")
+    m["rel_max"] = km.get("rel_max_abs_error")
+    if km.get("backend") == "emulator":
+        m["sched_packets"] = km.get("sched_packets")
+        m["packets"] = km.get("packets")
+        m["instructions"] = km.get("instructions")
+        m["bytes_loaded"] = km.get("bytes_loaded")
+        m["bytes_written"] = km.get("bytes_written")
+        m["flops"] = km.get("flops_total")
+    return m
+
+
+def graph_decisions(gm, overrides: Optional[PlanOverrides] = None) -> Dict[str, BackendDecision]:
+    """``resolve_backend`` for every node of *gm* (the one decision shared with inspect)."""
+    ov = overrides if overrides is not None else gm.meta.get("plan_overrides")
+    out: Dict[str, BackendDecision] = {}
+    for node in gm.graph.nodes:
+        op = node.meta.get("atalla_op")
+        out[node.name] = resolve_backend(node, node.meta.get("tile_config"), has_emitter(op), ov)
+    return out
+
+
+def _count_compute(decisions: Dict[str, BackendDecision]) -> int:
+    return sum(1 for d in decisions.values() if d.backend in ("emulator", "numpy", "skip"))
+
+
+def _eval_node_reference(node, gm, activation_cache: Dict[str, np.ndarray],
+                         ref_activations: Dict[str, np.ndarray]) -> np.ndarray:
+    """Chained NumPy/PyTorch evaluation of one FX node from cached inputs (BF16 semantics).
+
+    Falls back to the PyTorch reference activation when the node cannot be re-evaluated.
+    """
+    from torch.fx.node import map_arg
+
+    def _to_t(a):
+        if isinstance(a, torch.fx.Node):
+            if a.name not in activation_cache:
+                raise KeyError(a.name)
+            v = np.asarray(activation_cache[a.name], dtype=np.float32)
+            return torch.from_numpy(np.ascontiguousarray(v)).to(torch.bfloat16)
+        return a
+
+    try:
+        args = map_arg(node.args, _to_t)
+        kwargs = map_arg(node.kwargs, _to_t)
+        if node.op == "call_function":
+            out = node.target(*args, **kwargs)
+        elif node.op == "call_method":
+            out = getattr(args[0], node.target)(*args[1:], **kwargs)
+        elif node.op == "call_module":
+            out = gm.get_submodule(node.target)(*args, **kwargs)
+        else:
+            raise ValueError(node.op)
+        if not isinstance(out, torch.Tensor):
+            raise TypeError(type(out))
+        return out.detach().float().cpu().numpy()
+    except Exception:
+        if node.name in ref_activations:
+            return np.asarray(ref_activations[node.name], dtype=np.float32)
+        raise
+
+
+def _eval_alias_like(node, activation_cache: Dict[str, np.ndarray]) -> Optional[np.ndarray]:
+    """Value of an arithmetic-free op (alias, clone, dtype cast, ones_like) from chained inputs.
+
+    Returns None when the op is anything else or its input is not cached, so the caller
+    falls back to (and reports) reference passthrough.
+    """
+    kind = op_for(node)
+    if kind not in ("detach", "contiguous", "cast", "ones_like"):
+        return None
+    if not node.args or not isinstance(node.args[0], torch.fx.Node):
+        return None
+    src = activation_cache.get(node.args[0].name)
+    if src is None:
+        return None
+    src = np.asarray(src)
+    meta = node.meta.get("tensor_meta")
+    out_dtype = getattr(meta, "dtype", None)
+    out_shape = tuple(getattr(meta, "shape", src.shape))
+    if out_shape != tuple(src.shape):
+        return None
+    if kind == "ones_like":
+        return np.ones(src.shape, dtype=np.float32)
+    if kind == "cast":
+        if out_dtype == torch.bfloat16:
+            return torch.from_numpy(np.ascontiguousarray(src, dtype=np.float32)).bfloat16().float().numpy()
+        if out_dtype != torch.float32:
+            return None
+        return src.astype(np.float32, copy=True)
+    return src.copy()
+
+
 # ── Front-end: shared across modes ──────────────────────────────────────────
 
 def build_graph(model: nn.Module, example_input: torch.Tensor,
-                verbose: bool = True):
-    """Trace → lower → shape prop → normalize → plan tiles."""
+                verbose: bool = True, *, include_backward: bool = False,
+                example_target: Optional[torch.Tensor] = None,
+                loss_fn=None, overrides=None):
+    """Trace → lower → optional loss/backward → shapes → normalize → tiles.
+
+    Forward-only calls are unchanged. With include_backward=True, provide a
+    target tensor and a scalar loss_fn(prediction, target). The returned graph
+    takes (x, target) and returns (prediction, FP32 loss, named BF16 gradients).
+    Weights remain graph attributes. Model mode stays eval, as in inference.
+    New operators are retained for future kernel implementation.
+
+    ``overrides`` (path / dict / PlanOverrides / None -> ``ATALLA_PLAN_OVERRIDES``): the
+    ``global`` knobs are written to the env *before* ``plan_tiles`` (override file wins),
+    per-node overrides are pushed into the tile params afterwards, and the parsed object is
+    kept in ``gm.meta['plan_overrides']`` for ``run_validate`` / ``run_schedule`` / inspect.
+    """
+    if include_backward and (example_target is None or loss_fn is None):
+        raise ValueError("include_backward requires example_target and loss_fn")
+    ov = load_overrides(overrides)
+    env_snapshot = snapshot_env()
+    override_env = apply_global_env(ov)
     model = model.bfloat16().eval()
     example_bf16 = example_input.bfloat16()
 
@@ -273,50 +515,521 @@ def build_graph(model: nn.Module, example_input: torch.Tensor,
         gm = symbolic_trace(model)
     gm = lower_linear_modules(gm)
 
+    if include_backward:
+        if verbose:
+            print("Capture forward + loss + backward...")
+        gm = capture_backward(gm, model, example_bf16, example_target, loss_fn)
+
     if verbose:
         print("Shape propagation...")
-    ShapeProp(gm).propagate(example_bf16)
+    if include_backward:
+        ShapeProp(gm).propagate(example_bf16, example_target)
+    else:
+        ShapeProp(gm).propagate(example_bf16)
 
     if verbose:
         print("Normalize ops + plan tiles...")
     gm = normalize_ops(gm)
-    gm = plan_tiles(gm)
+    try:
+        gm = plan_tiles(gm)  # planner records gelu method / sdpa flash / add threshold in tile params
+    finally:
+        restore_env(env_snapshot)  # keep in-process callers (inspect server) stateless
+    apply_node_overrides(gm, ov)
+    gm.meta["plan_overrides"] = ov
+    gm.meta["override_env"] = override_env
     return gm
 
 
 # ── Schedule mode ────────────────────────────────────────────────────────────
 
 def run_schedule(gm, example_input: torch.Tensor, out_dir: str,
-                 verbose: bool = True) -> str:
-    """Emit graph_schedule.c using Vihaan's generate_schedule."""
-    os.makedirs(out_dir, exist_ok=True)
-    placeholder_data = {"x": example_input.bfloat16().clone()}
-    gm_alloc = allocate_memory(gm, f"{out_dir}/dram.bin", placeholder_data)
+                 verbose: bool = True, *, verify: bool = False,
+                 expected_output: Optional[torch.Tensor] = None,
+                 progress: Optional[ProgressWriter] = None,
+                 model_name: Optional[str] = None,
+                 strict_intermediates: bool = False) -> str:
+    """Emit connected validation kernels, their DRAM image, and an I/O manifest.
 
-    c_code = emit_schedule(gm_alloc)
+    With *verify*, the command fails when a graph output (prediction, loss, gradient)
+    misses the strict thresholds. Intermediate kernel outputs over the same thresholds
+    are printed and recorded as warnings unless *strict_intermediates* is set, which
+    restores the all-node gate (``report["passed"]``).
+
+    With *progress*, node events carry the planned backend (no metrics) so the UI can
+    show the same call graph it will see in validate mode.
+    """
+    progress = progress or ProgressWriter(None)
+    t0 = time.time()
+    nodes = list(gm.graph.nodes)
+    decisions = graph_decisions(gm)
+    progress.emit("start", model=model_name, mode="schedule", total_nodes=len(nodes),
+                  compute_nodes=_count_compute(decisions))
+    placeholders = [node for node in gm.graph.nodes if node.op == "placeholder"]
+    if gm.meta.get("include_backward"):
+        if expected_output is None:
+            raise ValueError("Backward schedule requires expected_output for target")
+        placeholder_data = {"x": example_input.bfloat16().clone(), "target": expected_output}
+    elif len(placeholders) != 1:
+        raise ValueError("Forward schedule requires exactly one input placeholder")
+    else:
+        placeholder_data = {placeholders[0].target: example_input.bfloat16().clone()}
+    schedule = write_schedule(gm, out_dir, placeholder_data)
+    c_code = schedule.source
     out_path = f"{out_dir}/graph_schedule.c"
-    Path(out_path).write_text(c_code)
-
-    kernel_calls = [l.strip() for l in c_code.splitlines() if "_kernel(" in l]
     if verbose:
         print(f"\nSchedule: {len(c_code.splitlines())} lines, "
-              f"{len(kernel_calls)} kernel calls -> {out_path}")
-        for k in kernel_calls[:8]:
-            print(f"  {k[:100]}")
-        if len(kernel_calls) > 8:
-            print(f"  ... ({len(kernel_calls) - 8} more)")
-        n_mm = c_code.count("matmul_kernel(")
-        if n_mm == 0:
-            print(
-                "  Note: F.linear in recent PyTorch FX traces is lowered in "
-                "``lower_linear_modules`` to matmul+add so matmul_kernel appears. "
-                "``layer_norm``, ``gelu``, and fused ``AtallaSdpa`` are not yet "
-                "emitted in graph_schedule.c (TBD; schedule is partial vs validate)."
-            )
+              f"{len(schedule.manifest['kernels'])} AtallaC kernels -> {out_path}")
+        for index, kernel in enumerate(schedule.manifest["kernels"], 1):
+            output = kernel["output"]
+            def format_output(value):
+                if value is None:
+                    return "None"
+                if isinstance(value, list):
+                    return "(" + ", ".join(format_output(child) for child in value) + ")"
+                return f"{tuple(value['shape'])} at 0x{value['address']:X}"
+            print(f"  {index:2}. {kernel['node']}: {kernel['operation']} -> "
+                  f"{kernel['function']}() "
+                  f"[kernels/{kernel['source']}, output={format_output(output)}]")
+            for function in kernel.get("functions", [])[1:]:
+                print(f"      then {function}()")
+        print(f"  Memory image: {out_dir}/dram.bin; I/O addresses: {out_dir}/schedule.json")
+    coverage = schedule_coverage(gm, schedule)
+    print("  " + _format_schedule_coverage(coverage), flush=True)
+    if verify:
+        report = verify_schedule(schedule, gm, example_input, out_dir, verbose=verbose,
+                                 expected_output=expected_output, coverage=coverage,
+                                 strict_intermediates=strict_intermediates)
+        if report["packet_legality_failures"]:
+            raise ScheduleAccuracyError(
+                "Schedule compiled and ran, but its packets are not RTL-legal: "
+                + "; ".join(report["packet_legality_failures"])
+                + f"; see {out_dir}/schedule_verify.json")
+        if not report["gate_passed"]:
+            failed = (report["output_failures"]
+                      + (report["intermediate_failures"] if strict_intermediates else []))
+            raise ScheduleAccuracyError(
+                f"Schedule compiled and ran, but accuracy checks failed for {', '.join(failed)} "
+                f"(gate: {report['gate']}); see {out_dir}/schedule_verify.json")
+    for index, node in enumerate(nodes):
+        if node.op == "output":
+            continue
+        fields = _node_event_fields(index, node, decisions[node.name])
+        progress.current_node = node.name
+        progress.emit("node_start", **fields)
+        progress.emit("node_done", **fields, **_null_metrics(), elapsed_s=0.0)
+    progress.current_node = None
+    progress.emit("done", final_cosine=None, rel_l2=None, rel_max=None, strict_pass=None,
+                  elapsed_s=time.time() - t0, schedule_path=out_path,
+                  kernel_calls=len(schedule.manifest["kernels"]))
     return c_code
 
 
+class ScheduleAccuracyError(RuntimeError):
+    """The single-program schedule ran but missed the accuracy gate."""
+
+
+_SCHEDULE_HOST_FREE_KINDS = ("layout", "alias", "tuple alias", "dtype conversion",
+                             "constant initialization")
+
+
+def schedule_coverage(gm, schedule) -> Dict:
+    """Where each operator of a single-program schedule executes.
+
+    Every operator runs inside the simulated program: either as an AtallaC kernel
+    call or as in-program DMA copies / buffer aliases (layout, cast, tuple select).
+    Nothing is evaluated on the host and no reference value is written to DRAM, so
+    ``host_numpy`` and ``passthrough`` are zero by construction (``build_schedule``
+    raises for an operator without an adapter).
+    """
+    kernel_nodes = {k["node"] for k in schedule.manifest["kernels"]}
+    kernels: Counter = Counter()
+    in_program: Counter = Counter()
+    for node in gm.graph.nodes:
+        if node.op in ("placeholder", "get_attr", "output"):
+            continue
+        op = op_for(node) or str(node.target)
+        if node.name in kernel_nodes:
+            kernels[op] += 1
+        else:
+            in_program[op] += 1
+    return {
+        "mode": "schedule",
+        "operators": sum(kernels.values()) + sum(in_program.values()),
+        "emulated_kernels": sum(kernels.values()),
+        "in_program_layout": sum(in_program.values()),
+        "host_numpy": 0,
+        "passthrough": 0,
+        "kernel_ops": dict(kernels),
+        "in_program_layout_ops": dict(in_program),
+    }
+
+
+def schedule_gate(comparisons: Dict, output_names: list, strict_intermediates: bool = False) -> Dict:
+    """Pass/fail verdicts for a verified schedule.
+
+    ``passed``: every comparison within the strict thresholds (unchanged meaning).
+    ``outputs_passed``: every graph output within them. ``gate_passed`` is the exit
+    criterion: graph outputs by default, all nodes with *strict_intermediates*.
+    A comparison that could not be made (shape/read ``error``) always fails the gate:
+    that is a broken program, not rounding.
+    """
+    all_passed = bool(comparisons) and all(c["passed"] for c in comparisons.values())
+    output_failures = [n for n in output_names if not comparisons[n]["passed"]]
+    output_failures += [n for n, c in comparisons.items()
+                        if "error" in c and n not in output_failures]
+    intermediate_failures = [n for n, c in comparisons.items()
+                             if not c["passed"] and n not in output_failures]
+    outputs_passed = bool(output_names) and not output_failures
+    return {
+        "passed": all_passed,
+        "outputs_passed": outputs_passed,
+        "gate": "all nodes" if strict_intermediates else "graph outputs",
+        "gate_passed": all_passed if strict_intermediates else outputs_passed,
+        "output_failures": output_failures,
+        "intermediate_failures": intermediate_failures,
+    }
+
+
+def _format_schedule_coverage(c: Dict) -> str:
+    layout = ", ".join(f"{op} x{n}" for op, n in sorted(c["in_program_layout_ops"].items())) or "none"
+    return (f"COVERAGE (schedule): {c['operators']} operators = {c['emulated_kernels']} AtallaC kernels "
+            f"+ {c['in_program_layout']} in-program layout/alias steps [{layout}]; "
+            f"host NumPy {c['host_numpy']}, passthrough {c['passthrough']}")
+
+
+def verify_schedule(schedule, gm, example_input: torch.Tensor, out_dir: str,
+                    verbose: bool = True, *, expected_output: Optional[torch.Tensor] = None,
+                    coverage: Optional[Dict] = None,
+                    strict_intermediates: bool = False) -> Dict:
+    """Compile and run the whole program once, then compare retained buffers.
+
+    Reference tensors are computed separately and never injected into simulator
+    memory. All copies, kernel calls, and intermediate values run on the simulator.
+
+    The report keeps the strict all-node result in ``passed`` (every kernel output and
+    graph output within thresholds). ``outputs_passed`` covers graph outputs only
+    (prediction, loss, gradients); ``intermediate_failures`` names kernel outputs that
+    are not graph outputs and miss a threshold. ``gate_passed`` is what the CLI exits
+    on: ``outputs_passed`` by default, ``passed`` with *strict_intermediates*. The
+    thresholds are the same for both; nothing is loosened, intermediates over the
+    threshold are reported with their exact numbers (see docs/schedule_verify_relu3.md).
+    """
+    if verbose:
+        print("\nCompile schedule: AtallaC -> PPCI assembly -> scheduled .in", flush=True)
+    emission = schedule.emission()
+    compile_and_assemble(emission, out_dir, "graph_schedule")
+    in_path = Path(out_dir) / "graph_schedule.in"
+    in_path.write_text(render_in_file(emission))
+    if verbose:
+        print("Run complete schedule in functional simulator...", flush=True)
+    start = time.time()
+    memory, _ = _run_emulator(str(in_path), out_dir, "graph_schedule")
+    simulation_seconds = time.time() - start
+
+    references = {}
+
+    class ReferenceInterpreter(torch.fx.Interpreter):
+        def run_node(self, node):
+            result = super().run_node(node)
+            def save(value, path=()):
+                if isinstance(value, torch.Tensor):
+                    name = node.name + "".join(f"[{i}]" for i in path)
+                    references[name] = value.detach().cpu().to(
+                        torch.int64 if value.dtype == torch.int64 else torch.float32).numpy().copy()
+                elif isinstance(value, (tuple, list)):
+                    for index, child in enumerate(value):
+                        save(child, (*path, index))
+            save(result)
+            return result
+
+    with torch.no_grad():
+        inputs = (example_input.bfloat16(),)
+        if gm.meta.get("include_backward"):
+            if expected_output is None:
+                raise ValueError("Backward schedule verification requires expected_output")
+            inputs += (expected_output,)
+        ReferenceInterpreter(gm).run(*inputs)
+
+    thresholds = {"cos_min": 0.999, "rel_l2_max": 0.02, "relmax_max": 0.05}
+    comparisons = {}
+    arrays = {}
+
+    def compare(descriptor):
+        if descriptor is None:
+            return {"passed": True}
+        if isinstance(descriptor, list):
+            children = [compare(child) for child in descriptor]
+            return {"passed": all(child["passed"] for child in children)}
+        name = descriptor["node"]
+        if name in comparisons:
+            return comparisons[name]
+        shape = tuple(descriptor["shape"])
+        if descriptor["dtype"] == "int64":
+            values = []
+            for i in range(int(np.prod(shape))):
+                low = memory.read_data(descriptor["address"] + 8 * i) & 0xFFFFFFFF
+                high = memory.read_data(descriptor["address"] + 8 * i + 4) & 0xFFFFFFFF
+                raw = low | (high << 32)
+                values.append(raw if raw < (1 << 63) else raw - (1 << 64))
+            result = np.asarray(values, dtype=np.int64).reshape(shape)
+        elif descriptor["dtype"] == "float32":
+            values = [struct.unpack("<f", struct.pack("<I", memory.read_data(descriptor["address"] + 4 * i) & 0xFFFFFFFF))[0]
+                      for i in range(int(np.prod(shape)))]
+            result = np.asarray(values, dtype=np.float32).reshape(shape)
+        else:
+            result = _read_bf16(memory, descriptor["address"], int(np.prod(shape))).reshape(shape)
+        reference = references[name]
+        arrays[f"result_{name}"] = result
+        arrays[f"reference_{name}"] = reference
+        try:
+            metrics = _layer_compare_metrics(reference, result)
+            passed = ((shape == () or metrics["cos_sim"] >= thresholds["cos_min"])
+                      and metrics["rel_l2_error"] <= thresholds["rel_l2_max"]
+                      and metrics["rel_max_abs_error"] <= thresholds["relmax_max"])
+            if descriptor["dtype"] == "int64":
+                passed = np.array_equal(result, reference)
+            comparison = {"passed": passed, **metrics}
+        except ValueError as error:
+            comparison = {"passed": False, "error": str(error)}
+        comparisons[name] = comparison
+        return comparison
+
+    if verbose:
+        print("\n--- Schedule verification vs traced BF16 PyTorch graph ---")
+    for kernel in schedule.manifest["kernels"]:
+        metrics = compare(kernel["output"])
+        if verbose:
+            if "cos_sim" not in metrics and "error" not in metrics:
+                print(f"  {kernel['node']} ({kernel['operation']}): "
+                      f"{'PASS' if metrics['passed'] else 'OVER'} (tuple results)")
+            elif "error" in metrics:
+                print(f"  {kernel['node']}: FAIL ({metrics['error']})")
+            else:
+                print(f"  {kernel['node']} ({kernel['operation']}): "
+                      f"{'PASS' if metrics['passed'] else 'OVER'} "
+                      f"cos={metrics['cos_sim']:.6f}, "
+                      f"max_abs={metrics['max_abs_error']:.6g}, "
+                      f"rmse={metrics['rmse']:.6g}, "
+                      f"rel_l2={metrics['rel_l2_error']:.6g}, "
+                      f"relmax={metrics['rel_max_abs_error']:.6g}")
+
+    output_names = []
+
+    def compare_outputs(value):
+        if isinstance(value, dict):
+            if "node" in value and "address" in value:
+                metrics = compare(value)
+                if value["node"] not in output_names:
+                    output_names.append(value["node"])
+                if verbose:
+                    print(f"  Graph output {value['node']}, shape={tuple(value['shape'])}: "
+                          f"{'PASS' if metrics['passed'] else 'FAIL'}")
+            else:
+                for child in value.values():
+                    compare_outputs(child)
+        elif isinstance(value, list):
+            for child in value:
+                compare_outputs(child)
+
+    compare_outputs(schedule.manifest["outputs"])
+    def over(name):
+        """Which strict thresholds a comparison misses, with the measured numbers."""
+        m = comparisons[name]
+        if "error" in m:
+            return m["error"]
+        if "cos_sim" not in m:
+            return "exact comparison failed"
+        parts = []
+        if m["cos_sim"] < thresholds["cos_min"]:
+            parts.append(f"cos={m['cos_sim']:.6f} < {thresholds['cos_min']}")
+        if m["rel_l2_error"] > thresholds["rel_l2_max"]:
+            parts.append(f"rel_l2={m['rel_l2_error']:.6g} > {thresholds['rel_l2_max']}")
+        if m["rel_max_abs_error"] > thresholds["relmax_max"]:
+            parts.append(f"relmax={m['rel_max_abs_error']:.6g} > {thresholds['relmax_max']}")
+        return ", ".join(parts) or "exact (int64) comparison failed"
+
+    verdict = schedule_gate(comparisons, output_names, strict_intermediates)
+    all_passed, outputs_passed = verdict["passed"], verdict["outputs_passed"]
+    gate, gate_passed = verdict["gate"], verdict["gate_passed"]
+    output_failures = verdict["output_failures"]
+    intermediate_failures = verdict["intermediate_failures"]
+    # The whole-model image is held to the same packet rules as the per-layer ones.
+    packet_legality = _pl.merge_legality(
+        [emission.packet_legality], emission.packetizer or _pl.packetizer_choice(),
+        checker=_pl.checker_info())
+    packet_failures = _pl.legality_fail_reasons(packet_legality)
+    for line in _format_packet_legality(packet_legality):
+        print("  " + line, flush=True)
+    verdict = {**verdict, "accuracy_gate_passed": gate_passed,
+               "gate_passed": gate_passed and not packet_failures,
+               "packet_legality_failures": packet_failures}
+    gate_passed = verdict["gate_passed"]
+    report = {**verdict,
+              "packet_legality": packet_legality,
+              "output_nodes": output_names,
+              "over_threshold": {n: over(n) for n in output_failures + intermediate_failures},
+              "thresholds": thresholds, "comparisons": comparisons,
+              "coverage": coverage if coverage is not None else schedule_coverage(gm, schedule),
+              "outputs": schedule.manifest["outputs"], "simulation_seconds": simulation_seconds}
+    (Path(out_dir) / "schedule_verify.json").write_text(json.dumps(report, indent=2) + "\n")
+    np.savez(Path(out_dir) / "schedule_outputs.npz", **arrays)
+    if verbose or not gate_passed or intermediate_failures:
+        limits = "cos>=0.999, rel_l2<=0.02, relmax<=0.05"
+        print(f"  Graph outputs ({len(output_names)}): {'PASS' if outputs_passed else 'FAIL'} ({limits})")
+        for name in output_failures:
+            print(f"    FAIL {name}: {over(name)}")
+        print(f"  All nodes strict ({len(comparisons)} comparisons): "
+              f"{'PASS' if all_passed else 'FAIL'} ({limits})")
+        for name in intermediate_failures:
+            print(f"    {'FAIL' if strict_intermediates else 'WARNING'} intermediate {name}: {over(name)}")
+        if intermediate_failures and not strict_intermediates:
+            print("    Intermediates over the threshold do not fail the run by default; "
+                  "--strict-intermediates makes them fatal.")
+        for reason in packet_failures:
+            print(f"    FAIL {reason}")
+        print(f"  Overall: {'PASS' if gate_passed else 'FAIL'} (gate: {gate}; {limits}; "
+              f"{_pl.gate_label(packet_legality)})")
+        print(f"  Metrics: {out_dir}/schedule_verify.json; tensors: {out_dir}/schedule_outputs.npz")
+    return report
+
+
 # ── Validate mode ────────────────────────────────────────────────────────────
+
+def end_to_end_verdict(
+    comparisons: Dict[str, Dict],
+    end_to_end: Optional[Dict],
+    validate_inputs: str,
+    strict_enforced: bool,
+    strict_min_cos: float = 0.999,
+    strict_max_rel_l2: float = 0.02,
+    strict_max_relmax: float = 0.05,
+    packet_legality: Optional[Dict] = None,
+):
+    """Return ``(verdict, strict_pass, strict_fail_reasons)`` for a validate run.
+
+    *packet_legality* is the run's legality block (``codegen/packet_legality.py``).
+    On a legal packetizer (the default) a violating or unaudited packet row is a
+    strict failure like an accuracy miss: the numbers may be right on the
+    functional simulator, but the RTL would drop part of such a packet.  With the
+    explicit ``ATALLA_PACKETIZER=legacy`` opt-in it adds no reason (the run is
+    stamped ``rtl_legal: false`` instead).
+
+    Strict thresholds are always *evaluated* for chained runs, so ``strict_pass``
+    is a measurement (``None`` only in oracle mode, where it does not apply).
+    *strict_enforced* decides what a strict miss means:
+
+    * ``"pass"``          strict thresholds met.
+    * ``"fail"``          strict enforced and missed; or not enforced and output
+                          cos <= ``RELAXED_MIN_COS``. ``run_graph.py`` exits 1.
+    * ``"relaxed_pass"``  strict not enforced (``--relaxed-end`` / oracle), strict
+                          missed or not applicable, output cos > ``RELAXED_MIN_COS``.
+    * ``None``            not enforced and there is no output to compare.
+    """
+    reasons = []
+    if validate_inputs == "chained":
+        if end_to_end is None:
+            reasons.append("missing reference or emulator output for strict check")
+        for label, metrics in comparisons.items():
+            # Scalar-loss cosine says little; check its magnitude errors instead.
+            # ``not (x >= thr)`` so NaN metrics fail instead of slipping through.
+            if label != "Loss" and not (metrics["cos_sim"] >= strict_min_cos):
+                reasons.append(f"{label}: cos {metrics['cos_sim']:.6f} < {strict_min_cos}")
+            if not (metrics["rel_l2_error"] <= strict_max_rel_l2):
+                reasons.append(f"{label}: rel_l2 {metrics['rel_l2_error']:.6f} > {strict_max_rel_l2}")
+            if not (metrics["rel_max_abs_error"] <= strict_max_relmax):
+                reasons.append(f"{label}: relmax {metrics['rel_max_abs_error']:.6f} > {strict_max_relmax}")
+        reasons.extend(_pl.legality_fail_reasons(packet_legality))
+    strict_pass = (not reasons) if validate_inputs == "chained" else None
+    relaxed_ok = end_to_end is not None and bool(end_to_end["cos_sim"] > RELAXED_MIN_COS)
+    if strict_pass:
+        verdict = "pass"
+    elif strict_enforced:
+        verdict = "fail"
+    elif relaxed_ok:
+        verdict = "relaxed_pass"
+    elif end_to_end is None:
+        verdict = None
+    else:
+        verdict = "fail"
+    return verdict, strict_pass, reasons
+
+
+def _format_packet_legality(b: Dict) -> list:
+    """Lines printed on every run (also --quiet), next to the coverage lines."""
+    if not b.get("images"):
+        return [f"Packets: packetizer={b['packetizer']}; no emulated image to audit"]
+    head = (f"Packets: packetizer={b['packetizer']}; {b['rows_checked']} rows in "
+            f"{b['images_checked']}/{b['images']} images audited, "
+            f"{b['violating_rows']} violate the RTL packet rules")
+    if b["rtl_legal"]:
+        return [head + " -> RTL-legal"]
+    lines = [head + " -> NOT RTL-legal"]
+    if b["packetizer"] not in _pl.LEGAL_PACKETIZERS:
+        lines.append(f"  ({_pl.PACKETIZER_ENV}={b['packetizer']} is an explicit opt-in to a packetizer "
+                     "the RTL does not accept; packet counts from this run are not hardware numbers)")
+    for rule, n in (b.get("per_rule") or {}).items():
+        lines.append(f"  {rule}: {n} rows")
+    for e in (b.get("examples") or [])[:2]:
+        lines.append(f"  e.g. {e}")
+    return lines
+
+
+_NOT_ON_SIM = ("numpy", "skip", "passthrough_ref")
+
+
+def _validate_coverage(stats: Dict, nodes: list, strict: bool) -> Dict:
+    """Summarize where each operator node of a validate run executed."""
+    by_backend: Dict[str, Counter] = {}
+    for entry in nodes:
+        by_backend.setdefault(entry["backend"], Counter())[entry["op"]] += 1
+    operators = len(nodes)
+    not_on_sim = [e for e in nodes if e["backend"] in _NOT_ON_SIM]
+    return {
+        "mode": "validate",
+        "operators": operators,
+        "emulated": stats["emulated"],
+        "numpy": stats["numpy"],
+        "skip": stats["skip"],
+        "passthrough": stats["passthrough"],
+        "passthrough_layout": stats["passthrough_layout"],
+        "passthrough_ref": stats["passthrough_ref"],
+        "ops_by_backend": {k: dict(v) for k, v in by_backend.items()},
+        "not_on_simulator": [{k: e[k] for k in ("node", "op", "backend", "detail") if k in e}
+                             for e in not_on_sim],
+        "strict_requested": bool(strict),
+        "strict_pass": (not not_on_sim) if strict else None,
+        "nodes": nodes,
+    }
+
+
+def _format_validate_coverage(c: Dict) -> list:
+    def ops(backend):
+        items = c["ops_by_backend"].get(backend, {})
+        return ", ".join(f"{op} x{n}" for op, n in sorted(items.items())) or "none"
+
+    lines = [
+        f"COVERAGE (validate): {c['operators']} operators = {c['emulated']} emulated on the simulator, "
+        f"{c['numpy']} host NumPy, {c['skip']} skipped, {c['passthrough']} passthrough "
+        f"({c['passthrough_layout']} layout-only, {c['passthrough_ref']} PyTorch reference / not executed)",
+    ]
+    if c["passthrough_layout"]:
+        lines.append("  layout-only passthrough (host reshape/alias/cast of the chained value): "
+                     f"{ops('passthrough_layout')}")
+    if c["numpy"]:
+        lines.append(f"  host NumPy: {ops('numpy')}")
+    if c["skip"]:
+        lines.append(f"  skipped: {ops('skip')}")
+    if c["passthrough_ref"]:
+        lines.append(f"  NOT EXECUTED ON ATALLA (reference passthrough): {ops('passthrough_ref')}")
+    if c["strict_requested"]:
+        if c["strict_pass"]:
+            lines.append("  --strict-coverage: PASS (every compute operator ran on the simulator)")
+        else:
+            names = ", ".join(f"{e['node']} [{e['op']}: {e['backend']}]" for e in c["not_on_simulator"])
+            lines.append(f"  --strict-coverage: FAIL ({len(c['not_on_simulator'])} operators not on the "
+                         f"simulator: {names})")
+    return lines
+
 
 def run_validate(
     gm,
@@ -325,6 +1038,9 @@ def run_validate(
     out_dir: str,
     verbose: bool = True,
     *,
+    training: bool = False,
+    expected_output: Optional[torch.Tensor] = None,
+    all_gradient_losses: bool = False,
     kernel_bundle_dir: Optional[str] = None,
     kernel_bundle_ops: Optional[FrozenSet[str]] = None,
     metrics_json_path: Optional[str] = None,
@@ -334,8 +1050,21 @@ def run_validate(
     strict_min_cos: float = 0.999,
     strict_max_rel_l2: float = 0.02,
     strict_max_relmax: float = 0.05,
+    progress: Optional[ProgressWriter] = None,
+    model_name: Optional[str] = None,
+    strict_coverage: bool = False,
+    model_size: Optional[Dict] = None,
 ) -> Dict:
     """Per-node compile → emulate → compare vs PyTorch golden.
+
+    ``progress`` (a :class:`ProgressWriter`) streams start / node_start / node_done / done
+    events (API_CONTRACT.md A). Per-node backend choices, including ``--overrides``
+    (contract B), come from ``graph.overrides.resolve_backend`` via :func:`graph_decisions`;
+    ``gm.meta['plan_overrides']`` is set by :func:`build_graph`.
+
+    ``expected_output`` supplies the ``target`` placeholder for backward graphs;
+    its dtype is preserved. The model input is converted to BF16 as before.
+    ``all_gradient_losses`` prints every gradient's metrics instead of only the worst.
 
     ``validate_inputs``:
       * ``chained`` — each layer consumes the previous layer's emulator output
@@ -354,23 +1083,72 @@ def run_validate(
     ``.c`` / ``.s`` / ``.in``, and ``verify.json`` (metrics)
     into a subdirectory.
 
+    For *validate_inputs* = *chained* the result always carries *strict_pass* and
+    *strict_fail_reasons* (prediction, loss, or a gradient violating
+    *strict_min_cos* / *strict_max_rel_l2* / *strict_max_relmax*; a meaningful E2E
+    error bar, not direction-only cos). *strict_end_to_end* only decides whether a
+    strict miss makes ``result["verdict"]`` ``"fail"`` or ``"relaxed_pass"`` (see
+    ``end_to_end_verdict``). The CLI enforces strict by default (``--relaxed-end``
+    opts out); this function's default stays ``False`` for library callers.
+
+    Coverage is always printed (also with ``verbose=False``) and returned in
+    ``out["coverage"]``: how many operator nodes ran on the simulator, on host NumPy,
+    were skipped, or were passed through. Passthrough is split into *layout* (host
+    reshape/transpose of the chained simulator value, no arithmetic) and *ref* (the
+    PyTorch reference activation is copied in, which also resets accumulated error).
+    With *strict_coverage*, ``out["coverage"]["strict_pass"]`` is false when any
+    operator is NumPy, skipped, or reference passthrough.
+
     If *strict_end_to_end* is true and *validate_inputs* is *chained*, the
-    result includes *strict_fail_reasons* when the final output violates
+    result includes *strict_fail_reasons* when the prediction, loss, or a gradient violates
     *strict_min_cos* / *strict_max_rel_l2* / *strict_max_relmax* (defaults for
     a meaningful E2E error bar, not direction-only cos).
     """
     if validate_inputs not in ("chained", "oracle"):
         raise ValueError("validate_inputs must be 'chained' or 'oracle'")
+    if training or gm.meta.get("include_backward"):
+        if expected_output is None:
+            raise ValueError("Backward validation requires expected_output for target")
+        placeholder_inputs = {
+            "x": example_input.bfloat16(),
+            "target": expected_output,
+        }
+    else:
+        placeholders = [n for n in gm.graph.nodes if n.op == "placeholder"]
+        if len(placeholders) != 1:
+            raise ValueError("Forward validation requires exactly one input placeholder")
+        placeholder_inputs = {placeholders[0].target: example_input.bfloat16()}
     t0 = time.time()
     os.makedirs(out_dir, exist_ok=True)
     bundle_ops = kernel_bundle_ops or DEFAULT_KERNEL_BUNDLE_OPS
     bundle_exported: Optional[Set[str]] = set() if kernel_bundle_dir else None
 
-    ref_activations = extract_input_data(gm, example_input.bfloat16())
+    if (training):
+        ref_activations = extract_input_data(gm, example_input.bfloat16(), expected_output)
+    else:
+        ref_activations = extract_input_data(gm, example_input.bfloat16())
+
     activation_cache: Dict[str, np.ndarray] = {}
 
-    stats = {"total": 0, "emulated": 0, "numpy": 0, "passthrough": 0}
+    stats = {"total": 0, "emulated": 0, "numpy": 0, "passthrough": 0, "skip": 0,
+             "passthrough_layout": 0, "passthrough_ref": 0}
+    coverage_nodes: list = []
+
+    def _cover(node, backend: str, detail: Optional[str] = None) -> None:
+        coverage_nodes.append({
+            "node": node.name,
+            "op": str(node.meta.get("atalla_op") or getattr(node.target, "__name__", node.target)),
+            "backend": backend,
+            **({"detail": detail} if detail else {}),
+        })
     kernel_metrics = []
+    legality_records = []  # one per emulated image (None = not audited)
+    progress = progress or ProgressWriter(None)
+    overrides: Optional[PlanOverrides] = gm.meta.get("plan_overrides")
+    decisions = graph_decisions(gm, overrides)
+    all_nodes = list(gm.graph.nodes)
+    progress.emit("start", model=model_name, mode="validate", total_nodes=len(all_nodes),
+                  compute_nodes=_count_compute(decisions))
 
     if verbose:
         print(f"\n--- Graph (validate_inputs={validate_inputs}) ---")
@@ -396,20 +1174,34 @@ def run_validate(
             print(f"  {node.name:30s}  {str(op):15s}  {str(kt):12s}  {shape}")
         print()
 
-    for node in gm.graph.nodes:
+    for index, node in enumerate(all_nodes):
         atalla_op = node.meta.get("atalla_op")
 
         if node.op == "output":
             continue
 
         stats["total"] += 1
+        dec = decisions[node.name]
+        ev = _node_event_fields(index, node, dec)
+        t_node = time.time()
+        progress.current_node = node.name
+        progress.emit("node_start", **ev)
+
+        def _node_done(km: Optional[Dict] = None, backend: Optional[str] = None) -> None:
+            fields = dict(ev)
+            if backend is not None:
+                fields["backend"] = backend
+            progress.emit("node_done", **fields, **_km_to_progress(km),
+                          elapsed_s=time.time() - t_node)
 
         if node.op == "placeholder":
-            activation_cache[node.name] = (
-                example_input.detach().bfloat16().float().cpu().numpy()
-            )
+            value = placeholder_inputs[node.target].detach().cpu()
+            if value.dtype == torch.bfloat16:
+                value = value.float()  # NumPy cannot represent BF16 directly.
+            activation_cache[node.name] = value.numpy().copy()
             if verbose:
                 print(f"  [{node.name}] placeholder")
+            _node_done()
             continue
 
         if node.op == "get_attr":
@@ -422,6 +1214,7 @@ def run_validate(
             )
             if verbose:
                 print(f"  [{node.name}] get_attr")
+            _node_done()
             continue
 
         # Passthrough: flatten, dropout, transpose, unknown
@@ -445,16 +1238,79 @@ def run_validate(
                             data = data.flatten()
                     activation_cache[node.name] = data
                     stats["passthrough"] += 1
+                    if atalla_op in ("flatten", "dropout", "transpose"):
+                        # Host reshape/transpose (or eval-mode dropout identity) of the
+                        # chained value: no arithmetic, no reference data.
+                        stats["passthrough_layout"] += 1
+                        _cover(node, "passthrough_layout", "host layout of the chained value")
+                    else:
+                        # Unknown op: the first input is forwarded (reshaped) unchanged, so
+                        # whatever this op computes is NOT applied. Counted with reference
+                        # passthrough because the op itself did not run anywhere.
+                        stats["passthrough_ref"] += 1
+                        _cover(node, "passthrough_ref",
+                               "unmapped op: first input forwarded unchanged (op not executed)")
                     if verbose:
                         print(f"  [{node.name}] {atalla_op or 'passthrough'} -> {data.shape}")
+                    _node_done(backend="passthrough")
                     continue
 
             if node.name in ref_activations:
                 activation_cache[node.name] = ref_activations[node.name]
                 stats["passthrough"] += 1
+                stats["passthrough_ref"] += 1
+                _cover(node, "passthrough_ref", "PyTorch reference activation copied in")
                 if verbose:
                     print(f"  [{node.name}] passthrough (ref)")
+                _node_done(backend="passthrough")
                 continue
+
+        # ── Overrides (contract B): skip -> identity, numpy -> chained reference ──
+        if dec.error and dec.backend != "emulator":
+            progress.emit("error", message=dec.error, node=node.name, fatal=False)
+            if verbose:
+                print(f"  [{node.name}] override warning: {dec.error}")
+
+        if dec.backend == "skip":
+            src = dec.skip_source
+            if src in activation_cache:
+                r = np.asarray(activation_cache[src], dtype=np.float32)
+            else:
+                r = np.asarray(ref_activations[node.name], dtype=np.float32)
+            out_shape = get_node_shape(node)
+            if out_shape and r.size == int(np.prod(out_shape)):
+                r = r.reshape(out_shape)
+            activation_cache[node.name] = r
+            stats["skip"] += 1
+            _cover(node, "skip", f"override: identity on {src}")
+            km = {"name": node.name, "op": atalla_op, "backend": "skip",
+                  "shape": list(r.shape), "elems": int(r.size), "skip_source": src}
+            ref = ref_activations.get(node.name)
+            if ref is not None and np.asarray(ref).shape == r.shape:
+                km.update(_layer_compare_metrics(ref, r))
+            kernel_metrics.append(km)
+            if verbose:
+                print(f"  [{node.name}] {atalla_op} -> SKIP (identity on {src}) {r.shape}")
+            _node_done(km, backend="skip")
+            continue
+
+        if dec.backend == "numpy" and dec.forced:
+            r = _eval_node_reference(node, gm, activation_cache, ref_activations)
+            activation_cache[node.name] = r
+            stats["numpy"] += 1
+            _cover(node, "numpy", "override: forced host NumPy")
+            km = {"name": node.name, "op": atalla_op, "backend": "numpy",
+                  "shape": list(r.shape), "elems": int(r.size), "forced": True,
+                  "reason": dec.reason}
+            ref = ref_activations.get(node.name)
+            if ref is not None and np.asarray(ref).shape == r.shape:
+                km.update(_layer_compare_metrics(ref, r))
+            kernel_metrics.append(km)
+            if verbose:
+                extra = f" (cos={km['cos_sim']:.6f})" if "cos_sim" in km else ""
+                print(f"  [{node.name}] {atalla_op} -> NumPy (forced) {r.shape}{extra}")
+            _node_done(km, backend="numpy")
+            continue
 
         if validate_inputs == "oracle" and atalla_op in _EMU_ATALLA_OPS:
             _apply_oracle_inputs(activation_cache, ref_activations)
@@ -462,23 +1318,49 @@ def run_validate(
         emission = emit_node(node, gm, activation_cache)
 
         if emission is None:
+            chained = _eval_alias_like(node, activation_cache)
+            if chained is not None:
+                # alias / clone / dtype cast / ones_like: no arithmetic. Derive the value
+                # from the chained simulator result instead of copying the PyTorch
+                # reference, which would silently reset the accumulated error.
+                activation_cache[node.name] = chained
+                stats["passthrough"] += 1
+                stats["passthrough_layout"] += 1
+                _cover(node, "passthrough_layout", "host alias/cast/constant of the chained value")
+                if verbose:
+                    print(f"  [{node.name}] {atalla_op} -> passthrough (chained alias/cast)")
+                _node_done(backend="passthrough")
+                continue
             if node.name in ref_activations:
                 activation_cache[node.name] = ref_activations[node.name]
-            elif node.args and isinstance(node.args[0], torch.fx.Node):
-                prev_name = node.args[0].name
-                if prev_name in activation_cache:
-                    activation_cache[node.name] = activation_cache[prev_name]
+                detail = "no emitter: PyTorch reference activation copied in"
+            else:
+                detail = "no emitter: first input forwarded unchanged (op not executed)"
+                if node.args and isinstance(node.args[0], torch.fx.Node):
+                    prev_name = node.args[0].name
+                    if prev_name in activation_cache:
+                        activation_cache[node.name] = activation_cache[prev_name]
             stats["passthrough"] += 1
+            stats["passthrough_ref"] += 1
+            _cover(node, "passthrough_ref", detail)
             if verbose:
                 print(f"  [{node.name}] {atalla_op} -> passthrough")
+            _node_done(backend="passthrough")
             continue
 
         if emission.skip_emulator:
+            if dec.backend == "emulator" and dec.forced:
+                msg = (f"emulator requested for {node.name} ({atalla_op}) but the emitter has no "
+                       f"kernel image for this configuration; fell back to NumPy")
+                progress.emit("error", message=msg, node=node.name, fatal=False)
+                if verbose:
+                    print(f"  [{node.name}] override warning: {msg}")
             activation_cache[node.name] = emission.numpy_result
             stats["numpy"] += 1
+            _cover(node, "numpy", "emitter chose host NumPy for this configuration")
             r = emission.numpy_result
             km = {"name": node.name, "op": atalla_op, "backend": "numpy",
-                  "shape": list(r.shape), "elems": int(r.size)}
+                  "shape": list(r.shape), "elems": int(r.size), "reason": dec.reason}
             ref = ref_activations.get(node.name)
             if ref is not None:
                 km.update(_layer_compare_metrics(ref, r))
@@ -492,22 +1374,30 @@ def run_validate(
                         f"relmax={km['rel_max_abs_error']:.6f})"
                     )
                 print(f"  [{node.name}] {atalla_op} -> NumPy {r.shape}{extra}")
+            _node_done(km, backend="numpy")
             continue
 
         # Compile + emulate
+        _t_compile, _c_compile = time.time(), _cpu_seconds()
         compile_and_assemble(emission, out_dir, node.name)
         in_file = f"{out_dir}/{node.name}.in"
         Path(in_file).write_text(render_in_file(emission))
+        _compile_s, _compile_cpu = time.time() - _t_compile, _cpu_seconds() - _c_compile
 
         if verbose:
             print(f"  [{node.name}] {atalla_op} -> emulator "
                   f"(0x{emission.output_addr:X}, {emission.output_elements} elems)...",
                   end=" ", flush=True)
 
+        _t_sim, _c_sim = time.time(), _cpu_seconds()
         mem, eu = _run_emulator(in_file, out_dir, node.name)
+        _sim_s, _sim_cpu = time.time() - _t_sim, _cpu_seconds() - _c_sim
         result = _read_bf16(mem, emission.output_addr, emission.output_elements)
+        if getattr(emission, "pad_crop", None) is not None:
+            # GEMM C is stored on a padded (Mp, Np) tile grid; keep the logical (M, N).
+            result = crop_padded_result(result, emission.pad_crop)
 
-        if emission.output_shape:
+        if emission.output_shape is not None:
             try:
                 result = result.reshape(emission.output_shape)
             except ValueError:
@@ -535,6 +1425,7 @@ def run_validate(
 
         activation_cache[node.name] = result
         stats["emulated"] += 1
+        _cover(node, "emulator")
 
         eu.perf_metrics.update_derived_metrics()
         pm = eu.perf_metrics.metrics
@@ -551,6 +1442,9 @@ def run_validate(
             "instructions": ins,
             "packets_executed": pk,
             "instructions_executed": ins,
+            # Packets with at least one instruction: what a pipeline issues. The
+            # difference to packets_executed is all-NOP latency-stall rows.
+            "packets_executed_non_nop": int(pm.get("packets_executed_non_nop", pk)),
             "sched_packets": int(emission.sched_packets),
             "sched_slots_filled": int(emission.sched_slots_filled),
             "sched_slot_efficiency": float(emission.sched_slot_efficiency),
@@ -572,7 +1466,22 @@ def run_validate(
             },
             "arithmetic_intensity": float(pm.get("arithmetic_intensity", 0.0)),
             "arithmetic_intensity_loads": float(pm.get("arithmetic_intensity_loads", 0.0)),
+            "kernel_variant": dec.variant,
+            "reason": dec.reason,
+            # Host time in seconds for AtallaC -> asm -> packets -> .in text
+            # ("compile") and for the functional-simulator run (image load +
+            # execute + state dumps). *_s is wall time, *_cpu_s is user+system CPU
+            # of this process and its children (independent of host load).
+            "host_compile_s": round(_compile_s, 3),
+            "host_sim_s": round(_sim_s, 3),
+            "host_compile_cpu_s": round(_compile_cpu, 3),
+            "host_sim_cpu_s": round(_sim_cpu, 3),
+            "packetizer": emission.packetizer,
+            "packet_rows_checked": (emission.packet_legality or {}).get("rows_checked"),
+            "packet_violating_rows": (emission.packet_legality or {}).get("violating_rows"),
+            "packet_rule_counts": (emission.packet_legality or {}).get("per_rule"),
         }
+        legality_records.append(emission.packet_legality)
         km.update(emission.layer_metrics)
         if ref is not None:
             cmpm = _layer_compare_metrics(ref, result)
@@ -617,6 +1526,9 @@ def run_validate(
                 )
             else:
                 print("done")
+        _node_done(km, backend="emulator")
+
+    progress.current_node = None
 
     # Final output comparison
     output_node = next((n for n in gm.graph.nodes if n.op == "output"), None)
@@ -634,34 +1546,34 @@ def run_validate(
     ref_out = ref_activations.get("output")
     elapsed = time.time() - t0
 
+    coverage = _validate_coverage(stats, coverage_nodes, strict_coverage)
     if verbose:
         print(f"\n--- Results ({elapsed:.2f}s) ---")
         print(f"  Nodes: {stats['total']} total, {stats['emulated']} emulated, "
-              f"{stats['numpy']} numpy, {stats['passthrough']} passthrough")
+              f"{stats['numpy']} numpy, {stats['passthrough']} passthrough, "
+              f"{stats['skip']} skipped")
+    # Coverage is printed on every run, including --quiet: an accuracy number means
+    # little without knowing how many operators actually ran on the simulator.
+    for line in _format_validate_coverage(coverage):
+        print("  " + line, flush=True)
 
     aggregate_metrics = _aggregate_kernel_metrics(kernel_metrics)
+    used = {k.get("packetizer") for k in kernel_metrics if k.get("backend") == "emulator"}
+    packet_legality = _pl.merge_legality(
+        legality_records,
+        used.pop() if len(used) == 1 else ("mixed" if used else _pl.packetizer_choice()),
+        checker=_pl.checker_info() if legality_records else None)
+    for line in _format_packet_legality(packet_legality):
+        print("  " + line, flush=True)
 
     end_to_end: Optional[Dict] = None
-    strict_fail_reasons: list = []
+    training_metrics = None
+    comparisons = {}
     if emu_out is not None and ref_out is not None:
         end_cmp = _layer_compare_metrics(ref_out, emu_out)
         end_to_end = end_cmp
+        comparisons["Output"] = end_cmp
         cos = end_cmp["cos_sim"]
-        rl2 = end_cmp["rel_l2_error"]
-        rmx = end_cmp["rel_max_abs_error"]
-        if strict_end_to_end and validate_inputs == "chained":
-            if cos < strict_min_cos:
-                strict_fail_reasons.append(
-                    f"cos {cos:.6f} < {strict_min_cos} (min)"
-                )
-            if rl2 > strict_max_rel_l2:
-                strict_fail_reasons.append(
-                    f"rel_l2 {rl2:.6f} > {strict_max_rel_l2} (max)"
-                )
-            if rmx > strict_max_relmax:
-                strict_fail_reasons.append(
-                    f"relmax {rmx:.6f} > {strict_max_relmax} (max)"
-                )
         if verbose:
             print(f"  Output: emu={emu_out.shape} ref={ref_out.shape}")
             print(
@@ -669,36 +1581,93 @@ def run_validate(
                 f"relmax={end_cmp['rel_max_abs_error']:.6f}  "
                 f"rmse={end_cmp['rmse']:.6f}  rel_l2={end_cmp['rel_l2_error']:.6f}"
             )
-            if strict_end_to_end and validate_inputs == "chained":
-                if strict_fail_reasons:
-                    print(
-                        "  FAIL (strict chained end-to-end: cos + rel_l2 + relmax):\n  - "
-                        + "\n  - ".join(strict_fail_reasons)
-                    )
-                else:
-                    print(
-                        f"  PASS (strict: cos≥{strict_min_cos}, "
-                        f"rel_l2≤{strict_max_rel_l2}, relmax≤{strict_max_relmax})"
-                    )
-            else:
-                if validate_inputs == "oracle" and cos > 0.95:
-                    print(
-                        "  RELAXED PASS (cos>0.95) — in oracle mode, prefer rel_l2/relmax; "
-                        "per-layer can still be poor."
-                    )
-                elif cos > 0.95:
-                    print(
-                        "  RELAXED PASS (cos>0.95 only) — for chained E2E, use "
-                        "--strict-end or inspect rel_l2/relmax above."
-                    )
+
+    if gm.meta.get("include_backward"):
+        _, loss_node, gradient_nodes = output_node.args[0]
+        ref_loss = ref_activations[loss_node.name]
+        result_loss = activation_cache[loss_node.name]
+        loss_metrics = _layer_compare_metrics(ref_loss, result_loss)
+        gradients, worst = _compare_gradients(
+            gradient_nodes, ref_activations, activation_cache
+        )
+        comparisons["Loss"] = loss_metrics
+        comparisons.update({f"Gradient {name}": metrics
+                            for name, metrics in gradients.items() if metrics is not None})
+        training_metrics = {
+            "loss": {"reference": float(np.asarray(ref_loss).item()),
+                     "result": float(np.asarray(result_loss).item()), **loss_metrics},
+            "gradients": gradients,
+            "worst_gradient": worst,
+        }
+        if verbose:
+            print(
+                f"  Loss: result={training_metrics['loss']['result']:.8g} "
+                f"ref={training_metrics['loss']['reference']:.8g}, "
+                f"abs_error={loss_metrics['max_abs_error']:.6g}, "
+                f"rmse={loss_metrics['rmse']:.6g}, rel_l2={loss_metrics['rel_l2_error']:.6g}, "
+                f"relmax={loss_metrics['rel_max_abs_error']:.6g}"
+            )
+            unused = sum(metrics is None for metrics in gradients.values())
+            print(f"  Gradients: {len(gradients) - unused} compared, {unused} unused")
+            reported_gradients = {}
+            if all_gradient_losses:
+                reported_gradients = gradients
+            elif worst is not None:
+                reported_gradients = {worst["name"]: worst}
+            for name, metrics in reported_gradients.items():
+                if metrics is None:
+                    print(f"  Gradient: {name}, unused")
+                    continue
+                label = "Gradient" if all_gradient_losses else "Worst gradient (lowest cosine)"
+                print(
+                    f"  {label}: {name}, "
+                    f"cos={metrics['cos_sim']:.6f}, max_abs={metrics['max_abs_error']:.6g}, "
+                    f"rmse={metrics['rmse']:.6g}, rel_l2={metrics['rel_l2_error']:.6g}, "
+                    f"relmax={metrics['rel_max_abs_error']:.6g}"
+                )
+
+    strict_enforced = bool(strict_end_to_end) and validate_inputs == "chained"
+    verdict, strict_pass, strict_fail_reasons = end_to_end_verdict(
+        comparisons, end_to_end, validate_inputs, strict_enforced,
+        strict_min_cos=strict_min_cos, strict_max_rel_l2=strict_max_rel_l2,
+        strict_max_relmax=strict_max_relmax,
+        packet_legality=packet_legality,
+    )
+
+    if verbose:
+        if end_to_end is not None or strict_enforced:
+            thr = (f"cos≥{strict_min_cos}, rel_l2≤{strict_max_rel_l2}, "
+                   f"relmax≤{strict_max_relmax}, {_pl.gate_label(packet_legality)}")
+            if verdict == "pass":
+                print(f"  PASS (strict: {thr})")
+            elif verdict == "fail" and strict_enforced:
+                print(
+                    "  FAIL (strict chained end-to-end: cos + rel_l2 + relmax + packet legality):\n  - "
+                    + "\n  - ".join(strict_fail_reasons)
+                )
+                print("  (strict is the default; --relaxed-end downgrades this to a "
+                      f"cos>{RELAXED_MIN_COS} check)")
+            elif verdict == "relaxed_pass" and validate_inputs == "oracle":
+                print(
+                    f"  RELAXED PASS (cos>{RELAXED_MIN_COS}) — in oracle mode, prefer rel_l2/relmax; "
+                    "per-layer can still be poor."
+                )
+            elif verdict == "relaxed_pass":
+                print(
+                    f"  RELAXED PASS (cos>{RELAXED_MIN_COS} only; --relaxed-end) — STRICT THRESHOLDS "
+                    f"NOT MET ({thr}):\n  - " + "\n  - ".join(strict_fail_reasons)
+                )
+            elif verdict == "fail":
+                print(
+                    f"  FAIL (relaxed: output cos {end_to_end['cos_sim']:.6f} <= {RELAXED_MIN_COS})"
+                    + ("".join("\n  - " + r for r in strict_fail_reasons))
+                )
             if validate_inputs == "oracle":
                 print(
                     "\n  Oracle caveat: inputs are reset from PyTorch before each "
                     "emulated op, so the last add can be exact even when matmul "
                     "outputs vs ref are poor."
                 )
-    elif strict_end_to_end and validate_inputs == "chained":
-        strict_fail_reasons.append("missing reference or emulator output for strict check")
 
     if verbose:
         am = aggregate_metrics
@@ -718,28 +1687,62 @@ def run_validate(
         "aggregate_metrics": aggregate_metrics,
         "emulator_output": emu_out,
         "reference_output": ref_out,
+        "activations": activation_cache,
+        "coverage": coverage,
         "end_to_end": end_to_end,
-        "strict_end_to_end": bool(strict_end_to_end),
-        "strict_pass": (
-            (not strict_fail_reasons) if (strict_end_to_end and validate_inputs == "chained")
-            else None
-        ),
+        "training_metrics": training_metrics,
+        "strict_end_to_end": strict_enforced,
+        "strict_pass": strict_pass,
         "strict_fail_reasons": strict_fail_reasons,
+        "verdict": verdict,
+        "packet_legality": packet_legality,
     }
     if metrics_json_path:
         Path(metrics_json_path).parent.mkdir(parents=True, exist_ok=True)
         # JSON-serializable snapshot for posters / spreadsheets
         blob = {
             "model": getattr(model, "__class__", type(model)).__name__,
+            # Size parameters the model was built with (CLI --scale/--tokens/--dim/...).
+            "model_size": model_size,
             "validate_inputs": validate_inputs,
             "aggregate_metrics": aggregate_metrics,
             "kernel_metrics": kernel_metrics,
             "stats": stats,
+            "coverage": coverage,
             "elapsed_s": elapsed,
+            "host_time": {
+                key: round(sum(float(k.get(key, 0.0)) for k in kernel_metrics), 3)
+                for key in ("host_compile_s", "host_sim_s", "host_compile_cpu_s", "host_sim_cpu_s")
+            },
+            "end_to_end": end_to_end,
+            "training_metrics": training_metrics,
+            "strict_pass": out["strict_pass"],
+            "strict_fail_reasons": strict_fail_reasons,
+            "strict_end_to_end": strict_enforced,
+            "verdict": verdict,
+            "packet_legality": packet_legality,
         }
         Path(metrics_json_path).write_text(json.dumps(blob, indent=2) + "\n")
         if verbose:
             print(f"\nWrote metrics JSON: {metrics_json_path}")
+
+    progress.emit(
+        "done",
+        final_cosine=(end_to_end or {}).get("cos_sim"),
+        rel_l2=(end_to_end or {}).get("rel_l2_error"),
+        rel_max=(end_to_end or {}).get("rel_max_abs_error"),
+        strict_pass=out["strict_pass"],
+        elapsed_s=elapsed,
+        stats=stats,
+        coverage={k: v for k, v in coverage.items() if k != "nodes"},
+        total_sched_packets=aggregate_metrics.get("total_sched_packets"),
+        total_emu_packets=aggregate_metrics.get("total_emu_packets"),
+        total_bytes_memory_traffic=aggregate_metrics.get("total_bytes_memory_traffic"),
+        total_flops=aggregate_metrics.get("total_flops"),
+        packetizer=packet_legality["packetizer"],
+        packet_rtl_legal=packet_legality["rtl_legal"],
+        packet_violating_rows=packet_legality["violating_rows"],
+    )
 
     if layer_metrics_csv_path:
         p_csv = Path(layer_metrics_csv_path)
@@ -755,6 +1758,8 @@ def run_validate(
 
 def _resolve_transpose(ndim: int, args) -> tuple:
     """Convert transpose method args (dim0, dim1) to numpy axes tuple."""
+    if ndim == 0:
+        return ()  # A scalar transpose has no axes to permute.
     if len(args) >= 2:
         d0, d1 = int(args[0]), int(args[1])
         if d0 < 0:
@@ -769,21 +1774,66 @@ def _resolve_transpose(ndim: int, args) -> tuple:
 
 # ── CLI ──────────────────────────────────────────────────────────────────────
 
-def load_model(name: str, scale: float = 0.01):
+TRANSFORMER_MODELS = ("vit_micro", "gpt2_mlp", "gpt2_attn", "gpt2_block")
+
+
+def load_model(name: str, scale: float = 0.01, *, tokens: Optional[int] = None,
+               dim: Optional[int] = None, hidden: Optional[int] = None, blocks: int = 1):
+    """Return ``(model, example_input, expected_output)``.
+
+    ``expected_output`` is a synthetic MSE target of output shape, used by
+    ``--training`` and backward schedules; forward-only validate ignores it.
+
+    Size parameters: ``scale`` is the AlexNetSmall channel scale. ``tokens`` /
+    ``dim`` / ``hidden`` set the transformer models' sequence length, width and
+    MLP width (defaults 32 / 32 / 4*dim for GPT-2, 2*dim for ViT; ``dim`` must be
+    a multiple of 32 for the LayerNorm kernel); ``blocks`` > 1 stacks GPT-2 blocks
+    (``gpt2_block`` only). With the defaults every model is the one used by the
+    committed baselines.
+    """
+    sized = any(v is not None for v in (tokens, dim, hidden)) or blocks != 1
+    if sized and name not in TRANSFORMER_MODELS:
+        raise ValueError(f"--tokens/--dim/--hidden/--blocks do not apply to model {name!r}")
+    if blocks != 1 and name != "gpt2_block":
+        raise ValueError("--blocks applies to gpt2_block only")
+    if blocks < 1:
+        raise ValueError("--blocks must be >= 1")
+    n = 32 if tokens is None else int(tokens)
+    d = 32 if dim is None else int(dim)
+    if n < 1 or d < 32 or d % 32 != 0:
+        raise ValueError(f"tokens={n}, dim={d}: need tokens >= 1 and dim a positive multiple of 32")
     if name == "basic":
         from model.basic import BasicModule
-        return BasicModule(dim=32, depth=2), torch.randn(1, 32)
+        return BasicModule(dim=32, depth=2), torch.randn(1, 32), torch.randn(1, 32)
     elif name == "alexnet_small":
         from model.alexnet_small import AlexNetSmall
-        return AlexNetSmall(scale=scale, num_classes=10), torch.randn(1, 3, 32, 32)
+        return (AlexNetSmall(scale=scale, num_classes=10),
+                torch.randn(1, 3, 32, 32), torch.randn(1, 10))
     elif name == "layernorm_smoke":
         from model.layernorm_smoke import LayerNormSmoke
-        return LayerNormSmoke(dim=32), torch.randn(1, 32)
+        return LayerNormSmoke(dim=32), torch.randn(1, 32), torch.randn(1, 32)
     elif name == "vit_micro":
         from model.vit_micro import ViTMicro
         # n_tokens=dim=32 matches kernels/flash_sdpa_n32d32.c (fused attention on emulator).
-        m = ViTMicro(dim=32, n_tokens=32)
-        return m, torch.randn(1, 32, 32)
+        m = ViTMicro(dim=d, n_tokens=n, hidden=hidden)
+        return m, torch.randn(1, n, d), torch.randn(1, n, d)
+    elif name == "gpt2_mlp":
+        from model.gpt2_block import GPT2MLPBlock
+        h = 4 * d if hidden is None else int(hidden)
+        return GPT2MLPBlock(n_tokens=n, dim=d, hidden=h), torch.randn(n, d), torch.randn(n, d)
+    elif name == "gpt2_attn":
+        from model.gpt2_block import GPT2AttnBlock
+        if hidden is not None:
+            raise ValueError("--hidden does not apply to gpt2_attn")
+        return GPT2AttnBlock(n_tokens=n, dim=d), torch.randn(n, d), torch.randn(n, d)
+    elif name == "gpt2_block":
+        from model.gpt2_block import GPT2Block, GPT2Stack
+        h = 4 * d if hidden is None else int(hidden)
+        if blocks == 1:
+            m = GPT2Block(n_tokens=n, dim=d, hidden=h)
+        else:
+            m = GPT2Stack(n_blocks=blocks, n_tokens=n, dim=d, hidden=h)
+        return m, torch.randn(n, d), torch.randn(n, d)
     else:
         raise ValueError(f"Unknown model: {name}")
 
@@ -791,11 +1841,30 @@ def load_model(name: str, scale: float = 0.01):
 def main():
     parser = argparse.ArgumentParser(description="Unified Atalla graph pipeline")
     parser.add_argument("--model", default="basic",
-                        choices=["basic", "alexnet_small", "layernorm_smoke", "vit_micro"])
+                        choices=["basic", "alexnet_small", "layernorm_smoke", "vit_micro",
+                                 "gpt2_mlp", "gpt2_attn", "gpt2_block"])
+    parser.add_argument("--seed", type=int, default=0,
+                        help="torch/numpy RNG seed applied before load_model (weights + inputs).")
     parser.add_argument("--mode", default="both",
                         choices=["schedule", "validate", "both"])
-    parser.add_argument("--scale", type=float, default=0.01)
+    parser.add_argument("--scale", type=float, default=0.01,
+                        help="AlexNetSmall channel scale (default 0.01).")
+    parser.add_argument("--tokens", type=int, default=None,
+                        help="Transformer models: sequence length N (default 32).")
+    parser.add_argument("--dim", type=int, default=None,
+                        help="Transformer models: model width D, a multiple of 32 (default 32).")
+    parser.add_argument("--hidden", type=int, default=None,
+                        help="Transformer models: MLP hidden width (default 4*D for gpt2_*, 2*D for vit_micro).")
+    parser.add_argument("--blocks", type=int, default=1,
+                        help="gpt2_block only: number of stacked blocks (default 1).")
     parser.add_argument("--out-dir", default="out/graph")
+    parser.add_argument(
+        "--verify-schedule", action="store_true",
+        help="In schedule/both mode, compile and simulate the complete schedule, "
+             "then compare kernel and final outputs with the traced BF16 PyTorch graph.",
+    )
+    parser.add_argument("--check-schedule", action="store_true",
+                        help="List all unsupported operations/configurations without emitting or compiling a schedule.")
     parser.add_argument(
         "--export-kernel-bundle",
         metavar="DIR",
@@ -836,41 +1905,198 @@ def main():
         "--strict-end",
         action="store_true",
         help=(
-            "Chained-validate: exit non-zero if final cos < 0.999, rel_l2 > 0.02, "
-            "or relmax > 0.05. Use for paper-style E2E; relaxed PASS only without this."
+            "Default since 2026-11-29 (flag kept for compatibility). Chained-validate: "
+            "require prediction/gradient cos >= 0.999 and "
+            "prediction/loss/gradient rel_l2 <= 0.02, relmax <= 0.05; exit 1 otherwise. "
+            "Missing or invalid training outputs also fail."
+        ),
+    )
+    parser.add_argument(
+        "--relaxed-end",
+        action="store_true",
+        help=(
+            "Opt out of the strict end-to-end gate: a run that misses the strict "
+            "thresholds prints RELAXED PASS and exits 0 as long as output cos > 0.95 "
+            "(still exits 1 at or below 0.95). strict_pass in the metrics JSON is "
+            "reported either way. Ignored when --strict-end is also given."
+        ),
+    )
+    parser.add_argument(
+        "--strict-intermediates",
+        action="store_true",
+        help=(
+            "With --verify-schedule: also fail when an intermediate kernel output misses the "
+            "strict thresholds. Default gates on graph outputs (prediction, loss, gradients) "
+            "and prints intermediates over the threshold as warnings with their numbers."
+        ),
+    )
+    parser.add_argument(
+        "--strict-coverage", "--no-passthrough",
+        dest="strict_coverage",
+        action="store_true",
+        help=(
+            "Fail (exit 3) when any compute operator does not run on the simulator: host NumPy, "
+            "skip overrides, or passthrough of PyTorch reference values. Host-side layout of "
+            "chained values (flatten/transpose/eval dropout) is reported but allowed. "
+            "Schedule mode has no host fallbacks, so it always satisfies this."
+        ),
+    )
+    parser.add_argument(
+            "--training",
+            action="store_true",
+            help=(
+                "Generates backpropagation graph/code"
+            ),
+        )
+    parser.add_argument(
+        "--all-gradient-losses",
+        action="store_true",
+        help="During training validation, print metrics for every parameter gradient instead of only the worst.",
+    )
+    parser.add_argument(
+        "--progress-jsonl",
+        metavar="PATH",
+        default=None,
+        help=(
+            "Append start/node_start/node_done/done/error JSON events to PATH, flushed per line "
+            "(bench/ui/API_CONTRACT.md A). Env fallback: ATALLA_PROGRESS_JSONL."
+        ),
+    )
+    parser.add_argument(
+        "--overrides",
+        metavar="PATH",
+        default=None,
+        help=(
+            "Plan overrides JSON: {'global': {gelu_kernel, sdpa, add_numpy_threshold}, "
+            "'nodes': {name: {backend: emulator|numpy|skip, kernel}}} "
+            "(bench/ui/API_CONTRACT.md B). Env fallback: ATALLA_PLAN_OVERRIDES."
         ),
     )
     args = parser.parse_args()
+    if args.verify_schedule and args.mode == "validate":
+        parser.error("--verify-schedule requires --mode schedule or --mode both")
+    if args.strict_intermediates and not args.verify_schedule:
+        parser.error("--strict-intermediates requires --verify-schedule")
 
-    torch.manual_seed(42)
-    np.random.seed(42)
+    torch.manual_seed(args.seed)
+    np.random.seed(args.seed)
 
-    model, example_input = load_model(args.model, args.scale)
+    # Right now, example_input and expected_output are just pytorch random tensors. However, eventually we want to have a real expected input
+    # and expected output function so we can do real training
+    try:
+        model, example_input, expected_output = load_model(
+            args.model, args.scale, tokens=args.tokens, dim=args.dim,
+            hidden=args.hidden, blocks=args.blocks)
+    except ValueError as exc:
+        parser.error(str(exc))
+    if args.model == "alexnet_small":
+        model_size = {"scale": args.scale, "input": [1, 3, 32, 32]}
+    elif args.model in TRANSFORMER_MODELS:
+        model_size = {
+            "tokens": 32 if args.tokens is None else args.tokens,
+            "dim": 32 if args.dim is None else args.dim,
+            "hidden": getattr(getattr(model, "mlp", model), "hidden", None) or args.hidden
+                      or (getattr(model, "ff1").out_features if hasattr(model, "ff1") else None),
+            "blocks": args.blocks,
+            "heads": 1,
+        }
+        if args.model == "gpt2_block" and args.blocks > 1:
+            model_size["hidden"] = model.blocks[0].mlp.hidden
+        if args.model == "gpt2_attn":
+            model_size["hidden"] = None
+    else:
+        model_size = None
     verbose = not args.quiet
 
-    gm = build_graph(model, example_input, verbose=verbose)
+    if args.training and expected_output is None:
+        raise SystemExit(f"--training needs an expected_output target; model {args.model!r} returns None")
 
-    vout: Optional[Dict] = None
-    if args.mode in ("validate", "both"):
-        vout = run_validate(
-            gm,
-            model,
-            example_input,
-            args.out_dir,
-            verbose=verbose,
-            kernel_bundle_dir=args.export_kernel_bundle,
-            metrics_json_path=args.metrics_json,
-            layer_metrics_csv_path=args.layer_metrics_csv,
-            validate_inputs=args.validate_inputs,
-            strict_end_to_end=bool(args.strict_end),
-        )
-    if vout and vout.get("strict_pass") is False:
-        sys.exit(1)
+    progress_path = args.progress_jsonl or os.environ.get("ATALLA_PROGRESS_JSONL") or None
+    overrides_path = args.overrides or os.environ.get("ATALLA_PLAN_OVERRIDES") or None
+    progress = ProgressWriter(progress_path)
+    try:
+        if (args.training):
+            gm = build_graph(model, example_input, verbose=verbose,
+                include_backward=args.training, example_target=expected_output,
+                loss_fn=nn.MSELoss(), overrides=overrides_path)
+        else:
+            gm = build_graph(model, example_input, verbose=verbose, overrides=overrides_path)
+        if verbose and overrides_path:
+            print(f"Plan overrides: {overrides_path} -> env {gm.meta.get('override_env')}")
 
-    if args.mode in ("schedule", "both"):
-        import copy
-        gm_sched = copy.deepcopy(gm)
-        run_schedule(gm_sched, example_input, args.out_dir, verbose=verbose)
+        if args.check_schedule:
+            issues = schedule_issues(gm)
+            operations = Counter(op_for(n) for n in gm.graph.nodes
+                                 if n.op not in ("placeholder", "get_attr", "output"))
+            print("\nSchedule operations: " + ", ".join(f"{op}: {count}" for op, count in operations.items()))
+            if issues:
+                print("Unsupported:\n  - " + "\n  - ".join(issues))
+                sys.exit(1)
+            print("All graph operations/configurations have schedule adapters.")
+            return
+
+        vout: Optional[Dict] = None
+        if args.mode in ("validate", "both"):
+            vout = run_validate(
+                gm,
+                model,
+                example_input,
+                args.out_dir,
+                verbose=verbose,
+                kernel_bundle_dir=args.export_kernel_bundle,
+                metrics_json_path=args.metrics_json,
+                layer_metrics_csv_path=args.layer_metrics_csv,
+                validate_inputs=args.validate_inputs,
+                strict_end_to_end=bool(args.strict_end or not args.relaxed_end),
+                training=args.training,
+                expected_output=expected_output if args.training else None,
+                all_gradient_losses=args.all_gradient_losses,
+                progress=progress,
+                model_name=args.model,
+                strict_coverage=args.strict_coverage,
+                model_size=model_size,
+            )
+        if vout and vout.get("verdict") == "fail":
+            sys.exit(1)
+        if vout and vout["coverage"].get("strict_pass") is False:
+            print("ERROR: --strict-coverage: not every compute operator ran on the simulator "
+                  "(see COVERAGE above).", file=sys.stderr)
+            sys.exit(3)
+
+        if args.mode in ("schedule", "both"):
+            import copy
+            gm_sched = copy.deepcopy(gm)
+            # In --mode both the validate pass already streamed the graph; only a pure
+            # schedule run streams its (metric-less) node events.
+            try:
+                run_schedule(gm_sched, example_input, args.out_dir, verbose=verbose,
+                             verify=args.verify_schedule,
+                             expected_output=expected_output if args.training else None,
+                             progress=progress if args.mode == "schedule" else None,
+                             model_name=args.model,
+                             strict_intermediates=args.strict_intermediates)
+            except NotImplementedError as exc:
+                # An operator/configuration without a schedule adapter is a capability
+                # limit, not a crash: say which one and how to list them all.
+                message = (f"single-program schedule is not available for --model {args.model}"
+                           f"{' --training' if args.training else ''}: {exc}")
+                progress.emit("error", message=message, node=progress.current_node, fatal=True)
+                print(f"ERROR: {message}\n"
+                      f"       Run with --check-schedule to list every unsupported operation, or use "
+                      f"--mode validate for per-node validation.", file=sys.stderr)
+                sys.exit(2)
+            except ScheduleAccuracyError as exc:
+                progress.emit("error", message=str(exc), node=progress.current_node, fatal=True)
+                print(f"ERROR: {exc}", file=sys.stderr)
+                sys.exit(1)
+    except SystemExit:
+        raise
+    except BaseException as exc:  # noqa: BLE001 - report then re-raise
+        progress.emit("error", message=f"{type(exc).__name__}: {exc}", node=progress.current_node,
+                      fatal=True)
+        raise
+    finally:
+        progress.close()
 
 
 if __name__ == "__main__":

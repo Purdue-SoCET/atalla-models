@@ -1,0 +1,10 @@
+template_key,map_kind,map_M,map_N,map_K,n_layers,layer_names,sum_packets_executed,sum_instructions_executed,sum_sched_packets,sum_flops_total,sum_flops_matmul,mean_packet_share,sum_bytes_loaded,sum_bytes_written,sum_bytes_loaded_sp0,sum_bytes_loaded_sp1,sum_bytes_stored_sp0,sum_bytes_stored_sp1,reuse_R_A_gemm,reuse_R_W_gemm,sum_dyn_retired_branch_control,sum_dyn_retired_sdma,sum_dyn_retired_scalar_mem,sum_dyn_retired_scalar_alu,sum_dyn_retired_vector_mem,sum_dyn_retired_vector_alu,sum_dyn_retired_gemm_systolic,sum_dyn_retired_move_convert
+add|rows128|width32,add,128,32,,2,add_10;add_16,6996,9088,204,11890,0,0.035265,32768,16384,16384,16384,16384,0,,,550,24,1992,3706,2304,256,0,256
+add|rows32|width32,add,32,32,,16,add_6;add_7;add_8;add;add_9;add_1;add_11;add_2;add_12;add_13;add_14;add_3;add_15;add_4;add_17;add_5,14448,18752,1632,24032,0,0.009104,65536,32768,32768,32768,32768,0,,,1136,48,4224,7712,4608,512,0,512
+gemm|M32|N128|K32,gemm,32,128,32,2,matmul_8;matmul_14,12508,15208,538,537756,524288,0.063049,49664,16384,16896,32768,0,16384,31.827415,16.411011,1134,40,4630,5292,3088,256,512,256
+gemm|M32|N32|K128,gemm,32,32,128,2,matmul_9;matmul_15,12436,15136,538,537750,524288,0.062687,49664,16384,16896,32768,0,16384,31.82706,16.410828,1110,40,4588,5286,3088,256,512,256
+gemm|M32|N32|K32,gemm,32,32,32,12,matmul_4;matmul_5;matmul_6;matmul;matmul_1;matmul_7;matmul_10;matmul_11;matmul_12;matmul_2;matmul_3;matmul_13,19536,23748,3228,807012,786432,0.016413,74496,24576,25344,49152,0,24576,31.84233,16.418701,1764,60,7404,8352,4632,384,768,384
+layernorm|M32|D32,layernorm,32,32,,4,layer_norm;layer_norm_1;layer_norm_2;layer_norm_3,26672,32096,1004,46428,0,0.067223,40960,8192,40960,0,8192,0,,,1548,768,9448,13804,4224,1024,0,1280
+mul|mul|mul|,mul,mul,mul,,1,mul,1000,1269,106,1499,0,0.010081,4096,2048,2048,2048,2048,0,,,71,3,364,479,288,32,0,32
+mul|mul|mul_1|,mul,mul,mul_1,,1,mul_1,1000,1269,106,1499,0,0.010081,4096,2048,2048,2048,2048,0,,,71,3,364,479,288,32,0,32
+softmax|rows32|len32,softmax,32,32,,2,softmax;softmax_1,4596,5768,204,12448,0,0.023167,4096,4096,4096,0,4096,0,,,134,128,1502,2276,1024,320,0,384

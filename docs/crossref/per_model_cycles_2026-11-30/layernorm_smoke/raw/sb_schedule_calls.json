@@ -1,0 +1,30 @@
+[
+ {
+  "index": 0,
+  "abi_symbol": "matmul_kernel",
+  "tensors": [
+   "x",
+   "transpose",
+   "matmul"
+  ]
+ },
+ {
+  "index": 1,
+  "abi_symbol": "add_kernel",
+  "tensors": [
+   "matmul",
+   "proj_bias",
+   "add"
+  ]
+ },
+ {
+  "index": 2,
+  "abi_symbol": "layernorm_kernel",
+  "tensors": [
+   "add",
+   "ln_weight",
+   "ln_bias",
+   "layer_norm"
+  ]
+ }
+]
