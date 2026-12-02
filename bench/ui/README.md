@@ -37,6 +37,8 @@ Dependencies: `fastapi`, `uvicorn`, `openpyxl` (+ `httpx` for the tests), all in
 | POST `/api/runs/{id}/export` | `{run_xlsx, tracker_xlsx, tracker_updates}` (see below); `?rebuild=false` skips the tracker rebuild |
 | GET `/api/runs/{id}/export/download` | the standalone run workbook as a file download |
 | GET `/api/export/tracker` | `output/Atalla_Benchmarking_Tracker.xlsx` as a file download |
+| GET `/api/harness/matrix`, `/api/harness/doctor`, `/api/harness/compare` | the unified harness's support matrix, machine report and compare, as `bench/atalla_bench.py` prints them (contract section F) |
+| GET / POST `/api/groups`, GET `/api/groups/{id}`, `/events`, `/log`, POST `/cancel`, `/verify` | launch `bench/atalla_bench.py run` (any path onto any simulators, opt-in cross-checks) and read its groups; `bench/ui/groups.py` |
 | GET `/`, `/static/*` | the UI |
 
 Errors are JSON `{"error": "..."}` with a 4xx/5xx status.
@@ -58,7 +60,18 @@ with `cwd` = repo root in a new process group (`--run-dir` is a small backward-c
 manager checks `run_graph.py` for `--progress-jsonl` / `--overrides` support at launch time and drops the
 flags (with a note in the response) if they are absent; in that case `start` and `done`/`error` events are
 synthesised from `summary.json` so the UI still gets a terminal event. Status: `done` when the process exits
-0 and `summary.json` has a final cosine, otherwise `error`.
+0 and `summary.json` says the run is good, otherwise `error`. For a schema-1.4 summary that is `leg_status`
+`ran` with exit code 0 (so a leg without a cosine, such as atalla-sim on FX programs or an MLIR leg, is `done`);
+for older summaries it is the old rule, exit code 0 and a final cosine.
+
+### The unified harness (Harness view)
+
+`POST /api/groups` runs `bench/atalla_bench.py run` (docs/HARNESS.md): any model through any path (fx, elf,
+mlir) onto any simulators (fsim, cycle, rtl), cross-checks only for the pairs picked. The Harness view shows
+the tool's own support matrix and doctor report, so a combination that cannot run is listed with the reason;
+launching one records the refusal in the group instead of hiding it. `bench/ui/groups.py` holds the logic
+(no fastapi), `bench/ui/test_groups.py` its tests. Set `ATALLA_BENCH_OUT_ROOT` to make both the workbench
+and the command use a directory other than `docs/baselines`.
 
 ## Export files
 

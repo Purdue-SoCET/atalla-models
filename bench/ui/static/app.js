@@ -87,6 +87,21 @@ const realApi = {
   artifact: (id, node, kind) => http(`/api/runs/${encodeURIComponent(id)}/artifact?node=${encodeURIComponent(node)}&kind=${encodeURIComponent(kind)}`),
   cancel: (id) => http(`/api/runs/${encodeURIComponent(id)}/cancel`, { method: 'POST' }),
   exportRun: (id) => http(`/api/runs/${encodeURIComponent(id)}/export`, { method: 'POST' }),
+  // unified harness (bench/atalla_bench.py): API_CONTRACT.md section F
+  harnessMatrix: () => http('/api/harness/matrix'),
+  harnessDoctor: () => http('/api/harness/doctor'),
+  groups: () => http('/api/groups'),
+  group: (id) => http(`/api/groups/${encodeURIComponent(id)}`),
+  createGroup: (body) => http('/api/groups', { method: 'POST', body: JSON.stringify(body) }),
+  groupEvents: (id, onEvent) => {
+    const es = new EventSource(`/api/groups/${encodeURIComponent(id)}/events`);
+    es.onmessage = (m) => { try { onEvent(JSON.parse(m.data)); } catch (e) { console.error('bad event', m.data); } };
+    es.onerror = () => { if (es.readyState === EventSource.CLOSED) es.close(); };
+    return () => es.close();
+  },
+  groupLog: (id) => http(`/api/groups/${encodeURIComponent(id)}/log`),
+  cancelGroup: (id) => http(`/api/groups/${encodeURIComponent(id)}/cancel`, { method: 'POST' }),
+  verifyGroup: (id, body) => http(`/api/groups/${encodeURIComponent(id)}/verify`, { method: 'POST', body: JSON.stringify(body || {}) }),
 };
 let api = params.get('mock') === '1' ? mockApi : realApi;
 const isNetErr = (e) => e instanceof TypeError || /Failed to fetch|NetworkError|Load failed/i.test(String(e && e.message));
@@ -114,6 +129,8 @@ const state = {
   runs: [], runsSort: { key: 'started', dir: -1 }, runsFilter: '', compare: [],
   run: null, // { id, status, events, summary, config, start, unsubscribe, charts, selected, export }
   kernels: [], kernel: null, kernelSrc: null,
+  // unified harness view: support matrix, doctor report, groups, the launch form, the open group
+  harness: { matrix: null, doctor: null, groups: [], group: null, form: { model: 'basic', path: 'elf', targets: { fsim: true, cycle: true, rtl: false }, cross: {}, tag: '', seed: '', scale: '', strict: 'default', allowUnsupported: false } },
   view: null,
 };
 
@@ -154,8 +171,11 @@ function route() {
   const [, path = 'workbench', ...rest] = hash.split('/');
   const view = path.split('?')[0];
   state.view = view;
-  document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('active', a.dataset.view === (view === 'run' || view === 'compare' ? 'runs' : view)));
+  document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('active', a.dataset.view === (view === 'run' || view === 'compare' ? 'runs' : view === 'group' ? 'harness' : view)));
   closeModal();
+  if (view !== 'group' && groupUnsub) { groupUnsub(); groupUnsub = null; }
+  if (view === 'harness') return renderHarness();
+  if (view === 'group' && rest[0]) return renderGroup(decodeURIComponent(rest[0]));
   if (view === 'run' && rest[0]) return renderRun(decodeURIComponent(rest[0]));
   if (view === 'runs') return renderRuns();
   if (view === 'compare' && rest.length >= 2) return renderCompare(decodeURIComponent(rest[0]), decodeURIComponent(rest[1]));
@@ -841,7 +861,7 @@ function renderRunRight(run) {
 /* ================================================================== RUNS */
 async function renderRuns() {
   const content = $('#content'); content.innerHTML = ''; const right = $('#right'); right.innerHTML = '';
-  setHeader('Runs', 'Baselines from docs/baselines plus live runs.');
+  setHeader('Runs', 'Baselines from docs/baselines plus live runs; legs of harness groups carry their path and simulator.');
   content.appendChild(skeleton(true));
   try { state.runs = await call('runs'); } catch (e) { content.innerHTML = ''; content.appendChild(emptyState('Could not load runs', e.message)); return; }
   if (state.view !== 'runs') return;
@@ -850,7 +870,7 @@ async function renderRuns() {
 function drawRunsTable() {
   const content = $('#content'); content.innerHTML = '';
   const models = [...new Set(state.runs.map((r) => r.model))].sort();
-  const cols = [['model', 'Run'], ['status', 'Status'], ['started', 'Started'], ['final_cosine', 'Cosine', 'num'], ['coverage', 'E / N / P', 'num'], ['dyn_packets', 'Dyn pkts', 'num'], ['bytes_total', 'Bytes', 'num']];
+  const cols = [['model', 'Run'], ['path', 'Path → sim'], ['status', 'Status'], ['output_verdict', 'Check'], ['started', 'Started'], ['final_cosine', 'Cosine', 'num'], ['coverage', 'E / N / P', 'num'], ['dyn_packets', 'Dyn pkts', 'num'], ['cycles', 'Cycles', 'num'], ['bytes_total', 'Bytes', 'num']];
   const { key, dir } = state.runsSort;
   const val = (r, k) => k === 'coverage' ? (r.coverage ? r.coverage.emulated : null) : r[k];
   const rows = state.runs.filter((r) => !state.runsFilter || r.model === state.runsFilter).sort((a, b) => { const x = val(a, key), y = val(b, key); if (x == null) return 1; if (y == null) return -1; return (x > y ? 1 : x < y ? -1 : 0) * dir; });
@@ -859,10 +879,10 @@ function drawRunsTable() {
       <button class="btn sm" id="refreshRuns">Refresh</button></div>
     <div class="table-wrap"><table class="runs-table"><thead><tr>${cols.map(([k, l, c]) => `<th class="${c || ''}" data-k="${k}">${l}${key === k ? `<span class="arrow">${dir > 0 ? '▲' : '▼'}</span>` : ''}</th>`).join('')}<th title="Pick two runs to compare">Cmp</th></tr></thead><tbody>
       ${rows.length ? rows.map((r) => `<tr data-id="${esc(r.run_id)}" class="${state.compare.includes(r.run_id) ? 'picked' : ''}">
-        <td><div><b>${esc(r.model)}</b> <span class="muted">· ${esc(r.tag)}</span></div><div class="rid mono muted" title="${esc(r.run_id)}">${esc(r.run_id)}</div></td><td><span class="status-pill ${esc(r.status)}"><span class="dot"></span>${esc(r.status)}</span></td><td>${esc(fmtDate(r.started))}</td>
+        <td><div><b>${esc(r.model)}</b> <span class="muted">· ${esc(r.tag)}</span></div><div class="rid mono muted" title="${esc(r.run_id)}">${esc(r.run_id)}</div></td><td>${pathChip(r.path, r.path_inferred)} ${targetChip(r.target)}</td><td><span class="status-pill ${esc(r.status)}" title="${esc(r.leg_status_reason || '')}"><span class="dot"></span>${esc(r.status)}</span></td><td>${verdictChip(r.output_verdict, r.output_reason)}</td><td>${esc(fmtDate(r.started))}</td>
         <td class="num"><span class="chip ${cosClass(r.final_cosine)}">${fmtCos(r.final_cosine)}</span></td><td class="num">${r.coverage ? `${r.coverage.emulated ?? '—'} / ${r.coverage.numpy ?? '—'} / ${r.coverage.passthrough ?? '—'}` : '—'}</td>
-        <td class="num">${fmtInt(r.dyn_packets)}</td><td class="num">${fmtInt(r.bytes_total)}</td>
-        <td><label class="switch" title="Pick for compare"><input type="checkbox" data-cmp="${esc(r.run_id)}" ${state.compare.includes(r.run_id) ? 'checked' : ''}></label></td></tr>`).join('') : `<tr><td colspan="9"><div class="empty">${icon('i-inbox')}<h3>No runs</h3><div>Start one from the Workbench.</div></div></td></tr>`}
+        <td class="num">${fmtInt(r.dyn_packets)}</td><td class="num" title="${r.target === 'rtl' ? 'RTL cycles (Verilator testbench)' : 'atalla-sim cycles'}${r.simulator_sha || r.rtl_sha ? ` @${esc(r.simulator_sha || r.rtl_sha)}` : ''}">${r.target === 'rtl' ? `${fmtInt(r.rtl_cycles)}${r.rtl_cycles != null ? ' <span class="muted small">rtl</span>' : ''}` : fmtInt(r.cycles)}</td><td class="num">${fmtInt(r.bytes_total)}</td>
+        <td><label class="switch" title="Pick for compare"><input type="checkbox" data-cmp="${esc(r.run_id)}" ${state.compare.includes(r.run_id) ? 'checked' : ''}></label></td></tr>`).join('') : `<tr><td colspan="11"><div class="empty">${icon('i-inbox')}<h3>No runs</h3><div>Start one from the Workbench.</div></div></td></tr>`}
     </tbody></table></div></div>`);
   card.querySelector('#runsFilter').addEventListener('change', (e) => { state.runsFilter = e.target.value; drawRunsTable(); });
   card.querySelector('#refreshRuns').addEventListener('click', () => renderRuns());
@@ -904,6 +924,240 @@ async function renderCompare(a, b) {
   new Chart($('#cmpCos'), { type: 'line', data: { labels, datasets: [{ label: la, tok: 'accent', data: series(sa), borderColor: c.accent, backgroundColor: c.accent, tension: 0.25, spanGaps: true }, { label: lb, tok: 'success', data: series(sb), borderColor: c.success, backgroundColor: c.success, tension: 0.25, spanGaps: true }] }, options: { responsive: true, maintainAspectRatio: false, animation: false, plugins: { legend: { position: 'bottom' } }, scales: { x: { ticks: { maxRotation: 60, minRotation: 45, font: { size: 10 } }, grid: { display: false } }, y: { suggestedMin: 0.999, max: 1, ticks: { callback: (v) => Number(v).toFixed(4) } } } } });
   if (!labels.length) content.appendChild(emptyState('No per-layer rows', 'Neither run has layers[] in its summary.'));
   $('#right').innerHTML = `<div class="card"><h2>Runs</h2><div class="row-list"><div class="row-item" style="padding:8px 0"><span class="chip emulator">A</span><a href="#/run/${encodeURIComponent(a)}" class="mono small">${esc(a)}</a></div><div class="row-item" style="padding:8px 0"><span class="chip ok">B</span><a href="#/run/${encodeURIComponent(b)}" class="mono small">${esc(b)}</a></div></div><div class="btn-row mt16"><a class="btn sm" href="#/runs">Back to runs</a></div></div>`;
+}
+
+/* ================================================================== HARNESS
+   The unified command (bench/atalla_bench.py): any model through any graph-compilation path
+   (fx, elf, mlir) onto any simulators (fsim, cycle, rtl), with opt-in cross-checks. Everything
+   here is what the command itself reports: /api/harness/matrix, /api/harness/doctor, /api/groups. */
+const PATH_LABEL = { fx: 'FX graph (atalla-graph/run_graph.py)', elf: 'Shared ELF (ITaP atalla-inference)', mlir: 'MLIR (ITaP atalla-graph)' };
+const TARGET_LABEL = { fsim: 'functional simulator', cycle: 'cycle simulator (atalla-sim)', rtl: 'RTL (Verilator testbench)', 'fsim+cycle': 'functional + cycle simulator (one stand-alone ELF run)' };
+const pathChip = (p, inferred) => (p ? `<span class="chip emulator" title="${esc(PATH_LABEL[p] || p)}${inferred ? ' (inferred: this summary predates schema 1.4)' : ''}">${esc(p)}${inferred ? '*' : ''}</span>` : '');
+const targetChip = (t) => (t ? `<span class="chip passthrough" title="${esc(TARGET_LABEL[t] || t)}">${esc(t)}</span>` : '');
+const VERDICT_WORD = { not_checked: 'not checked', not_comparable: 'not compared' };
+const verdictChip = (v, title = '') => (v ? `<span class="chip ${v === 'pass' ? 'ok' : v === 'fail' ? 'bad' : 'warn'}" title="${esc(title || '')}">${esc(VERDICT_WORD[v] || v)}</span>` : '<span class="muted">—</span>');
+const GROUP_PILL = { done: 'done', partial: 'warnp', refused: 'warnp', failed: 'error', error: 'error', running: 'running', missing: 'error' };
+const groupPill = (s) => `<span class="status-pill ${GROUP_PILL[s] || ''}" title="${esc({ done: 'every requested leg ran', partial: 'some requested legs were refused as unsupported', refused: 'no leg ran: every requested target was refused', failed: 'the build or a leg failed to execute', error: 'the command stopped before it created a group', running: 'in progress' }[s] || '')}"><span class="dot"></span>${esc(s)}</span>`;
+const levelChip = (l) => `<span class="chip ${l === 'supported' ? 'ok' : l === 'experimental' ? 'warn' : 'bad'}">${esc(l)}</span>`;
+const simSha = (l) => (l.simulator_sha ? `<span class="mono small muted" title="simulator commit this number comes from">@${esc(l.simulator_sha)}</span>` : '');
+
+function legNumbers(l) {
+  if (l.status !== 'ran') return '<span class="muted">—</span>';
+  if (l.target === 'fsim') return `${fmtInt(l.dyn_packets)} <span class="muted">dyn packets</span> ${simSha(l)}`;
+  if (l.target === 'cycle') return `${fmtInt(l.cycles)} <span class="muted">cycles</span> ${simSha(l)}`;
+  return `${fmtInt(l.rtl_cycles)} <span class="muted">RTL cycles</span> ${simSha(l)}`;
+}
+function hForm() { return state.harness.form; }
+function hRows(model, path) { const m = state.harness.matrix; return m ? m.rows.filter((r) => r.model === model && (!path || r.path === path)) : []; }
+function hSelectedTargets() { const f = hForm(); return (state.harness.matrix ? state.harness.matrix.targets : []).filter((t) => f.targets[t]); }
+function hPairs() { const t = hSelectedTargets(); return (state.harness.matrix ? state.harness.matrix.pairs : []).filter((p) => p.split('-').every((x) => t.includes(x))); }
+function hBody() {
+  const f = hForm();
+  const pairs = hPairs().filter((p) => f.cross[p]);
+  const body = { model: f.model, path: f.path, targets: hSelectedTargets(), cross_check: pairs.length ? pairs : null, tag: f.tag || 'ui', allow_unsupported: !!f.allowUnsupported };
+  if (f.seed !== '' && f.seed != null) body.seed = Number(f.seed);
+  if (f.scale !== '' && f.scale != null) body.scale = Number(f.scale);
+  if (f.path === 'fx' && f.strict !== 'default') body.strict = f.strict === 'strict';
+  return body;
+}
+function hCommand() {
+  const b = hBody();
+  let c = `bench/atalla_bench.py run --model ${b.model} --path ${b.path} --targets ${b.targets.join(',') || '(none)'}`;
+  if (b.cross_check) c += ` --cross-check=${b.cross_check.join(',')}`;
+  c += ` --tag ${b.tag}`;
+  if (b.seed != null) c += ` --seed ${b.seed}`;
+  if (b.scale != null) c += ` --scale ${b.scale}`;
+  if (b.strict === true) c += ' --strict'; else if (b.strict === false) c += ' --relaxed';
+  if (b.allow_unsupported) c += ' --allow-unsupported';
+  return c;
+}
+
+async function renderHarness() {
+  const content = $('#content'); content.innerHTML = ''; $('#right').innerHTML = '';
+  setHeader('Harness', 'Any model through any graph-compilation path onto any simulator: bench/atalla_bench.py.');
+  content.appendChild(skeleton(true));
+  const h = state.harness;
+  try { [h.matrix, h.groups] = await Promise.all([call('harnessMatrix'), call('groups')]); }
+  catch (e) { content.innerHTML = ''; content.appendChild(emptyState('Harness unavailable', e.message)); return; }
+  if (state.view !== 'harness') return;
+  if (!h.matrix.models.includes(h.form.model)) h.form.model = h.matrix.models[0];
+  drawHarness();
+  call('harnessDoctor').then((d) => { h.doctor = d; if (state.view === 'harness') drawHarnessRight(); }).catch((e) => { h.doctor = { error: e.message }; if (state.view === 'harness') drawHarnessRight(); });
+}
+
+function drawHarness() {
+  const content = $('#content'); content.innerHTML = '';
+  const h = state.harness, f = h.form, m = h.matrix;
+  const rows = hRows(f.model, f.path);
+  const rowOf = (t) => rows.find((r) => r.target === t) || { level: 'unsupported', available: false, reason: 'not in the support matrix' };
+  const usable = (t) => { const r = rowOf(t); return r.level !== 'unsupported' && r.available; };
+  const pairs = hPairs();
+  const card = el(`<div class="card"><div class="card-head"><h2>Run a group</h2><span class="spacer"></span><span class="muted small">one model, one path, one or more simulators</span></div>
+    <div class="form-grid">
+      <div class="field"><label for="hModel">Model</label><select id="hModel">${m.models.map((x) => `<option ${x === f.model ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div>
+      <div class="field"><label for="hPath">Graph-compilation path</label><select id="hPath">${m.paths.map((x) => `<option value="${esc(x)}" ${x === f.path ? 'selected' : ''}>${esc(x)}: ${esc(PATH_LABEL[x] || x)}</option>`).join('')}</select></div>
+      <div class="field"><label for="hTag">Tag</label><input id="hTag" placeholder="ui" value="${esc(f.tag)}"></div>
+      <div class="field"><label for="hSeed">Seed (blank = the path's default)</label><input id="hSeed" type="number" value="${esc(f.seed)}"></div>
+      ${f.path !== 'mlir' ? `<div class="field"><label for="hScale">Scale (blank = default)</label><input id="hScale" type="number" step="0.001" value="${esc(f.scale)}"></div>` : ''}
+      ${f.path === 'fx' ? `<div class="field"><label for="hStrict">End check (fx)</label><select id="hStrict">${[['default', 'run_graph default (strict)'], ['strict', '--strict'], ['relaxed', '--relaxed (a relaxed pass is recorded as fail)']].map(([v, l]) => `<option value="${v}" ${f.strict === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>` : ''}
+    </div>
+    <div class="section-title">Simulators</div>
+    <div class="h-targets">${m.targets.map((t) => { const r = rowOf(t); return `<label class="h-target ${usable(t) ? '' : 'off'}"><input type="checkbox" data-t="${esc(t)}" ${f.targets[t] ? 'checked' : ''}><span><b>${esc(t)}</b> <span class="muted">${esc(TARGET_LABEL[t] || '')}</span> ${levelChip(r.level)} ${r.level === 'unsupported' ? '' : `<span class="chip ${r.available ? 'ok' : 'bad'}">${r.available ? 'available here' : 'not available here'}</span>`}${r.reason ? `<div class="small muted h-reason">${esc(r.reason)}</div>` : ''}</span></label>`; }).join('')}</div>
+    <div class="section-title">Cross-checks <span class="muted" style="font-weight:400">opt-in: none runs unless picked</span></div>
+    <div class="btn-row" id="hPairs">${pairs.length ? pairs.map((p) => `<label class="switch small"><input type="checkbox" data-p="${esc(p)}" ${f.cross[p] ? 'checked' : ''}> ${esc(p)}</label>`).join('') : '<span class="muted small">Pick two or more simulators to cross-check them (bit equality of the same program).</span>'}</div>
+    <div class="btn-row mt16"><label class="switch small" title="exit 0 instead of 3 / 4 when a target is refused or a cross-check compares nothing; both stay recorded"><input type="checkbox" id="hAllow" ${f.allowUnsupported ? 'checked' : ''}> --allow-unsupported</label>
+      <span class="spacer" style="flex:1"></span><button class="btn primary" id="hRun">${icon('i-play')}Run group</button></div>
+    <div class="mono small muted mt8" id="hCmd"></div></div>`);
+  const redraw = () => drawHarness();
+  card.querySelector('#hModel').addEventListener('change', (e) => { f.model = e.target.value; redraw(); });
+  card.querySelector('#hPath').addEventListener('change', (e) => { f.path = e.target.value; redraw(); });
+  card.querySelector('#hTag').addEventListener('input', (e) => { f.tag = e.target.value.trim(); $('#hCmd').textContent = hCommand(); });
+  card.querySelector('#hSeed').addEventListener('input', (e) => { f.seed = e.target.value; $('#hCmd').textContent = hCommand(); });
+  if (card.querySelector('#hScale')) card.querySelector('#hScale').addEventListener('input', (e) => { f.scale = e.target.value; $('#hCmd').textContent = hCommand(); });
+  if (card.querySelector('#hStrict')) card.querySelector('#hStrict').addEventListener('change', (e) => { f.strict = e.target.value; $('#hCmd').textContent = hCommand(); });
+  card.querySelectorAll('input[data-t]').forEach((cb) => cb.addEventListener('change', () => { f.targets[cb.dataset.t] = cb.checked; redraw(); }));
+  card.querySelectorAll('input[data-p]').forEach((cb) => cb.addEventListener('change', () => { f.cross[cb.dataset.p] = cb.checked; $('#hCmd').textContent = hCommand(); }));
+  card.querySelector('#hAllow').addEventListener('change', (e) => { f.allowUnsupported = e.target.checked; $('#hCmd').textContent = hCommand(); });
+  card.querySelector('#hRun').addEventListener('click', () => launchGroup());
+  content.appendChild(card);
+  $('#hCmd').textContent = hCommand();
+
+  // support matrix of the chosen model: every path x simulator, with the tool's reason when it will not run
+  const all = hRows(f.model, null);
+  content.appendChild(el(`<div class="card flush"><div class="card-head" style="padding:16px 16px 8px"><h2>Support matrix: ${esc(f.model)}</h2><span class="spacer"></span><span class="muted small">from <span class="mono">atalla_bench.py matrix --model ${esc(f.model)}</span></span></div>
+    <div class="table-wrap"><table class="metrics-table h-matrix"><thead><tr><th>Path</th><th>Simulator</th><th>Level</th><th>Here</th><th>Reason / limits</th></tr></thead><tbody>
+    ${all.map((r) => `<tr style="cursor:default"><td>${pathChip(r.path)}</td><td>${targetChip(r.target)}</td><td>${levelChip(r.level)}</td><td>${r.level === 'unsupported' ? '<span class="muted">no</span>' : r.available ? '<span class="chip ok">yes</span>' : '<span class="chip bad">no</span>'}</td><td class="wrap small">${r.reason ? `<div>${esc(r.reason)}</div>` : ''}${r.level !== 'unsupported' && (r.caveats || []).length ? `<ul class="muted h-limits">${r.caveats.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>` : ''}</td></tr>`).join('')}
+    </tbody></table></div></div>`));
+
+  const g = h.groups;
+  const gcard = el(`<div class="card flush"><div class="card-head" style="padding:16px 16px 8px"><h2>Groups <span class="count">${g.length}</span></h2><span class="spacer"></span><button class="btn sm" id="hRefresh">Refresh</button></div>
+    <div class="table-wrap"><table class="runs-table"><thead><tr><th>Group</th><th>Path</th><th>Legs</th><th>Cross-checks</th><th>Status</th><th class="num">Exit</th><th>Started</th></tr></thead><tbody>
+    ${g.length ? g.map((r) => `<tr data-g="${esc(r.group_id)}"><td><div><b>${esc(r.model)}</b> <span class="muted">· ${esc(r.tag)}</span></div><div class="rid mono muted" title="${esc(r.group_id)}">${esc(r.group_id)}</div></td><td>${pathChip(r.path)}</td>
+      <td>${r.legs.length ? r.legs.map((l) => `<span class="chip ${l.status === 'ran' ? (l.verdict === 'fail' ? 'bad' : l.verdict === 'pass' ? 'ok' : 'warn') : l.status === 'unsupported' ? 'passthrough' : l.status === 'failed' ? 'bad' : ''}" title="${esc(l.status + (l.verdict ? `, output check ${l.verdict}` : '') + (l.reason ? `: ${l.reason}` : ''))}">${esc(l.target)} ${esc(l.status === 'ran' ? (VERDICT_WORD[l.verdict] || l.verdict || 'ran') : l.status)}</span>`).join(' ') : (r.targets || []).map((t) => targetChip(t)).join(' ')}</td>
+      <td>${r.cross_checks.length ? r.cross_checks.map((c) => `<span class="chip ${c.verdict === 'pass' ? 'ok' : c.verdict === 'fail' ? 'bad' : 'warn'}" title="${esc(c.reason || '')}">${esc(c.pair)} ${esc(VERDICT_WORD[c.verdict] || c.verdict)}</span>`).join(' ') : '<span class="muted small">none requested</span>'}</td>
+      <td>${groupPill(r.status)}</td><td class="num">${r.exit_code == null ? '—' : esc(r.exit_code)}</td><td>${esc(fmtDate(r.started))}</td></tr>`).join('') : `<tr><td colspan="7"><div class="empty">${icon('i-inbox')}<h3>No groups yet</h3><div>Run one above, or from a shell with the command shown there.</div></div></td></tr>`}
+    </tbody></table></div></div>`);
+  gcard.querySelector('#hRefresh').addEventListener('click', () => renderHarness());
+  gcard.querySelectorAll('tr[data-g]').forEach((tr) => tr.addEventListener('click', () => go(`#/group/${encodeURIComponent(tr.dataset.g)}`)));
+  content.appendChild(gcard);
+  drawHarnessRight();
+}
+
+function drawHarnessRight() {
+  const right = $('#right'); if (state.view !== 'harness') return;
+  const h = state.harness, d = h.doctor, m = h.matrix;
+  const codes = m ? Object.entries(m.exit_codes || {}) : [];
+  let doc = '<div class="muted small">Probing this machine…</div>';
+  if (d && d.error) doc = `<div class="small error-text">${esc(d.error)}</div>`;
+  else if (d) {
+    const usable = Object.entries(d.usable || {});
+    const cos = Object.entries(d.checkouts || {}).filter(([, v]) => v);
+    doc = `<div class="section-title">Usable here now</div>${usable.length ? `<div class="row-list">${usable.map(([k, ms]) => `<div class="row-item" style="padding:6px 0;display:block"><div class="t small">${esc(k)}</div><div class="d small muted">${esc(ms.join(', '))}</div></div>`).join('')}</div>` : '<div class="muted small">nothing</div>'}
+      <div class="section-title">Checkout commits</div><dl class="kv">${cos.map(([k, v]) => `<dt class="small">${esc(k.replace('checkouts.', ''))}</dt><dd class="mono small">${esc(v.short_sha)} ${esc(v.branch || '')}${v.dirty ? ' <span class="chip warn">dirty</span>' : ''}</dd>`).join('')}</dl>
+      ${(d.probes || []).filter((p) => p.status !== 'OK').length ? `<div class="section-title">Missing / warnings</div><ul class="small muted h-limits">${d.probes.filter((p) => p.status !== 'OK').map((p) => `<li><b>${esc(p.group)}</b> ${esc(p.name)}: ${esc(p.detail)}${p.hint ? ` <span class="muted">(${esc(p.hint)})</span>` : ''}</li>`).join('')}</ul>` : ''}`;
+  }
+  right.innerHTML = `<div class="card"><h2>This machine</h2><div class="muted small mb8">from <span class="mono">atalla_bench.py doctor</span></div>${doc}</div>
+    <div class="card mt16"><h2>Exit codes</h2><dl class="kv">${codes.map(([k, v]) => `<dt class="mono">${esc(k)}</dt><dd class="small">${esc(v)}</dd>`).join('')}</dl>
+      <div class="small muted mt8">Exit 0 is not "cross-verified": a cross-check runs only when picked, and one that compares nothing exits 4.</div></div>
+    <div class="card mt16"><h2>Two different checks</h2><ul class="small muted h-limits"><li><b>Output check</b> (per leg): values within a tolerance of the PyTorch reference.</li><li><b>Cross-check</b> (per pair, opt-in): two legs of the same program left bit-identical raw DRAM regions. The cycle gap between atalla-sim and RTL is shown, never judged.</li></ul></div>`;
+}
+
+async function launchGroup() {
+  const body = hBody();
+  if (!body.targets.length) { toast('Pick at least one simulator', 'warn'); return; }
+  try {
+    const r = await call('createGroup', body);
+    toast(`Group ${r.group_id} started`, 'ok');
+    go(`#/group/${encodeURIComponent(r.group_id)}`);
+  } catch (e) { toast(e.status === 409 ? `Server busy: ${e.message}` : `Group failed to start: ${e.message}`, 'error'); }
+}
+
+let groupUnsub = null;
+async function renderGroup(id) {
+  if (groupUnsub) { groupUnsub(); groupUnsub = null; }
+  const content = $('#content'); content.innerHTML = ''; $('#right').innerHTML = '';
+  setHeader(id, 'Group');
+  content.appendChild(skeleton(true));
+  let d;
+  try { d = await call('group', id); } catch (e) { content.innerHTML = ''; content.appendChild(emptyState('Group not found', e.message)); return; }
+  if (state.view !== 'group') return;
+  state.harness.group = { id, detail: d, events: d.progress || [], verify: null };
+  drawGroup();
+  if (d.live) {
+    const seen = (d.progress || []).length; let n = 0;
+    groupUnsub = api.groupEvents(id, async (ev) => {
+      n += 1; const cur = state.harness.group; if (!cur || cur.id !== id) return;
+      if (n > seen) cur.events.push(ev);
+      if (['start', 'leg_start', 'leg_done', 'done', 'error'].includes(ev.event)) {
+        try { cur.detail = await call('group', id); } catch (e) { /* keep the last detail */ }
+        if (ev.event === 'done' || ev.event === 'error') { if (groupUnsub) groupUnsub(); groupUnsub = null; toast(ev.event === 'done' ? `Group ${id}: ${ev.group_status || 'finished'}` : `Group ${id}: ${ev.message || 'failed'}`, ev.event === 'done' ? 'ok' : 'error'); }
+      }
+      if (state.view === 'group' && state.harness.group === cur) drawGroup();
+    });
+  }
+}
+
+function drawGroup() {
+  const cur = state.harness.group; if (!cur) return;
+  const content = $('#content'); const d = cur.detail, g = d.group || {}, req = d.request || {};
+  const id = cur.id;
+  setHeader(`${g.model || req.model || id}${(g.tag || req.tag) ? ` · ${g.tag || req.tag}` : ''}`, id);
+  content.innerHTML = '';
+  const evs = cur.events;
+  const nodeDone = evs.filter((e) => e.event === 'node_done').length, progDone = evs.filter((e) => e.event === 'program_done').length;
+  const lastLeg = evs.slice().reverse().find((e) => e.event === 'leg_start');
+  const rtlc = evs.slice().reverse().find((e) => e.event === 'rtl_container');
+  const head = el(`<div class="card"><div class="flex wrap">${groupPill(d.status)} ${pathChip(g.path || req.path)} ${((g.legs || []).map((l) => l.target).length ? (g.legs || []).map((l) => l.target) : (req.targets || [])).map((t) => targetChip(t)).join(' ')}
+      <span class="spacer" style="flex:1"></span>${d.live ? `<button class="btn danger sm" id="gCancel">${icon('i-stop')}Cancel</button>` : ''}<button class="btn sm" id="gLog">${icon('i-doc')}Open log</button><a class="btn sm" href="#/harness">Back</a></div>
+    ${g.summary ? `<div class="mt8">${esc(g.summary)}</div>` : ''}
+    ${d.live ? `<div class="small muted mt8">running${lastLeg ? `: ${esc(lastLeg.target)} leg` : ': build'}${nodeDone ? ` · ${nodeDone} FX nodes done` : ''}${progDone ? ` · ${progDone} programs on atalla-sim` : ''}${rtlc ? ` · docker container ${esc(rtlc.name)}` : ''}</div>` : ''}
+    ${d.status === 'error' ? `<div class="small error-text mt8">${esc(d.console || 'the command stopped before it created a group')}</div>` : ''}
+    <div class="mono small muted mt8">${esc(g.command || req.command || '')}</div></div>`);
+  if (head.querySelector('#gCancel')) head.querySelector('#gCancel').addEventListener('click', async () => { try { await call('cancelGroup', id); toast('Cancel requested'); } catch (e) { toast(e.message, 'error'); } });
+  head.querySelector('#gLog').addEventListener('click', async () => { const body = el('<div></div>'); body.appendChild(skeleton(true)); modal('group log', id, body); try { const t = await call('groupLog', id); body.innerHTML = ''; body.appendChild(codeView(t)); } catch (e) { body.innerHTML = ''; body.appendChild(emptyState('Log unavailable', e.message)); } });
+  content.appendChild(head);
+
+  const legs = d.legs || [];
+  const legCard = el(`<div class="card flush"><div class="card-head" style="padding:16px 16px 8px"><h2>Legs <span class="count">${legs.length}</span></h2><span class="spacer"></span><span class="muted small">one row per requested simulator; a refused one says why</span></div>
+    <div class="table-wrap"><table class="runs-table"><thead><tr><th>Simulator</th><th>Status</th><th>Output check</th><th>Headline</th><th class="num">Final cosine</th><th>Detail</th></tr></thead><tbody>
+    ${legs.length ? legs.map((l) => { const oc = l.output_check || {}; return `<tr ${l.run_id ? `data-leg="${esc(l.run_id)}"` : 'style="cursor:default"'}><td>${targetChip(l.target)} <span class="small muted">${esc(l.support_level || '')}</span></td>
+      <td><span class="chip ${l.status === 'ran' ? 'ok' : l.status === 'failed' ? 'bad' : l.status === 'unsupported' ? 'passthrough' : ''}">${esc(l.status)}</span></td>
+      <td>${l.status === 'ran' ? `${verdictChip(l.verdict, oc.reason)}${oc.nodes_total != null ? ` <span class="small muted">${esc(oc.nodes_passed)}/${esc(oc.nodes_total)} nodes</span>` : ''}` : '<span class="muted">—</span>'}</td>
+      <td>${legNumbers(l)}</td><td class="num">${l.status === 'ran' && l.final_cosine != null ? `<span class="chip ${cosClass(l.final_cosine)}">${fmtCos(l.final_cosine)}</span>` : '—'}</td>
+      <td class="wrap small">${l.reason ? `<div class="${l.status === 'failed' ? 'error-text' : 'muted'}">${esc(l.reason)}</div>` : ''}${l.status === 'ran' && l.verdict !== 'pass' && oc.reason ? `<div class="muted">${esc(oc.reason)}</div>` : ''}${(l.notes || []).map((n) => `<div class="muted">note: ${esc(n)}</div>`).join('')}${l.run_id ? `<div class="mono muted">${esc(l.run_id)}</div>` : ''}</td></tr>`; }).join('') : `<tr><td colspan="6"><div class="empty">${icon('i-inbox')}<h3>${d.live ? 'Starting' : 'No legs'}</h3><div>${d.live ? 'The command is deciding what can run.' : 'This group recorded no leg.'}</div></div></td></tr>`}
+    </tbody></table></div></div>`);
+  legCard.querySelectorAll('tr[data-leg]').forEach((tr) => tr.addEventListener('click', () => go(`#/run/${encodeURIComponent(tr.dataset.leg)}`)));
+  content.appendChild(legCard);
+
+  const ccTable = (recs) => `<div class="table-wrap"><table class="runs-table"><thead><tr><th>Pair</th><th>Program</th><th>Tensors equal</th><th class="num">Cycles a</th><th class="num">Cycles b</th><th class="num">Delta</th><th class="num">Ratio</th><th>Verdict</th><th>Reason</th></tr></thead><tbody>
+    ${recs.map((c) => { const v = c.values || {}, cy = c.cycles || {}; return `<tr style="cursor:default"><td class="mono">${esc(c.pair)}</td><td>${c.program_equal == null ? '<span class="muted">unknown</span>' : c.program_equal ? 'equal' : 'differs'}</td><td>${c.values ? `${esc(v.tensors_equal)}/${esc(v.tensors_compared)}` : '—'}</td><td class="num">${fmtInt(cy.a)}</td><td class="num">${fmtInt(cy.b)}</td><td class="num">${fmtInt(cy.delta)}</td><td class="num">${cy.ratio != null ? Number(cy.ratio).toFixed(3) : '—'}</td><td>${verdictChip(c.verdict)}</td><td class="wrap small muted">${esc(c.reason || '')}</td></tr>`; }).join('')}
+    </tbody></table></div>`;
+  const requested = g.cross_checks_requested || req.cross_check || [];
+  const ccs = g.cross_checks || [];
+  content.appendChild(el(`<div class="card flush"><div class="card-head" style="padding:16px 16px 8px"><h2>Cross-checks of this run</h2><span class="spacer"></span><span class="muted small">${requested.length ? `requested: ${esc(requested.join(', '))}` : 'none requested (opt-in)'}</span></div>
+    ${ccs.length ? ccTable(ccs) + '<div class="small muted" style="padding:8px 16px 16px">The cycle delta is informational; the verdict is bit equality of the same program. "not compared" is not a pass.</div>' : `<div class="small muted" style="padding:0 16px 16px">${requested.length && d.live ? 'They run after the last leg.' : 'This run compared no pair of simulators. Output checks above are per leg, against the PyTorch reference.'}</div>`}</div>`));
+
+  if (!d.live && legs.some((l) => l.run_id)) {
+    const targets = legs.filter((l) => l.status === 'ran').map((l) => l.target);
+    const allPairs = ((state.harness.matrix || {}).pairs || ['fsim-cycle', 'cycle-rtl', 'fsim-rtl']).filter((p) => p.split('-').every((t) => targets.includes(t)));
+    const v = cur.verify;
+    const vcard = el(`<div class="card"><div class="card-head"><h2>Verify from stored results</h2><span class="spacer"></span><span class="muted small mono">atalla_bench.py verify ${esc(id)}</span></div>
+      <div class="btn-row">${allPairs.map((p) => `<label class="switch small"><input type="checkbox" data-vp="${esc(p)}"> cross-check ${esc(p)}</label>`).join('') || '<span class="muted small">fewer than two legs ran: no pair to cross-check</span>'}<span class="spacer" style="flex:1"></span><button class="btn sm primary" id="gVerify">Re-evaluate</button></div>
+      <div id="gVerifyOut" class="mt16">${v ? `<div class="section-title">Output checks (tolerance vs the PyTorch reference)</div><div class="row-list">${v.legs.map((r) => `<div class="row-item" style="padding:6px 0;display:block"><div>${verdictChip(r.verdict)} <span class="mono small">${esc(r.run_id)}</span> ${r.nodes_total != null ? `<span class="small muted">${esc(r.nodes_passed)}/${esc(r.nodes_total)} nodes</span>` : ''} <span class="chip ${r.recomputed ? 'ok' : 'warn'}">${r.recomputed ? 'recomputed' : 'stored verdict only'}</span></div><div class="small muted">${esc(r.source)}${(r.failing_nodes || []).length ? ` · failing: ${esc(r.failing_nodes.join(', '))}` : ''}</div></div>`).join('')}</div>
+        ${v.cross_checks.length ? `<div class="section-title">Cross-checks (bit equality)</div>${ccTable(v.cross_checks)}` : ''}
+        <div class="small mt8 ${v.exit_code ? 'error-text' : 'muted'}">verify exit code ${esc(v.exit_code)}${v.note ? `: ${esc(v.note)}` : ''}</div>` : ''}</div></div>`);
+    vcard.querySelector('#gVerify').addEventListener('click', async () => {
+      const pairs = [...vcard.querySelectorAll('input[data-vp]:checked')].map((x) => x.dataset.vp);
+      try { cur.verify = await call('verifyGroup', id, { pairs }); drawGroup(); } catch (e) { toast(`Verify failed: ${e.message}`, 'error'); }
+    });
+    content.appendChild(vcard);
+  }
+
+  const art = g.artifact, build = g.build || {};
+  $('#right').innerHTML = `<div class="card"><h2>Program</h2><dl class="kv"><dt>build</dt><dd>${esc(build.status || '—')}${build.elapsed_s != null ? ` <span class="muted small">${fmtDur(build.elapsed_s)}</span>` : ''}</dd>${build.reason ? `<dt>reason</dt><dd class="small">${esc(build.reason)}</dd>` : ''}
+      ${art ? `<dt>kind</dt><dd>${esc(art.kind)} <span class="muted small">× ${esc(art.count)}</span></dd><dt>builder</dt><dd class="small">${esc(art.builder)}</dd><dt>sha256</dt><dd class="mono small" title="${esc(art.sha256 || '')}">${esc((art.sha256 || '—').slice(0, 16))}</dd><dt>opt level</dt><dd>${esc(art.opt_level || '—')}</dd>` : ''}
+      <dt>exit code</dt><dd>${g.exit_code == null ? '—' : `${esc(g.exit_code)} <span class="muted small">${esc((d.exit_codes || {})[String(g.exit_code)] || '')}</span>`}</dd><dt>started</dt><dd>${esc(fmtDate(g.timestamp_utc || req.launched_utc))}</dd></dl></div>
+    ${(g.notes || []).length ? `<div class="card mt16"><h2>Notes</h2><ul class="small muted h-limits">${g.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul></div>` : ''}`;
 }
 
 /* ================================================================== KERNELS */

@@ -422,3 +422,14 @@ td.wrap { white-space: normal; }
   .topbar h1 { font-size: 15px; }
   .graph-wrap { height: 420px; }
 }
+
+/* ---------- harness (unified command) ---------- */
+.status-pill.warnp { background: var(--amber-soft); color: var(--amber); }
+.h-targets { display: flex; flex-direction: column; gap: 6px; }
+.h-target { display: grid; grid-template-columns: 18px 1fr; gap: 8px; align-items: start; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--fill); cursor: pointer; font-size: 13px; }
+.h-target input { margin-top: 3px; }
+.h-target.off { background: transparent; box-shadow: 0 0 0 .5px var(--line) inset; }
+.h-reason { margin-top: 4px; white-space: normal; }
+.h-limits { padding-left: 18px; margin: 4px 0 0; display: flex; flex-direction: column; gap: 4px; }
+.h-matrix td { vertical-align: top; }
+.h-matrix td:nth-child(1), .h-matrix td:nth-child(2), .h-matrix td:nth-child(3), .h-matrix td:nth-child(4) { width: auto; white-space: nowrap; }

@@ -1,4 +1,12 @@
-"""Atalla benchmark workbench HTTP API (API contract section D).
+"""Atalla benchmark workbench HTTP API (API contract sections D and F).
+
+Two launch surfaces, one job at a time across both:
+  POST /api/runs    one FX run on the functional simulator (bench/run_benchmark.py), with the
+                    call-graph overrides and the per-node live feed;
+  POST /api/groups  the unified harness (bench/atalla_bench.py run): any path (fx, elf, mlir) onto
+                    any simulators (fsim, cycle, rtl) with opt-in cross-checks. The matrix, doctor,
+                    compare and verify endpoints under /api/harness/ call the same code the
+                    command line prints from.
 
 Start:
     cd /Users/robert.zhang/Documents/GitHub/atalla-models-rz
@@ -28,11 +36,19 @@ from fastapi.staticfiles import StaticFiles  # noqa: E402
 from pydantic import BaseModel, Field  # noqa: E402
 
 from bench.ui.runs import MANAGER, RunError, run_dir_for  # noqa: E402
+from bench.ui import groups as _groups  # noqa: E402
+
+# The unified harness (bench/atalla_bench.py) behind the workbench: one job at a time across
+# single runs and groups.
+GROUPS = _groups.GroupManager(python=MANAGER.python, baselines=MANAGER.baselines,
+                              busy_hook=lambda: MANAGER.current.run_id
+                              if MANAGER.current is not None and MANAGER.current.poll() == "running" else None)
+MANAGER.busy_hooks.append(GROUPS.running_id)
 
 GRAPH_DIR = REPO_ROOT / "atalla-graph"
 KERNELS_DIR = GRAPH_DIR / "kernels"
 STATIC_DIR = REPO_ROOT / "bench" / "ui" / "static"
-BASELINES = REPO_ROOT / "docs" / "baselines"
+BASELINES = MANAGER.baselines          # docs/baselines, or $ATALLA_BENCH_OUT_ROOT
 
 app = FastAPI(title="Atalla benchmark workbench", version="1.0")
 app.add_middleware(
@@ -272,7 +288,8 @@ def api_runs_list():
 @app.get("/api/runs/busy")
 def api_runs_busy():
     cur = MANAGER.current
-    return {"busy": MANAGER.is_busy(), "run_id": cur.run_id if cur and cur.poll() == "running" else None}
+    return {"busy": MANAGER.is_busy(), "run_id": cur.run_id if cur and cur.poll() == "running" else None,
+            "group_id": GROUPS.running_id()}
 
 
 @app.get("/api/runs/{run_id}")
@@ -365,6 +382,106 @@ def api_run_export_download(run_id: str):
     p = tracker_export.export_run(run_dir)
     return FileResponse(str(p), filename=p.name,
                         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
+# --------------------------------------------------------------------------- #
+# unified harness: support matrix, doctor, groups (bench/atalla_bench.py)
+# --------------------------------------------------------------------------- #
+class GroupRequest(BaseModel):
+    model: str
+    path: str                                   # fx | elf | mlir
+    targets: list[str] = Field(default_factory=lambda: ["fsim"])   # fsim | cycle | rtl
+    cross_check: Any = None                     # null/false: none (default); true: every pair; or a list of pairs
+    tag: str = "ui"
+    seed: Optional[int] = None
+    scale: Optional[float] = None
+    strict: Optional[bool] = None               # fx only: true --strict, false --relaxed, null run_graph default
+    tokens: Optional[int] = None
+    dim: Optional[int] = None
+    hidden: Optional[int] = None
+    blocks: Optional[int] = None
+    allow_unsupported: bool = False
+    wall_timeout: Optional[float] = None
+    overrides: Optional[dict] = None            # fx only
+
+
+class VerifyRequest(BaseModel):
+    pairs: list[str] = Field(default_factory=list)   # cross-check exactly these pairs of the group
+    all_pairs: bool = False                     # or every pair of its legs
+    atol: Optional[float] = None
+    rtol: Optional[float] = None
+
+
+@app.get("/api/harness/matrix")
+def api_harness_matrix(model: Optional[str] = None, path: Optional[str] = None):
+    return _groups.support_matrix(model, path)
+
+
+@app.get("/api/harness/doctor")
+def api_harness_doctor(fresh: bool = False):
+    return _groups.doctor_report(fresh=fresh)
+
+
+@app.get("/api/harness/compare")
+def api_harness_compare(runs: str):
+    return GROUPS.compare([r for r in runs.split(",") if r])
+
+
+@app.post("/api/harness/verify/{run_id}")
+def api_harness_verify(run_id: str, req: Optional[VerifyRequest] = None):
+    req = req or VerifyRequest()
+    return GROUPS.verify(run_id, pairs=req.pairs, all_pairs=req.all_pairs, atol=req.atol, rtol=req.rtol)
+
+
+@app.get("/api/groups")
+def api_groups_list():
+    return GROUPS.list_groups()
+
+
+@app.post("/api/groups", status_code=201)
+def api_groups_create(req: GroupRequest):
+    return GROUPS.start(req.model_dump() if hasattr(req, "model_dump") else req.dict())
+
+
+@app.get("/api/groups/{group_id}")
+def api_group_detail(group_id: str):
+    return GROUPS.detail(group_id)
+
+
+@app.get("/api/groups/{group_id}/events")
+def api_group_events(group_id: str):
+    GROUPS.group_dir(group_id)
+
+    def gen():
+        yield ": connected\n\n"
+        try:
+            for ev in GROUPS.events(group_id):
+                yield f"data: {json.dumps(ev)}\n\n"
+        except GeneratorExit:
+            raise
+        except Exception as e:  # noqa: BLE001
+            yield f"data: {json.dumps({'event': 'error', 'message': f'{type(e).__name__}: {e}', 'synthesized': True})}\n\n"
+
+    return StreamingResponse(gen(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@app.get("/api/groups/{group_id}/log")
+def api_group_log(group_id: str, tail: Optional[int] = None):
+    return PlainTextResponse(GROUPS.log(group_id, tail))
+
+
+@app.post("/api/groups/{group_id}/cancel")
+def api_group_cancel(group_id: str):
+    killed = GROUPS.cancel(group_id)
+    return {"ok": True, "killed": killed, "status": GROUPS.status_of(group_id)}
+
+
+@app.post("/api/groups/{group_id}/verify")
+def api_group_verify(group_id: str, req: Optional[VerifyRequest] = None):
+    req = req or VerifyRequest()
+    GROUPS.group_dir(group_id)
+    return GROUPS.verify(group_id, pairs=req.pairs, all_pairs=req.all_pairs, atol=req.atol, rtol=req.rtol)
 
 
 @app.get("/api/health")
