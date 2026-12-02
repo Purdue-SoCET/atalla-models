@@ -155,7 +155,8 @@ def cmd_run(a, cfg, argv=None) -> int:
         allow_unsupported=a.allow_unsupported, progress_jsonl=a.progress_jsonl, dry_run=a.dry_run,
         command=util.portable_command([Path(sys.argv[0]).name, *(sys.argv[1:] if argv is None else argv)],
                                       (cfg.repo_root,)),
-        echo=(lambda *_: None) if quiet else print)
+        # flushed: the lines are progress (a leg can take minutes), also when stdout is a file or a pipe
+        echo=(lambda *_: None) if quiet else (lambda *a: print(*a, flush=True)))
     if a.json:
         print(json.dumps(group, indent=2))
     elif not a.quiet and not a.dry_run:
