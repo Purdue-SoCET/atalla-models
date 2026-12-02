@@ -146,7 +146,9 @@ def main(argv=None) -> int:
     p.add_argument("--stack-root", type=Path, default=None)
     for name, (d, _) in REPOS.items():
         p.add_argument(f"--{name.replace('_', '-')}-root", type=Path, default=None, help=f"default: <stack-root>/{d}")
-    p.add_argument("--model", choices=("basic", "alexnet_small"), default=None)
+    p.add_argument("--model", default=None,
+                   help="a model name of the atalla-inference checkout (its MODEL_NAMES; the stack runner "
+                        "rejects a name the checkout does not list)")
     p.add_argument("--weights", default=None, help="trained checkpoint, relative to atalla-inference or absolute")
     p.add_argument("--image", default=None, help="input image for --weights, relative to atalla-inference or absolute")
     p.add_argument("--scale", type=float, default=0.01)
@@ -155,6 +157,8 @@ def main(argv=None) -> int:
     p.add_argument("--rtol", type=float, default=0.03, help="atalla-inference default")
     p.add_argument("--limit", type=int, default=20_000_000, help="cycle / packet limit")
     p.add_argument("--backends", default="cycle-accurate,functional")
+    p.add_argument("--dump-tensors", action="store_true",
+                   help="also write per-node tensor files under raw/ (off by default; see sb_stack_runner.py)")
     p.add_argument("--tag", default=None)
     p.add_argument("--out-root", default=str(DEFAULT_OUT_ROOT))
     p.add_argument("--run-dir", default=None)
@@ -240,6 +244,8 @@ def main(argv=None) -> int:
         cmd += ["--model", args.model, "--scale", str(args.scale)]
     else:
         cmd += ["--weights", str(in_inference(args.weights)), "--image", str(in_inference(args.image))]
+    if args.dump_tensors:
+        cmd += ["--dump-tensors"]
 
     if args.dry_run:
         print("cmd:", " ".join(shlex.quote(c) for c in cmd))
@@ -277,7 +283,9 @@ def main(argv=None) -> int:
         "flags": flags,
         "weights": weights_rel,
         "image": image_rel,
-        "mode": "atalla-inference ELF on functional sim + atalla-sim",
+        "mode": "atalla-inference ELF on functional sim + atalla-sim"
+        if set(args.backends.split(",")) >= {"cycle-accurate", "functional"}
+        else "atalla-inference ELF, backends: " + args.backends,
         "command": " ".join(shlex.quote(c) for c in cmd),
         "harness_command": " ".join(shlex.quote(c) for c in [sys.executable, *sys.argv]),
         "cwd": str(paths["atalla_inference"]),

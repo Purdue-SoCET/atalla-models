@@ -288,6 +288,8 @@ def run_group(spec: RunSpec, cfg, *, out_root, group_id: str | None = None, pair
                 group["artifact"] = {"kind": artifact.kind, "builder": artifact.builder,
                                      "sha256": artifact.sha256, "count": len(artifact.programs),
                                      "opt_level": artifact.opt_level}
+                if artifact.reference is not None:       # relative to the group directory
+                    group["artifact"]["reference"] = str(Path(artifact.reference).relative_to(group_dir))
                 group["notes"] += [n for n in artifact.notes if n not in group["notes"]]
             except BuildError as e:
                 group["build"].update(status="failed", reason=str(e))

@@ -1,0 +1,108 @@
+from __future__ import annotations
+
+import json
+import math
+
+import pytest
+
+from bench.harness import tensors as T
+
+
+def test_bf16_round_trip_and_known_patterns():
+    assert T.bits_to_float(0x3F80) == 1.0 and T.bits_to_float(0xC000) == -2.0 and T.bits_to_float(0) == 0.0
+    assert T.float_to_bits(1.0) == 0x3F80 and T.float_to_bits(-2.0) == 0xC000
+    assert math.isnan(T.bits_to_float(0x7FC0)) and math.isinf(T.bits_to_float(0x7F80))
+    for bits in (0x0001, 0x3F81, 0x4049, 0xBF00, 0x7F7F):
+        assert T.float_to_bits(T.bits_to_float(bits)) == bits
+
+
+def test_tolerance_rule_with_nan_and_inf():
+    one, near, far = T.float_to_bits(1.0), T.float_to_bits(1.03125), T.float_to_bits(1.5)
+    assert T.within_tolerance(one, one, 0.0, 0.0)
+    assert T.within_tolerance(near, one, 0.01, 0.03)           # |a-e| = 0.03125 <= 0.01 + 0.03*1
+    assert not T.within_tolerance(far, one, 0.01, 0.03)
+    assert not T.within_tolerance(near, one, 0.0, 0.03)        # 0.03125 > 0.03
+    nan, inf, ninf = 0x7FC0, 0x7F80, 0xFF80
+    assert T.within_tolerance(nan, nan, 0.0, 0.0)              # NaN matches NaN
+    assert not T.within_tolerance(nan, one, 1e9, 1e9) and not T.within_tolerance(one, nan, 1e9, 1e9)
+    assert T.within_tolerance(inf, inf, 0.0, 0.0)
+    assert not T.within_tolerance(inf, ninf, 1e9, 1e9) and not T.within_tolerance(inf, one, 1e9, 1e9)
+    # the tolerance scales with the expected value, not the actual one
+    assert T.within_tolerance(T.float_to_bits(103.0), T.float_to_bits(100.0), 0.0, 0.03)
+    assert not T.within_tolerance(T.float_to_bits(100.0), T.float_to_bits(96.0), 0.0, 0.03)
+
+
+def test_dump_parser_on_a_synthetic_dump(tmp_path):
+    p = tmp_path / "x.dump"
+    p.write_text("@00000000\n30 01 00 20 00 31 00 00\n00 00 31 00 00 00 00 31\n"
+                 "@00080000\n80 3f 00 40 40 40 80 40\n00 00\n")
+    mem = T.read_system_tb_dump(p)
+    assert mem.nbytes == 26
+    assert mem.read(0, 4) == bytes([0x30, 0x01, 0x00, 0x20]) and mem.read(8, 3) == bytes([0, 0, 0x31])
+    assert T.read_flat(mem, 0x80000, 4) == [0x3F80, 0x4000, 0x4040, 0x4080]
+    assert [T.bits_to_float(v) for v in T.read_flat(mem, 0x80000, 4)] == [1.0, 2.0, 3.0, 4.0]
+    with pytest.raises(KeyError):
+        mem.read(0x80000, 11)                                   # runs past the dumped range
+    with pytest.raises(KeyError):
+        mem.read(0x1000, 1)
+    bad = tmp_path / "bad.dump"
+    bad.write_text("00 11\n")
+    with pytest.raises(ValueError):
+        T.read_system_tb_dump(bad)
+
+
+@pytest.mark.parametrize("shape", [(1, 32), (32, 32), (5,), (3, 40, 33), (2, 2, 7, 70), (64, 64)])
+def test_tile32_write_read_round_trip(shape):
+    n = 1
+    for v in shape:
+        n *= v
+    values = [(i * 7 + 3) & 0xFFFF for i in range(n)]
+    raw = T.write_tile32(values, shape)
+    assert len(raw) == T.tile32_bytes(shape) and len(raw) % T.TILE_BYTES == 0
+    mem = T.Memory([(0x80000, raw)])
+    assert T.read_tile32(mem, 0x80000, shape) == values
+    logical, dram = T.read_tensor(mem, "tile32-bf16", 0x80000, shape)
+    assert logical == values and len(dram) == len(raw) // 2
+
+
+def test_tile32_layout_is_row_major_inside_a_32_wide_tile():
+    # a 2 x 40 tensor needs two tiles; element (1, 3) is at halfword 1*32+3 of tile 0,
+    # element (0, 35) at halfword 0*32+3 of tile 1
+    shape = (2, 40)
+    values = list(range(80))
+    raw = T.write_tile32(values, shape)
+    hw = T.halfwords(raw)
+    assert T.tile32_bytes(shape) == 2 * 2048
+    assert hw[1 * 32 + 3] == values[1 * 40 + 3] and hw[1024 + 0 * 32 + 3] == values[0 * 40 + 35]
+    assert T.tile32_bytes((5,)) == 2048 and T.tile32_bytes((3, 40, 33)) == 3 * 2 * 2 * 2048
+
+
+def test_flat_reader_and_file_checks(tmp_path):
+    mem = T.Memory.from_halfwords(0x100, [1, 2, 3, 0xFFFF])
+    assert T.read_flat(mem, 0x102, 3) == [2, 3, 0xFFFF]
+    ref = T.tensor_file("s" * 64, "flat-bf16", "test", [
+        {"node": "a", "operation": "add", "address": 0x100, "shape": [2], "bf16": [T.float_to_bits(1.0), T.float_to_bits(2.0)]},
+        {"node": "b", "operation": "mul", "address": 0x104, "shape": [2], "bf16": [T.float_to_bits(3.0), T.float_to_bits(4.0)]}])
+    assert ref["output"] == "b" and ref["format"] == "atalla-tensors/1"
+    good = T.Memory.from_halfwords(0x100, [T.float_to_bits(v) for v in (1.0, 2.0, 3.0, 4.0)])
+    actual = T.from_memory(good, ref, "unit test")
+    assert T.layout_disagreements(actual) == []
+    res = T.check_against_reference(actual, ref, 0.01, 0.03)
+    assert (res["verdict"], res["nodes_total"], res["nodes_passed"], res["failing_nodes"]) == ("pass", 2, 2, [])
+    assert res["final_cosine"] == pytest.approx(1.0)
+    off = T.Memory.from_halfwords(0x100, [T.float_to_bits(v) for v in (1.0, 2.0, 3.0, 9.0)])
+    res = T.check_against_reference(T.from_memory(off, ref, "unit test"), ref, 0.01, 0.03)
+    assert res["verdict"] == "fail" and res["failing_nodes"] == ["b"] and res["nodes_passed"] == 1
+    assert res["per_node"][1]["elements_outside"] == 1 and res["per_node"][1]["max_abs"] == 5.0
+    # a node the leg does not have fails, it is not skipped
+    partial = dict(actual, tensors=actual["tensors"][:1])
+    assert T.check_against_reference(partial, ref, 0.01, 0.03)["failing_nodes"] == ["b"]
+    p = tmp_path / "t.json"
+    p.write_text(json.dumps(ref))
+    assert T.load(p)["layout"] == "flat-bf16"
+    p.write_text(json.dumps({**ref, "format": "other"}))
+    with pytest.raises(ValueError):
+        T.load(p)
+    broken = json.loads(json.dumps(actual))
+    broken["tensors"][0]["bf16"][0] ^= 1
+    assert T.layout_disagreements(broken) == ["a"]
