@@ -235,3 +235,36 @@ needs no simulator, compiler or Docker (fakes and recorded tool output) and runs
 (`.github/workflows/tests.yml`). They pin: this file's matrix against the code, the exit
 codes, that a pass never rests on zero or partial comparisons, the adapters' decisions
 on canned tool output, and the workbench's request validation.
+
+## What has been run
+
+On 2026-12-02, on one machine (macOS, Docker), at commit `106547c` of this branch with a clean
+tree. Tools as `doctor` printed them: functional simulator `d3bff9d`, atalla-sim `42245aa` (the
+commit atalla-inference pins), atalla-inference `e765f23` (`feat/transformer-blocks`), its compiler
+`4830deaa` (ELF programs, `O2`), the FX path's compiler `a9f5d529` (`O0`), RTL checkout `40b7fcd9`
+with uncommitted changes and a prebuilt testbench (SHA-256 `a8eafdea5e3f...`), Verilator 5.028 in Docker.
+
+| Command (`bench/atalla_bench.py run ...`) | Result | Exit |
+|---|---|---|
+| `--model basic --path fx --targets fsim,cycle` | fsim: 6,342 dyn packets, 3,255 retired instructions, output check pass. cycle: 20,979 cycles summed over 10 per-node programs, output not checked (by design) | 0 |
+| the same with `--cross-check` | fsim-cycle `not_comparable` (values are not read back for FX programs) | 4 |
+| `--model basic --path fx --targets fsim,rtl` | fsim ran; rtl refused as unsupported with the reason; status `partial` | 3 |
+| `--model basic --path elf --targets fsim,cycle,rtl --cross-check` | fsim: 16,393 dyn packets. cycle: 36,940 cycles. rtl: 40,823 RTL cycles. Output check pass 9/9 nodes on all three. Cross-checks fsim-cycle, cycle-rtl, fsim-rtl: pass, 9/9 tensors bit-equal; RTL / atalla-sim cycle ratio 1.105 (informational) | 0 |
+| `--model gpt2_block --path elf --targets cycle` | 169,993 cycles; output check fail, 20/21 nodes (`matmul` outside tolerance), final cosine 0.999996 | 1 |
+| `--model mlp_pytorch_fixture --path mlir --targets fsim,cycle,rtl --cross-check` | fsim: 9,236 dyn packets, pass. cycle: 30,499 cycles, pass (the MLIR runner's own verdicts). rtl: 32,288 RTL cycles, output not checked (no checker in v1). All three cross-checks `not_comparable` | 4 |
+| `--model gpt2_block --path mlir --targets fsim` | refused: no MLIR text for this model; status `refused` | 3 |
+| `--model basic --path elf --targets fsim,cycle --wall-timeout 3` | build killed at the limit, both legs failed, no process left behind | 5 |
+| `--model nosuchmodel ...`, `--targets fsim,fpga`, `--tag ../x` | usage error, nothing created | 2 |
+
+`verify <elf group> --targets` recomputed all three output checks and all three cross-checks (exit
+0). On a copy of that group: a 3-ulp change to one element of the RTL leg's tensors kept the output
+check at pass (it is inside the tolerance) and failed the cross-checks (exit 1); changing the logical
+values without the raw region failed `verify` (exit 1). `verify <fx group>` exits 4: it can only show
+stored verdicts. The workbench launched the ELF group (fsim, cycle, cross-check pass), showed a
+refused fx -> rtl request with the tool's reason, and cancelled a group during its RTL leg (the
+container was stopped, no process was left).
+
+Not run here: any model other than `basic` on the RTL or on the FX -> atalla-sim combination,
+`alexnet_small`, `layernorm_smoke`, `vit_micro`, `gpt2_mlp` and `gpt2_attn` on any path through this
+command, a second simulator commit, and the workflow on a GitHub runner (the tests were run locally).
+The limits in the matrix that are dated 2026-11-30 are earlier results, not reruns.

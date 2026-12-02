@@ -945,7 +945,7 @@ function legNumbers(l) {
   if (l.status !== 'ran') return '<span class="muted">—</span>';
   if (l.target === 'fsim') return `${fmtInt(l.dyn_packets)} <span class="muted">dyn packets</span> ${simSha(l)}`;
   if (l.target === 'cycle') return `${fmtInt(l.cycles)} <span class="muted">cycles</span> ${simSha(l)}`;
-  return `${fmtInt(l.rtl_cycles)} <span class="muted">RTL cycles</span> ${simSha(l)}`;
+  return `${fmtInt(l.rtl_cycles)} <span class="muted">RTL cycles</span> ${simSha({ simulator_sha: l.rtl_sha || l.simulator_sha })}${l.rtl_verilator ? ` <span class="small muted">Verilator ${esc(l.rtl_verilator)}</span>` : ''}`;
 }
 function hForm() { return state.harness.form; }
 function hRows(model, path) { const m = state.harness.matrix; return m ? m.rows.filter((r) => r.model === model && (!path || r.path === path)) : []; }
