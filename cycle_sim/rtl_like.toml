@@ -1,0 +1,8 @@
+# atalla-sim machine closest to the reviewed RTL (atalla-sim docs/known-differences.md):
+# 8 KB icache and whole-pad scratchpad ordering (atalla FA26_integration_memory ef728963).
+name = "atalla-0x01-rtl-like"
+description = "atalla-0x01 with the RTL's 8 KB icache and scpad_order=pad"
+
+[core]
+icache_size_bytes = 8192
+scpad_order = "pad"

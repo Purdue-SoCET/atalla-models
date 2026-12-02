@@ -1,0 +1,56 @@
+[
+ {
+  "case": "control_plus_alu",
+  "packet": [
+   "jal x1, done",
+   "lui.s x5, 3"
+  ],
+  "compiler_checker_violations": 0,
+  "compiler_checker_rules": {},
+  "rtl": "jal and lui.s both go to EX1 (xbar_4x5_exec_comb.sv:36-38, control is scalar_type_enable 0001); the second is dropped"
+ },
+ {
+  "case": "div_plus_mv_stm",
+  "packet": [
+   "div.s x5, x6, x7",
+   "mv.stm m1, x8"
+  ],
+  "compiler_checker_violations": 0,
+  "compiler_checker_rules": {},
+  "rtl": "mask_reg_write routes mv.stm to EX2 with the divider (xbar_4x5_exec_comb.sv:39-42); the second is dropped"
+ },
+ {
+  "case": "three_lane_ops",
+  "packet": [
+   "rsum.vi v1, v2, 0, m0",
+   "mul.vs v3, v4, x5, m0",
+   "expi.vi v6, v7, 0, m0"
+  ],
+  "compiler_checker_violations": 0,
+  "compiler_checker_rules": {},
+  "rtl": "three lane ops, two lane issue ports (scheduler_core.sv:408, LANE_ISSUE_W); the third is not issued"
+ },
+ {
+  "case": "legal_control",
+  "packet": [
+   "addi.s x5, x6, 1",
+   "mul.s x7, x8, x9",
+   "lw.s x10, 0(x11)"
+  ],
+  "compiler_checker_violations": 0,
+  "compiler_checker_rules": {},
+  "rtl": "legal"
+ },
+ {
+  "case": "illegal_control",
+  "packet": [
+   "addi.s x5, x6, 1",
+   "addi.s x7, x8, 1"
+  ],
+  "compiler_checker_violations": 1,
+  "compiler_checker_rules": {
+   "fu:ALU.S": 1
+  },
+  "rtl": "two EX1 instructions; both checkers reject"
+ }
+]

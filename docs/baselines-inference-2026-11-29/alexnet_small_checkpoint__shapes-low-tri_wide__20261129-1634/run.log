@@ -1,0 +1,120 @@
+$ /Users/robertzhang/.pyenv/versions/3.11.6/bin/python /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest/bench/inference/sb_stack_runner.py --inference-root /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/stack/atalla-inference --sim-root /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/stack/atalla-sim --functional-root /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/stack/atalla-functional-sim --seed 42 --atol 0.01 --rtol 0.03 --limit 20000000 --backends cycle-accurate,functional --work-dir /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/alexnet_small_checkpoint__shapes-low-tri_wide__20261129-1634 --raw-dir /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest/docs/baselines-inference-2026-11-29/alexnet_small_checkpoint__shapes-low-tri_wide__20261129-1634/raw --weights /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/stack/atalla-inference/weights/shapes-low.pt --image /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/stack/atalla-inference/tests/tri_wide.jpg
+Inference output: /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/alexnet_small_checkpoint__shapes-low-tri_wide__20261129-1634/build-cycle-accurate
+Schedule: 833 lines, 22 kernel calls -> /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/alexnet_small_checkpoint__shapes-low-tri_wide__20261129-1634/build-cycle-accurate/graph_schedule.c
+  if (conv_kernel((GlobalTile *)&tensor_x_ref, (GlobalTile *)&tensor_conv1_weight_ref, (GlobalTile *)&
+  if (relu_kernel((GlobalTile *)&tensor_conv2d_ref, (GlobalTile *)&tensor_relu_ref, NULL) != 0) return
+  if (maxpool_kernel((GlobalTile *)&tensor_relu_ref, (GlobalTile *)&tensor_pool_ref, 2, 2, 2, 2, 0, 0,
+  if (conv_kernel((GlobalTile *)&tensor_pool_ref, (GlobalTile *)&tensor_conv2_weight_ref, (GlobalTile 
+  if (relu_kernel((GlobalTile *)&tensor_conv2d_1_ref, (GlobalTile *)&tensor_relu_1_ref, NULL) != 0) re
+  if (maxpool_kernel((GlobalTile *)&tensor_relu_1_ref, (GlobalTile *)&tensor_pool_1_ref, 2, 2, 2, 2, 0
+  if (conv_kernel((GlobalTile *)&tensor_pool_1_ref, (GlobalTile *)&tensor_conv3_weight_ref, (GlobalTil
+  if (relu_kernel((GlobalTile *)&tensor_conv2d_2_ref, (GlobalTile *)&tensor_relu_2_ref, NULL) != 0) re
+  ... (14 more)
+Kernel source bindings: 22; 
+Kernel capability report: /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/alexnet_small_checkpoint__shapes-low-tri_wide__20261129-1634/build-cycle-accurate/kernel_manifest.json: Schedule emitted; run build_model.py to compile and link its ELF.
+<class 'ppci.arch.atalla.arch.AtallaArch'>
+Linked /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/alexnet_small_checkpoint__shapes-low-tri_wide__20261129-1634/build-cycle-accurate/output.elf (768848 bytes); DRAM payload 684032 bytes at 0x80000
+Simulated 100,000 cycles (31.6s): atalla_stage_row_block6+200
+Simulated 200,000 cycles (62.9s): atalla_stage_row_block3+60
+Simulated 300,000 cycles (93.1s): atalla_stage_row_block3
+Simulated 400,000 cycles (114.7s): atalla_stage_row_block2
+Simulated 500,000 cycles (135.5s): atalla_stage_row_block3+100
+Simulated 600,000 cycles (155.5s): atalla_stage_row_block11+20
+Simulated 700,000 cycles (174.5s): atalla_stage_row_block9+220
+Simulated 800,000 cycles (192.9s): atalla_stage_row_block9+140
+Simulated 900,000 cycles (209.9s): atalla_stage_row_block10+80
+Simulated 1,000,000 cycles (226.8s): atalla_stage_row_block7+120
+Simulated 1,100,000 cycles (243.3s): atalla_stage_row_block5+80
+Simulated 1,200,000 cycles (261.1s): atalla_stage_row_block6+20
+Simulated 1,300,000 cycles (278.9s): atalla_stage_row_block11+140
+Simulated 1,400,000 cycles (296.8s): atalla_stage_row_block11+120
+Simulated 1,500,000 cycles (315.0s): atalla_stage_row_block12+20
+Simulated 1,600,000 cycles (336.6s): atalla_stage_row_block8+200
+Simulated 1,700,000 cycles (367.5s): atalla_stage_row_block6+80
+Simulated 1,800,000 cycles (398.0s): atalla_stage_row_block2
+Simulated 1,900,000 cycles (435.3s): atalla_stage_row_block11+140
+Simulated 2,000,000 cycles (467.8s): atalla_stage_row_block11+120
+Simulated 2,100,000 cycles (496.5s): atalla_stage_row_block3
+Simulated 2,200,000 cycles (525.7s): atalla_stage_row_block9+140
+Simulated 2,300,000 cycles (552.6s): atalla_stage_row_block9+100
+Simulated 2,400,000 cycles (580.2s): atalla_stage_row_block9+60
+Simulated 2,500,000 cycles (683.7s): atalla_stage_row_block8
+Simulated 2,600,000 cycles (803.3s): atalla_stage_row_block7
+Simulated 2,700,000 cycles (926.7s): atalla_stage_row_block5
+Simulated 2,800,000 cycles (1050.4s): atalla_stage_row_block4
+Simulated 2,900,000 cycles (1149.7s): atalla_stage_row_block11+60
+Simulated 3,000,000 cycles (1229.7s): atalla_stage_row_block11
+Simulated 3,100,000 cycles (1311.8s): atalla_stage_row_block1+200
+Simulated 3,200,000 cycles (1388.6s): maxpool_kernel_block34+240
+Simulated 3,300,000 cycles (1454.6s): maxpool_kernel_block34+980
+Simulated 3,400,000 cycles (1526.4s): maxpool_kernel_block44
+Simulated 3,500,000 cycles (1596.2s): maxpool_kernel_block43+20
+Simulated 3,600,000 cycles (1669.9s): maxpool_kernel_block39
+Simulated 3,700,000 cycles (1748.3s): maxpool_kernel_block34+980
+Simulated 3,800,000 cycles (1819.9s): maxpool_kernel_block37+60
+Simulated 3,900,000 cycles (1880.7s): maxpool_kernel_block35
+Simulated 4,000,000 cycles (1942.5s): atalla_stage_row_block1+40
+Simulated 4,100,000 cycles (1994.1s): atalla_stage_row_block8+160
+Simulated 4,200,000 cycles (2054.0s): atalla_stage_row_block6+80
+Simulated 4,300,000 cycles (2112.4s): atalla_extract_row_block55+40
+Simulated 4,400,000 cycles (2169.3s): conv_kernel_block71+580
+Simulated 4,500,000 cycles (2224.4s): conv_kernel_block71+420
+Simulated 4,600,000 cycles (2280.3s): atalla_stage_row_block6+80
+Simulated 4,700,000 cycles (2329.8s): atalla_stage_row_block3
+Simulated 4,800,000 cycles (2379.5s): conv_kernel_block71+380
+Simulated 4,900,000 cycles (2429.8s): conv_kernel_block71+960
+Simulated 5,000,000 cycles (2471.2s): maxpool_kernel_block36+20
+Simulated 5,100,000 cycles (2507.1s): maxpool_kernel_block33+40
+Simulated 5,200,000 cycles (2547.1s): maxpool_kernel_block35+140
+Simulated 5,300,000 cycles (2605.7s): atalla_write_value_block1+60
+Simulated 5,400,000 cycles (2654.8s): maxpool_kernel_block35+20
+Simulated 5,500,000 cycles (2687.7s): maxpool_kernel_block32+60
+Simulated 5,600,000 cycles (2723.2s): atalla_stage_row_block9+40
+Simulated 5,700,000 cycles (2758.3s): atalla_write_value+40
+Simulated 5,800,000 cycles (2794.1s): atalla_stage_row_block5+100
+Simulated 5,900,000 cycles (2830.8s): atalla_extract_row_block38
+Simulated 6,000,000 cycles (2867.1s): conv_kernel_block39+260
+Simulated 6,100,000 cycles (2905.6s): atalla_stage_row_block5+40
+Simulated 6,200,000 cycles (2943.1s): atalla_stage_row_block4
+Simulated 6,300,000 cycles (3008.1s): atalla_write_value_block1+40
+Simulated 6,400,000 cycles (3044.5s): atalla_stage_row_block7+80
+Simulated 6,500,000 cycles (3075.0s): atalla_stage_row_block10
+Simulated 6,600,000 cycles (3106.5s): conv_kernel_block71+420
+Simulated 6,700,000 cycles (3132.9s): atalla_stage_row_block7+140
+Simulated 6,800,000 cycles (3156.0s): atalla_stage_row_block7+160
+Simulated 6,900,000 cycles (3179.6s): conv_kernel_block70
+Simulated 7,000,000 cycles (3204.7s): atalla_stage_row_block10+80
+Simulated 7,100,000 cycles (3230.9s): atalla_compute_tile_block11+1020
+Simulated 7,200,000 cycles (3254.9s): maxpool_kernel_block34+400
+Simulated 7,300,000 cycles (3308.0s): maxpool_kernel_block34+720
+Simulated 7,400,000 cycles (3321.0s): atalla_write_value_block1+520
+Simulated 7,500,000 cycles (3333.1s): matmul_kernel_block29+40
+Simulated 7,600,000 cycles (3345.3s): add_kernel_block40+420
+{'issue': 2304087, 'stall:hazard:scalar_alu': 1855496, 'frontend:refill': 1083225, 'frontend:icache': 903636, 'stall:hazard:scalar_load': 495315, 'stall:regfile': 234534, 'stall:hazard:scalar_muldiv': 209221, 'stall:hazard:sdma': 182818, 'stall:hazard:branch': 129010, 'stall:hazard:move': 123060, 'stall:scpad_order': 39168, 'stall:ex4': 34399, 'stall:hazard:vreg_load': 17596, 'stall:hazard:vector_lane': 13233, 'stall:ex1': 11566, 'stall:ex2': 2898, 'halt:drain': 311, 'stall:ex5': 247}
+Prediction: triangle (class 3)
+Softmax confidence: 99.0%; logit: 3.8125
+cycle-accurate simulator: 7,639,820 cycles; ELF: /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/alexnet_small_checkpoint__shapes-low-tri_wide__20261129-1634/build-cycle-accurate/output.elf
+Inference output: /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/alexnet_small_checkpoint__shapes-low-tri_wide__20261129-1634/build-functional
+Schedule: 833 lines, 22 kernel calls -> /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/alexnet_small_checkpoint__shapes-low-tri_wide__20261129-1634/build-functional/graph_schedule.c
+  if (conv_kernel((GlobalTile *)&tensor_x_ref, (GlobalTile *)&tensor_conv1_weight_ref, (GlobalTile *)&
+  if (relu_kernel((GlobalTile *)&tensor_conv2d_ref, (GlobalTile *)&tensor_relu_ref, NULL) != 0) return
+  if (maxpool_kernel((GlobalTile *)&tensor_relu_ref, (GlobalTile *)&tensor_pool_ref, 2, 2, 2, 2, 0, 0,
+  if (conv_kernel((GlobalTile *)&tensor_pool_ref, (GlobalTile *)&tensor_conv2_weight_ref, (GlobalTile 
+  if (relu_kernel((GlobalTile *)&tensor_conv2d_1_ref, (GlobalTile *)&tensor_relu_1_ref, NULL) != 0) re
+  if (maxpool_kernel((GlobalTile *)&tensor_relu_1_ref, (GlobalTile *)&tensor_pool_1_ref, 2, 2, 2, 2, 0
+  if (conv_kernel((GlobalTile *)&tensor_pool_1_ref, (GlobalTile *)&tensor_conv3_weight_ref, (GlobalTil
+  if (relu_kernel((GlobalTile *)&tensor_conv2d_2_ref, (GlobalTile *)&tensor_relu_2_ref, NULL) != 0) re
+  ... (14 more)
+Kernel source bindings: 22; 
+Kernel capability report: /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/alexnet_small_checkpoint__shapes-low-tri_wide__20261129-1634/build-functional/kernel_manifest.json: Schedule emitted; run build_model.py to compile and link its ELF.
+Linked /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/alexnet_small_checkpoint__shapes-low-tri_wide__20261129-1634/build-functional/output.elf (768848 bytes); DRAM payload 684032 bytes at 0x80000
+Prediction: triangle (class 3)
+Softmax confidence: 99.0%; logit: 3.8125
+functional simulator: 2,902,293 packets; ELF: /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/alexnet_small_checkpoint__shapes-low-tri_wide__20261129-1634/build-functional/output.elf
+cycles: 7639820
+functional_packets: 2902293
+elf_sha256: d536687ff7814588ebe01fa4557959b307532ed760ab67b0a00edfd32279c213
+layer attribution cycle_accurate: valid=True 
+layer attribution functional: valid=True 
+cycle-accurate: FAIL 14/22 layers
+functional: FAIL 14/22 layers

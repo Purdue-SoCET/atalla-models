@@ -1,0 +1,10 @@
+call_index,node,op,abi_symbol,library_source,shape,passed,cos_sim,max_abs_error,mean_abs_error,rel_l2,rel_max,bit_exact_functional_vs_cycle,cycles,cycle_share,ca_packets_issued,ca_ops_issued,dyn_packets,retired_instructions,bytes_loaded,bytes_written,flops,flops_matmul,flops_vector,flops_scalar,icache_fills,dram_bytes,array_mac_ops
+0,matmul,matmul,matmul_kernel,gemm.c,1x32,True,0.9999999999999999,0.0,0.0,0.0,0.0,True,6200,0.16783974011911207,648,699,3035,699,6144,2048,66777,65536,1024,217,88,14192,32768
+1,add,add,add_kernel,add.c,1x32,True,1.0,0.0,0.0,0.0,0.0,True,3320,0.08987547374120194,596,642,1251,642,4096,2048,2287,0,2048,239,54,8088,0
+2,relu,relu,relu_kernel,relu.c,1x32,True,1.0000000000000002,0.0,0.0,0.0,0.0,True,2607,0.07057390362750406,364,411,1063,411,2048,2048,2203,0,2080,123,43,8248,0
+3,matmul_1,matmul,matmul_kernel,gemm.c,1x32,True,1.0,0.0,0.0,0.0,0.0,True,5897,0.1596372495939361,648,699,3035,699,6144,2048,66777,65536,1024,217,51,11616,32768
+4,add_1,add,add_kernel,add.c,1x32,True,1.0,0.0,0.0,0.0,0.0,True,3059,0.08280996210070385,596,642,1251,642,4096,2048,2287,0,2048,239,25,6096,0
+5,relu_1,relu,relu_kernel,relu.c,1x32,True,1.0000000000000002,0.0,0.0,0.0,0.0,True,2585,0.06997834325933946,364,411,1063,411,2048,2048,2203,0,2080,123,37,7872,0
+6,add_2,add,add_kernel,add.c,1x32,True,1.0,0.0,0.0,0.0,0.0,True,3176,0.08597726042230644,639,691,1303,691,4096,2048,2278,0,2048,230,32,6592,0
+7,matmul_2,matmul,matmul_kernel,gemm.c,1x32,True,1.0,0.0,0.0,0.0,0.0,True,5926,0.16042230644288036,648,699,3035,699,6144,2048,66777,65536,1024,217,56,13464,32768
+8,add_3,add,add_kernel,add.c,1x32,True,1.0,0.0,0.0,0.0,0.0,True,3057,0.08275582024905252,596,642,1251,642,4096,2048,2287,0,2048,239,25,6136,0

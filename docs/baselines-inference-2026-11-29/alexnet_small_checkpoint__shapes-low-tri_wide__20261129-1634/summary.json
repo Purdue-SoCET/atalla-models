@@ -1,0 +1,5668 @@
+{
+  "run_id": "alexnet_small_checkpoint__shapes-low-tri_wide__20261129-1634",
+  "model": "alexnet_small_checkpoint",
+  "model_class": "AlexNetSmall",
+  "tag": "shapes-low-tri_wide",
+  "scale": 0.03125,
+  "seed": null,
+  "seed_requested": null,
+  "validate_inputs": "chained (single linked ELF)",
+  "flags": "backends=cycle-accurate,functional atol=0.01 rtol=0.03 weights=weights/shapes-low.pt image=tests/tri_wide.jpg",
+  "timestamp_utc": "2026-11-29T16:34:09.509662+00:00",
+  "strict_pass": false,
+  "strict_fail_reasons": [
+    "sb_cycle_accurate",
+    "sb_functional",
+    "sb_cycle_report:conv2d_4 max_abs=0.03125",
+    "sb_cycle_report:relu_4 max_abs=0.017822265625",
+    "sb_cycle_report:pool_2 max_abs=0.017822265625",
+    "sb_cycle_report:flatten max_abs=0.017822265625",
+    "sb_cycle_report:add max_abs=0.0234375",
+    "sb_cycle_report:relu_5 max_abs=0.0234375",
+    "sb_cycle_report:matmul_1 max_abs=0.0390625",
+    "sb_cycle_report:add_1 max_abs=0.0390625",
+    "sb_functional_report:conv2d_4 max_abs=0.03125",
+    "sb_functional_report:relu_4 max_abs=0.017822265625",
+    "sb_functional_report:pool_2 max_abs=0.017822265625",
+    "sb_functional_report:flatten max_abs=0.017822265625",
+    "sb_functional_report:add max_abs=0.0234375",
+    "sb_functional_report:relu_5 max_abs=0.0234375",
+    "sb_functional_report:matmul_1 max_abs=0.0390625",
+    "sb_functional_report:add_1 max_abs=0.0390625"
+  ],
+  "run_returncode": 0,
+  "final_cosine": 0.9999907091348836,
+  "rel_l2": 0.023028067771700342,
+  "rel_max": 0.024,
+  "max_abs_error": 0.09375,
+  "sched_packets": 2700,
+  "sched_slots_filled": 2393,
+  "dyn_packets": 2902293,
+  "retired_instructions": 2660038,
+  "static_fill": 0.22157407407407406,
+  "dynamic_fill": 0.22913244803333088,
+  "sched_slot_histogram": null,
+  "bytes_loaded": 414592,
+  "bytes_written": 140032,
+  "bytes_loaded_sp0": 256000,
+  "bytes_loaded_sp1": 36864,
+  "bytes_stored_sp0": 108544,
+  "bytes_stored_sp1": 18432,
+  "bytes_total": 554624,
+  "flops": 10754968,
+  "arithmetic_intensity": 19.39145799676898,
+  "emulated_layer_count": 22,
+  "elapsed_s_run_graph": null,
+  "elapsed_s_wall": 16940.451,
+  "cycles": 7639820,
+  "stalls": 3348561,
+  "coverage_emulated": 22,
+  "coverage_numpy": 0,
+  "coverage_passthrough": 0,
+  "coverage_total_nodes": 22,
+  "coverage_source": "kernel_manifest.bindings (kernel_coverage=True)",
+  "backend_values_seen": {
+    "atalla-inference-elf": 22
+  },
+  "dyn_retired_branch_control": 384567,
+  "dyn_retired_sdma": 6837,
+  "dyn_retired_scalar_mem": 278939,
+  "dyn_retired_scalar_alu": 1774295,
+  "dyn_retired_vector_mem": 34100,
+  "dyn_retired_vector_alu": 89038,
+  "dyn_retired_gemm_systolic": 6016,
+  "dyn_retired_move_convert": 86246,
+  "flops_matmul": 6160384,
+  "flops_vector": 2849216,
+  "flops_scalar": 1745368,
+  "flops_per_dyn_packet": 3.705679612637318,
+  "layers": [
+    {
+      "node": "conv2d",
+      "op": "conv2d",
+      "backend": "atalla-inference-elf",
+      "shape": [
+        1,
+        2,
+        32,
+        32
+      ],
+      "elems": 2048,
+      "cos_sim": 0.999997712200694,
+      "rel_l2": 0.0022192149448303756,
+      "rel_max": 0.0045662100456621,
+      "max_abs_error": 0.0078125,
+      "sched_packets": null,
+      "dyn_packets": 1191394,
+      "retired_instructions": 1146361,
+      "static_fill": null,
+      "bytes_loaded": 67584,
+      "bytes_written": 4096,
+      "bytes_loaded_sp0": 0,
+      "bytes_loaded_sp1": 0,
+      "bytes_stored_sp0": 0,
+      "bytes_stored_sp1": 0,
+      "flops": 4260815,
+      "flops_matmul": 2097152,
+      "flops_vector": 1412096,
+      "flops_scalar": 751567,
+      "arithmetic_intensity": 59.442173549107146,
+      "map_kind": null,
+      "dyn_retired_branch_control": 182387,
+      "dyn_retired_sdma": 2112,
+      "dyn_retired_scalar_mem": 108567,
+      "dyn_retired_scalar_alu": 753775,
+      "dyn_retired_vector_mem": 11328,
+      "dyn_retired_vector_alu": 44128,
+      "dyn_retired_gemm_systolic": 2048,
+      "dyn_retired_move_convert": 42016,
+      "call_index": 0,
+      "abi_symbol": "conv_kernel",
+      "library_source": "conv_2d_nchw_fchw.c",
+      "input_shapes": [
+        [
+          1,
+          3,
+          32,
+          32
+        ],
+        [
+          2,
+          3,
+          3,
+          3
+        ],
+        [
+          2
+        ]
+      ],
+      "accuracy_source": "sb_cycle_report.json",
+      "passed": true,
+      "mean_abs_error": 0.00031693652272224426,
+      "accuracy_cycle_accurate": {
+        "node": "conv2d",
+        "operation": "conv2d",
+        "passed": true,
+        "cosine_similarity": 0.999997712200694,
+        "max_abs": 0.0078125,
+        "mean_abs": 0.00031693652272224426,
+        "rel_l2": 0.0022192149448303756,
+        "rel_max": 0.0045662100456621,
+        "elems": 2048,
+        "finite": true
+      },
+      "accuracy_functional": {
+        "node": "conv2d",
+        "operation": "conv2d",
+        "passed": true,
+        "cosine_similarity": 0.999997712200694,
+        "max_abs": 0.0078125,
+        "mean_abs": 0.00031693652272224426,
+        "rel_l2": 0.0022192149448303756,
+        "rel_max": 0.0045662100456621,
+        "elems": 2048,
+        "finite": true,
+        "bit_exact_vs_cycle_accurate": true
+      },
+      "bit_exact_functional_vs_cycle": true,
+      "cycles": 3184098,
+      "cycle_share": 0.41677657327005085,
+      "cycle_breakdown": {
+        "issue": 999575,
+        "stall:hazard:scalar_alu": 824705,
+        "frontend:icache": 423391,
+        "frontend:refill": 421855,
+        "stall:hazard:scalar_load": 188048,
+        "stall:hazard:move": 68511,
+        "stall:hazard:scalar_muldiv": 60642,
+        "stall:hazard:branch": 58837,
+        "stall:regfile": 53183,
+        "stall:hazard:sdma": 41581,
+        "stall:scpad_order": 12288,
+        "stall:hazard:vreg_load": 11192,
+        "stall:ex4": 8211,
+        "stall:hazard:vector_lane": 5984,
+        "stall:ex1": 4016,
+        "stall:ex2": 2016,
+        "stall:ex5": 63
+      },
+      "cycle_shares": {
+        "issue": 0.31392720952684244,
+        "frontend_icache_miss": 0.1329704676175168,
+        "frontend_refill_after_flush": 0.13248807040486818,
+        "stall_register_hazard": 0.3955594331581503,
+        "stall_other": 0.025054819292622276,
+        "halt_drain": 0.0,
+        "stall_hazard_waiting_on": {
+          "scalar_alu": 0.25900741748526585,
+          "scalar_load": 0.059058483752698565,
+          "move": 0.02151661161182853,
+          "scalar_muldiv": 0.01904526807906038,
+          "branch": 0.018478388542061207,
+          "sdma": 0.013058957356212026,
+          "vreg_load": 0.003514967190080205,
+          "vector_lane": 0.0018793391409435262
+        }
+      },
+      "cycles_by_function": {
+        "atalla_stage_row": 1859811,
+        "atalla_extract_row": 514083,
+        "conv_kernel": 475800,
+        "atalla_write_value": 183424,
+        "atalla_compute_tile": 150901,
+        "flatten_kernel": 64,
+        "run_graph": 14,
+        "matmul_kernel": 1
+      },
+      "unit_busy_cycles": {
+        "lsu": 370470,
+        "dcache": 352997,
+        "dram_channel": 343184,
+        "ex4": 174404,
+        "lanes": 88256,
+        "ex2": 48812,
+        "gsau": 39936,
+        "array": 32768,
+        "sdma3": 22912,
+        "vlsu3": 16640,
+        "vlsu0": 16384,
+        "vlsu1": 16384,
+        "sdma2": 12397,
+        "vlsu2": 8448
+      },
+      "unit_utilisation": {
+        "systolic_array": 0.010291140536503587,
+        "gsau": 0.012542327528863747,
+        "vector_lanes": 0.027717739843434466,
+        "vector_load_store": {
+          "vlsu0": 0.0051455702682517935,
+          "vlsu1": 0.0051455702682517935,
+          "vlsu2": 0.002653184669567331,
+          "vlsu3": 0.005225969803693228
+        },
+        "transpose": 0.0,
+        "scalar_execute": {
+          "ex2": 0.015329930171747226,
+          "ex4": 0.05477343976221837
+        },
+        "scalar_lsu": 0.11635006208979749,
+        "dcache": 0.11086247973523428,
+        "sdma": {
+          "sdma2": 0.0038934103158885184,
+          "sdma3": 0.0071957584220083675
+        },
+        "sdma_any_upper_bound": 0.011089168737896886,
+        "dram_channel": 0.10778060223020774
+      },
+      "ca_packets_issued": 999575,
+      "ca_ops_issued": 1146361,
+      "instruction_mix": {
+        "branch": 182387,
+        "scalar_alu": 666439,
+        "scalar_store": 15637,
+        "scalar_load": 92930,
+        "scalar_muldiv": 87336,
+        "vreg_load": 7232,
+        "convert": 39968,
+        "vector_lane": 44128,
+        "vreg_store": 4096,
+        "sdma_load": 64,
+        "weight_load": 1024,
+        "gemm": 1024,
+        "move": 2048,
+        "sdma_store": 2048
+      },
+      "instruction_mix_by_unit": {
+        "scalar": 793743,
+        "scalar_mem": 108567,
+        "branch": 182387,
+        "vector": 46176,
+        "vector_mem": 11328,
+        "systolic": 2048,
+        "sdma": 2112,
+        "other": 0
+      },
+      "icache_fills": 39035,
+      "dram_bytes": 2745472,
+      "array_mac_ops": 1048576,
+      "dyn_packets_non_nop": 999575,
+      "functional_packets_by_function": {
+        "atalla_stage_row": 758848,
+        "conv_kernel": 134498,
+        "atalla_extract_row": 122880,
+        "atalla_compute_tile": 95296,
+        "atalla_write_value": 79872
+      }
+    },
+    {
+      "node": "relu",
+      "op": "relu",
+      "backend": "atalla-inference-elf",
+      "shape": [
+        1,
+        2,
+        32,
+        32
+      ],
+      "elems": 2048,
+      "cos_sim": 0.9999977155046078,
+      "rel_l2": 0.0022236809994066716,
+      "rel_max": 0.0045662100456621,
+      "max_abs_error": 0.0078125,
+      "sched_packets": null,
+      "dyn_packets": 2094,
+      "retired_instructions": 786,
+      "static_fill": null,
+      "bytes_loaded": 4096,
+      "bytes_written": 4096,
+      "bytes_loaded_sp0": 4096,
+      "bytes_loaded_sp1": 0,
+      "bytes_stored_sp0": 4096,
+      "bytes_stored_sp1": 0,
+      "flops": 4393,
+      "flops_matmul": 0,
+      "flops_vector": 4160,
+      "flops_scalar": 233,
+      "arithmetic_intensity": 0.5362548828125,
+      "map_kind": null,
+      "dyn_retired_branch_control": 171,
+      "dyn_retired_sdma": 4,
+      "dyn_retired_scalar_mem": 44,
+      "dyn_retired_scalar_alu": 241,
+      "dyn_retired_vector_mem": 130,
+      "dyn_retired_vector_alu": 130,
+      "dyn_retired_gemm_systolic": 0,
+      "dyn_retired_move_convert": 66,
+      "call_index": 1,
+      "abi_symbol": "relu_kernel",
+      "library_source": "relu.c",
+      "input_shapes": [
+        [
+          1,
+          2,
+          32,
+          32
+        ]
+      ],
+      "accuracy_source": "sb_cycle_report.json",
+      "passed": true,
+      "mean_abs_error": 0.0002189232036471367,
+      "accuracy_cycle_accurate": {
+        "node": "relu",
+        "operation": "relu",
+        "passed": true,
+        "cosine_similarity": 0.9999977155046078,
+        "max_abs": 0.0078125,
+        "mean_abs": 0.0002189232036471367,
+        "rel_l2": 0.0022236809994066716,
+        "rel_max": 0.0045662100456621,
+        "elems": 2048,
+        "finite": true
+      },
+      "accuracy_functional": {
+        "node": "relu",
+        "operation": "relu",
+        "passed": true,
+        "cosine_similarity": 0.9999977155046078,
+        "max_abs": 0.0078125,
+        "mean_abs": 0.0002189232036471367,
+        "rel_l2": 0.0022236809994066716,
+        "rel_max": 0.0045662100456621,
+        "elems": 2048,
+        "finite": true,
+        "bit_exact_vs_cycle_accurate": true
+      },
+      "bit_exact_functional_vs_cycle": true,
+      "cycles": 4751,
+      "cycle_share": 0.0006218732902084081,
+      "cycle_breakdown": {
+        "frontend:refill": 1611,
+        "stall:hazard:sdma": 1276,
+        "issue": 696,
+        "frontend:icache": 435,
+        "stall:hazard:scalar_alu": 205,
+        "stall:regfile": 152,
+        "stall:hazard:scalar_load": 145,
+        "stall:hazard:branch": 142,
+        "stall:hazard:vector_lane": 63,
+        "stall:hazard:scalar_muldiv": 24,
+        "stall:ex4": 2
+      },
+      "cycle_shares": {
+        "issue": 0.14649547463691853,
+        "frontend_icache_miss": 0.09155967164807409,
+        "frontend_refill_after_flush": 0.33908650810355717,
+        "stall_register_hazard": 0.3904441170279941,
+        "stall_other": 0.03241422858345611,
+        "halt_drain": 0.0,
+        "stall_hazard_waiting_on": {
+          "sdma": 0.2685750368343507,
+          "scalar_alu": 0.04314881077667859,
+          "scalar_load": 0.03051989054935803,
+          "branch": 0.029888444537992002,
+          "vector_lane": 0.013260366238686592,
+          "scalar_muldiv": 0.005051568090928225
+        }
+      },
+      "cycles_by_function": {
+        "relu_kernel": 4746,
+        "run_graph": 3,
+        "(boot stub)": 2
+      },
+      "unit_busy_cycles": {
+        "dram_channel": 1389,
+        "sdma0": 1301,
+        "vlsu0": 528,
+        "lanes": 260,
+        "dcache": 189,
+        "lsu": 176,
+        "ex2": 66,
+        "ex4": 42
+      },
+      "unit_utilisation": {
+        "systolic_array": 0.0,
+        "gsau": 0.0,
+        "vector_lanes": 0.05472532098505578,
+        "vector_load_store": {
+          "vlsu0": 0.11113449800042097
+        },
+        "transpose": 0.0,
+        "scalar_execute": {
+          "ex2": 0.013891812250052621,
+          "ex4": 0.008840244159124395
+        },
+        "scalar_lsu": 0.03704483266680699,
+        "dcache": 0.039781098716059775,
+        "sdma": {
+          "sdma0": 0.27383708692906755
+        },
+        "sdma_any_upper_bound": 0.27383708692906755,
+        "dram_channel": 0.29235950326247107
+      },
+      "ca_packets_issued": 696,
+      "ca_ops_issued": 786,
+      "instruction_mix": {
+        "branch": 171,
+        "scalar_alu": 221,
+        "scalar_store": 4,
+        "scalar_load": 40,
+        "scalar_muldiv": 20,
+        "vreg_load": 66,
+        "convert": 66,
+        "vector_lane": 130,
+        "vreg_store": 64,
+        "sdma_load": 2,
+        "sdma_store": 2
+      },
+      "instruction_mix_by_unit": {
+        "scalar": 307,
+        "scalar_mem": 44,
+        "branch": 171,
+        "vector": 130,
+        "vector_mem": 130,
+        "systolic": 0,
+        "sdma": 4,
+        "other": 0
+      },
+      "icache_fills": 43,
+      "dram_bytes": 11112,
+      "array_mac_ops": 0,
+      "dyn_packets_non_nop": 696,
+      "functional_packets_by_function": {
+        "relu_kernel": 2094
+      }
+    },
+    {
+      "node": "pool",
+      "op": "max_pool2d",
+      "backend": "atalla-inference-elf",
+      "shape": [
+        1,
+        2,
+        16,
+        16
+      ],
+      "elems": 512,
+      "cos_sim": 0.9999970370088018,
+      "rel_l2": 0.002639783835619293,
+      "rel_max": 0.0045662100456621,
+      "max_abs_error": 0.0078125,
+      "sched_packets": null,
+      "dyn_packets": 254377,
+      "retired_instructions": 243564,
+      "static_fill": null,
+      "bytes_loaded": 0,
+      "bytes_written": 1024,
+      "bytes_loaded_sp0": 0,
+      "bytes_loaded_sp1": 0,
+      "bytes_stored_sp0": 0,
+      "bytes_stored_sp1": 0,
+      "flops": 198065,
+      "flops_matmul": 0,
+      "flops_vector": 32768,
+      "flops_scalar": 165297,
+      "arithmetic_intensity": 193.4228515625,
+      "map_kind": null,
+      "dyn_retired_branch_control": 32587,
+      "dyn_retired_sdma": 512,
+      "dyn_retired_scalar_mem": 30832,
+      "dyn_retired_scalar_alu": 176561,
+      "dyn_retired_vector_mem": 1024,
+      "dyn_retired_vector_alu": 1024,
+      "dyn_retired_gemm_systolic": 0,
+      "dyn_retired_move_convert": 1024,
+      "call_index": 2,
+      "abi_symbol": "maxpool_kernel",
+      "library_source": "pooling_nchw_max.c",
+      "input_shapes": [
+        [
+          1,
+          2,
+          32,
+          32
+        ]
+      ],
+      "accuracy_source": "sb_cycle_report.json",
+      "passed": true,
+      "mean_abs_error": 0.00039121508598327637,
+      "accuracy_cycle_accurate": {
+        "node": "pool",
+        "operation": "max_pool2d",
+        "passed": true,
+        "cosine_similarity": 0.9999970370088018,
+        "max_abs": 0.0078125,
+        "mean_abs": 0.00039121508598327637,
+        "rel_l2": 0.002639783835619293,
+        "rel_max": 0.0045662100456621,
+        "elems": 512,
+        "finite": true
+      },
+      "accuracy_functional": {
+        "node": "pool",
+        "operation": "max_pool2d",
+        "passed": true,
+        "cosine_similarity": 0.9999970370088018,
+        "max_abs": 0.0078125,
+        "mean_abs": 0.00039121508598327637,
+        "rel_l2": 0.002639783835619293,
+        "rel_max": 0.0045662100456621,
+        "elems": 512,
+        "finite": true,
+        "bit_exact_vs_cycle_accurate": true
+      },
+      "bit_exact_functional_vs_cycle": true,
+      "cycles": 762796,
+      "cycle_share": 0.09984476074043629,
+      "cycle_breakdown": {
+        "issue": 208665,
+        "stall:hazard:scalar_alu": 156762,
+        "frontend:icache": 138754,
+        "frontend:refill": 85346,
+        "stall:hazard:scalar_load": 59032,
+        "stall:regfile": 53790,
+        "stall:hazard:scalar_muldiv": 35960,
+        "stall:hazard:branch": 9126,
+        "stall:hazard:sdma": 6144,
+        "stall:ex4": 6142,
+        "stall:scpad_order": 3072,
+        "stall:ex5": 3
+      },
+      "cycle_shares": {
+        "issue": 0.2735528240840277,
+        "frontend_icache_miss": 0.1819018453164411,
+        "frontend_refill_after_flush": 0.11188574664785866,
+        "stall_register_hazard": 0.3500595178789611,
+        "stall_other": 0.08260006607271145,
+        "halt_drain": 0.0,
+        "stall_hazard_waiting_on": {
+          "scalar_alu": 0.2055097299933403,
+          "scalar_load": 0.07738897424737413,
+          "scalar_muldiv": 0.04714235522996974,
+          "branch": 0.011963880251076303,
+          "sdma": 0.008054578157200615
+        }
+      },
+      "cycles_by_function": {
+        "maxpool_kernel": 655770,
+        "atalla_write_value": 105987,
+        "flatten_kernel": 1024,
+        "run_graph": 14,
+        "relu_kernel": 1
+      },
+      "unit_busy_cycles": {
+        "dram_channel": 116360,
+        "lsu": 78497,
+        "dcache": 77964,
+        "ex4": 68241,
+        "sdma3": 5632,
+        "vlsu3": 4096,
+        "lanes": 2048,
+        "ex2": 1024
+      },
+      "unit_utilisation": {
+        "systolic_array": 0.0,
+        "gsau": 0.0,
+        "vector_lanes": 0.0026848593857335384,
+        "vector_load_store": {
+          "vlsu3": 0.005369718771467077
+        },
+        "transpose": 0.0,
+        "scalar_execute": {
+          "ex2": 0.0013424296928667692,
+          "ex4": 0.08946166471769647
+        },
+        "scalar_lsu": 0.1029069371103152,
+        "dcache": 0.10220819196744609,
+        "sdma": {
+          "sdma3": 0.00738336331076723
+        },
+        "sdma_any_upper_bound": 0.00738336331076723,
+        "dram_channel": 0.15254406158396216
+      },
+      "ca_packets_issued": 208665,
+      "ca_ops_issued": 243564,
+      "instruction_mix": {
+        "branch": 32587,
+        "scalar_alu": 142696,
+        "scalar_store": 3600,
+        "scalar_load": 27232,
+        "scalar_muldiv": 33865,
+        "vreg_load": 512,
+        "convert": 1024,
+        "vector_lane": 1024,
+        "vreg_store": 512,
+        "sdma_store": 512
+      },
+      "instruction_mix_by_unit": {
+        "scalar": 177585,
+        "scalar_mem": 30832,
+        "branch": 32587,
+        "vector": 1024,
+        "vector_mem": 1024,
+        "systolic": 0,
+        "sdma": 512,
+        "other": 0
+      },
+      "icache_fills": 14413,
+      "dram_bytes": 930872,
+      "array_mac_ops": 0,
+      "dyn_packets_non_nop": 208665,
+      "functional_packets_by_function": {
+        "maxpool_kernel": 234409,
+        "atalla_write_value": 19968
+      }
+    },
+    {
+      "node": "conv2d_1",
+      "op": "conv2d",
+      "backend": "atalla-inference-elf",
+      "shape": [
+        1,
+        6,
+        16,
+        16
+      ],
+      "elems": 1536,
+      "cos_sim": 0.9999949084959915,
+      "rel_l2": 0.003230947181409217,
+      "rel_max": 0.006622516556291391,
+      "max_abs_error": 0.0078125,
+      "sched_packets": null,
+      "dyn_packets": 370624,
+      "retired_instructions": 346801,
+      "static_fill": null,
+      "bytes_loaded": 16896,
+      "bytes_written": 3072,
+      "bytes_loaded_sp0": 0,
+      "bytes_loaded_sp1": 0,
+      "bytes_stored_sp0": 0,
+      "bytes_stored_sp1": 0,
+      "flops": 1164571,
+      "flops_matmul": 524288,
+      "flops_vector": 418560,
+      "flops_scalar": 221723,
+      "arithmetic_intensity": 58.32186498397436,
+      "map_kind": null,
+      "dyn_retired_branch_control": 49739,
+      "dyn_retired_sdma": 1552,
+      "dyn_retired_scalar_mem": 40163,
+      "dyn_retired_scalar_alu": 223299,
+      "dyn_retired_vector_mem": 4880,
+      "dyn_retired_vector_alu": 13080,
+      "dyn_retired_gemm_systolic": 512,
+      "dyn_retired_move_convert": 13576,
+      "call_index": 3,
+      "abi_symbol": "conv_kernel",
+      "library_source": "conv_2d_nchw_fchw.c",
+      "input_shapes": [
+        [
+          1,
+          2,
+          16,
+          16
+        ],
+        [
+          6,
+          2,
+          3,
+          3
+        ],
+        [
+          6
+        ]
+      ],
+      "accuracy_source": "sb_cycle_report.json",
+      "passed": true,
+      "mean_abs_error": 0.0005837529897689819,
+      "accuracy_cycle_accurate": {
+        "node": "conv2d_1",
+        "operation": "conv2d",
+        "passed": true,
+        "cosine_similarity": 0.9999949084959915,
+        "max_abs": 0.0078125,
+        "mean_abs": 0.0005837529897689819,
+        "rel_l2": 0.003230947181409217,
+        "rel_max": 0.006622516556291391,
+        "elems": 1536,
+        "finite": true
+      },
+      "accuracy_functional": {
+        "node": "conv2d_1",
+        "operation": "conv2d",
+        "passed": true,
+        "cosine_similarity": 0.9999949084959915,
+        "max_abs": 0.0078125,
+        "mean_abs": 0.0005837529897689819,
+        "rel_l2": 0.003230947181409217,
+        "rel_max": 0.006622516556291391,
+        "elems": 1536,
+        "finite": true,
+        "bit_exact_vs_cycle_accurate": true
+      },
+      "bit_exact_functional_vs_cycle": true,
+      "cycles": 967212,
+      "cycle_share": 0.1266014120751536,
+      "cycle_breakdown": {
+        "issue": 300195,
+        "stall:hazard:scalar_alu": 235486,
+        "frontend:refill": 130566,
+        "frontend:icache": 105912,
+        "stall:hazard:scalar_load": 56769,
+        "stall:hazard:scalar_muldiv": 27698,
+        "stall:regfile": 26630,
+        "stall:hazard:sdma": 24733,
+        "stall:hazard:branch": 17623,
+        "stall:hazard:move": 17127,
+        "stall:scpad_order": 9216,
+        "stall:ex4": 6127,
+        "stall:ex1": 3296,
+        "stall:hazard:vreg_load": 2792,
+        "stall:hazard:vector_lane": 2520,
+        "stall:ex2": 504,
+        "stall:ex5": 18
+      },
+      "cycle_shares": {
+        "issue": 0.31037145941117356,
+        "frontend_icache_miss": 0.10950236349424945,
+        "frontend_refill_after_flush": 0.13499212168583516,
+        "stall_register_hazard": 0.3977907635554563,
+        "stall_other": 0.04734329185328553,
+        "halt_drain": 0.0,
+        "stall_hazard_waiting_on": {
+          "scalar_alu": 0.24346885687936048,
+          "scalar_load": 0.05869344052803315,
+          "scalar_muldiv": 0.028636948259533588,
+          "sdma": 0.02557143625182483,
+          "branch": 0.01822041083030401,
+          "move": 0.017707596679941935,
+          "vreg_load": 0.002886647394780048,
+          "vector_lane": 0.002605426731678267
+        }
+      },
+      "cycles_by_function": {
+        "atalla_stage_row": 402746,
+        "conv_kernel": 247015,
+        "atalla_extract_row": 143587,
+        "atalla_write_value": 135968,
+        "atalla_compute_tile": 37853,
+        "run_graph": 26,
+        "flatten_kernel": 16,
+        "matmul_kernel": 1
+      },
+      "unit_busy_cycles": {
+        "lsu": 138478,
+        "dcache": 130017,
+        "dram_channel": 88162,
+        "ex4": 65468,
+        "lanes": 26160,
+        "sdma3": 16992,
+        "ex2": 14548,
+        "vlsu3": 12352,
+        "gsau": 9984,
+        "array": 8192,
+        "vlsu0": 4096,
+        "vlsu1": 4096,
+        "sdma2": 3101,
+        "vlsu2": 2112
+      },
+      "unit_utilisation": {
+        "systolic_array": 0.008469704676947763,
+        "gsau": 0.010322452575030087,
+        "vector_lanes": 0.027046810833612486,
+        "vector_load_store": {
+          "vlsu0": 0.004234852338473882,
+          "vlsu1": 0.004234852338473882,
+          "vlsu2": 0.002183595737025595,
+          "vlsu3": 0.012770726583210299
+        },
+        "transpose": 0.0,
+        "scalar_execute": {
+          "ex2": 0.015041169877958503,
+          "ex4": 0.06768733224980666
+        },
+        "scalar_lsu": 0.14317233450370756,
+        "dcache": 0.1344245108621481,
+        "sdma": {
+          "sdma2": 0.003206122339259645,
+          "sdma3": 0.017568020247887742
+        },
+        "sdma_any_upper_bound": 0.02077414258714739,
+        "dram_channel": 0.09115064742786483
+      },
+      "ca_packets_issued": 300195,
+      "ca_ops_issued": 346801,
+      "instruction_mix": {
+        "branch": 49739,
+        "scalar_alu": 190527,
+        "scalar_store": 8021,
+        "scalar_load": 32142,
+        "scalar_muldiv": 32772,
+        "vreg_load": 2832,
+        "convert": 12040,
+        "vector_lane": 13080,
+        "vreg_store": 2048,
+        "sdma_load": 16,
+        "weight_load": 256,
+        "gemm": 256,
+        "move": 1536,
+        "sdma_store": 1536
+      },
+      "instruction_mix_by_unit": {
+        "scalar": 235339,
+        "scalar_mem": 40163,
+        "branch": 49739,
+        "vector": 14616,
+        "vector_mem": 4880,
+        "systolic": 512,
+        "sdma": 1552,
+        "other": 0
+      },
+      "icache_fills": 9952,
+      "dram_bytes": 705288,
+      "array_mac_ops": 262144,
+      "dyn_packets_non_nop": 300195,
+      "functional_packets_by_function": {
+        "atalla_stage_row": 163894,
+        "conv_kernel": 86138,
+        "atalla_write_value": 59904,
+        "atalla_extract_row": 36864,
+        "atalla_compute_tile": 23824
+      }
+    },
+    {
+      "node": "relu_1",
+      "op": "relu",
+      "backend": "atalla-inference-elf",
+      "shape": [
+        1,
+        6,
+        16,
+        16
+      ],
+      "elems": 1536,
+      "cos_sim": 0.9999919698740735,
+      "rel_l2": 0.004015157149889135,
+      "rel_max": 0.005555555555555556,
+      "max_abs_error": 0.00390625,
+      "sched_packets": null,
+      "dyn_packets": 5994,
+      "retired_instructions": 2086,
+      "static_fill": null,
+      "bytes_loaded": 12288,
+      "bytes_written": 12288,
+      "bytes_loaded_sp0": 12288,
+      "bytes_loaded_sp1": 0,
+      "bytes_stored_sp0": 12288,
+      "bytes_stored_sp1": 0,
+      "flops": 13041,
+      "flops_matmul": 0,
+      "flops_vector": 12480,
+      "flops_scalar": 561,
+      "arithmetic_intensity": 0.5306396484375,
+      "map_kind": null,
+      "dyn_retired_branch_control": 447,
+      "dyn_retired_sdma": 12,
+      "dyn_retired_scalar_mem": 64,
+      "dyn_retired_scalar_alu": 585,
+      "dyn_retired_vector_mem": 390,
+      "dyn_retired_vector_alu": 390,
+      "dyn_retired_gemm_systolic": 0,
+      "dyn_retired_move_convert": 198,
+      "call_index": 4,
+      "abi_symbol": "relu_kernel",
+      "library_source": "relu.c",
+      "input_shapes": [
+        [
+          1,
+          6,
+          16,
+          16
+        ]
+      ],
+      "accuracy_source": "sb_cycle_report.json",
+      "passed": true,
+      "mean_abs_error": 0.00024497509002685547,
+      "accuracy_cycle_accurate": {
+        "node": "relu_1",
+        "operation": "relu",
+        "passed": true,
+        "cosine_similarity": 0.9999919698740735,
+        "max_abs": 0.00390625,
+        "mean_abs": 0.00024497509002685547,
+        "rel_l2": 0.004015157149889135,
+        "rel_max": 0.005555555555555556,
+        "elems": 1536,
+        "finite": true
+      },
+      "accuracy_functional": {
+        "node": "relu_1",
+        "operation": "relu",
+        "passed": true,
+        "cosine_similarity": 0.9999919698740735,
+        "max_abs": 0.00390625,
+        "mean_abs": 0.00024497509002685547,
+        "rel_l2": 0.004015157149889135,
+        "rel_max": 0.005555555555555556,
+        "elems": 1536,
+        "finite": true,
+        "bit_exact_vs_cycle_accurate": true
+      },
+      "bit_exact_functional_vs_cycle": true,
+      "cycles": 12682,
+      "cycle_share": 0.0016599867536146139,
+      "cycle_breakdown": {
+        "frontend:refill": 4772,
+        "stall:hazard:sdma": 3848,
+        "issue": 1848,
+        "stall:hazard:scalar_alu": 580,
+        "frontend:icache": 435,
+        "stall:regfile": 432,
+        "stall:hazard:branch": 406,
+        "stall:hazard:vector_lane": 191,
+        "stall:hazard:scalar_load": 140,
+        "stall:hazard:scalar_muldiv": 24,
+        "stall:ex4": 6
+      },
+      "cycle_shares": {
+        "issue": 0.14571834095568523,
+        "frontend_icache_miss": 0.03430058350417915,
+        "frontend_refill_after_flush": 0.3762813436366504,
+        "stall_register_hazard": 0.4091625926510014,
+        "stall_other": 0.034537139252483834,
+        "halt_drain": 0.0,
+        "stall_hazard_waiting_on": {
+          "sdma": 0.30342217315880776,
+          "scalar_alu": 0.045734111338905536,
+          "branch": 0.03201387793723388,
+          "vector_lane": 0.015060715975398202,
+          "scalar_load": 0.011039268254218578,
+          "scalar_muldiv": 0.0018924459864374705
+        }
+      },
+      "cycles_by_function": {
+        "relu_kernel": 12677,
+        "run_graph": 3,
+        "(boot stub)": 2
+      },
+      "unit_busy_cycles": {
+        "sdma0": 3901,
+        "dram_channel": 3437,
+        "vlsu0": 1584,
+        "lanes": 780,
+        "dcache": 231,
+        "ex2": 198,
+        "lsu": 169,
+        "ex4": 62
+      },
+      "unit_utilisation": {
+        "systolic_array": 0.0,
+        "gsau": 0.0,
+        "vector_lanes": 0.06150449455921779,
+        "vector_load_store": {
+          "vlsu0": 0.12490143510487305
+        },
+        "transpose": 0.0,
+        "scalar_execute": {
+          "ex2": 0.01561267938810913,
+          "ex4": 0.004888818798296799
+        },
+        "scalar_lsu": 0.013325973821163854,
+        "dcache": 0.018214792619460653,
+        "sdma": {
+          "sdma0": 0.3076013247121905
+        },
+        "sdma_any_upper_bound": 0.3076013247121905,
+        "dram_channel": 0.2710140356410661
+      },
+      "ca_packets_issued": 1848,
+      "ca_ops_issued": 2086,
+      "instruction_mix": {
+        "branch": 447,
+        "scalar_alu": 557,
+        "scalar_store": 4,
+        "scalar_load": 60,
+        "scalar_muldiv": 28,
+        "vreg_load": 198,
+        "convert": 198,
+        "vector_lane": 390,
+        "vreg_store": 192,
+        "sdma_load": 6,
+        "sdma_store": 6
+      },
+      "instruction_mix_by_unit": {
+        "scalar": 783,
+        "scalar_mem": 64,
+        "branch": 447,
+        "vector": 390,
+        "vector_mem": 390,
+        "systolic": 0,
+        "sdma": 12,
+        "other": 0
+      },
+      "icache_fills": 43,
+      "dram_bytes": 27496,
+      "array_mac_ops": 0,
+      "dyn_packets_non_nop": 1848,
+      "functional_packets_by_function": {
+        "relu_kernel": 5994
+      }
+    },
+    {
+      "node": "pool_1",
+      "op": "max_pool2d",
+      "backend": "atalla-inference-elf",
+      "shape": [
+        1,
+        6,
+        8,
+        8
+      ],
+      "elems": 384,
+      "cos_sim": 0.9999920612725511,
+      "rel_l2": 0.004006984226708649,
+      "rel_max": 0.005555555555555556,
+      "max_abs_error": 0.00390625,
+      "sched_packets": null,
+      "dyn_packets": 192384,
+      "retired_instructions": 184219,
+      "static_fill": null,
+      "bytes_loaded": 0,
+      "bytes_written": 768,
+      "bytes_loaded_sp0": 0,
+      "bytes_loaded_sp1": 0,
+      "bytes_stored_sp0": 0,
+      "bytes_stored_sp1": 0,
+      "flops": 149303,
+      "flops_matmul": 0,
+      "flops_vector": 24576,
+      "flops_scalar": 124727,
+      "arithmetic_intensity": 194.40494791666666,
+      "map_kind": null,
+      "dyn_retired_branch_control": 25164,
+      "dyn_retired_sdma": 384,
+      "dyn_retired_scalar_mem": 23192,
+      "dyn_retired_scalar_alu": 133175,
+      "dyn_retired_vector_mem": 768,
+      "dyn_retired_vector_alu": 768,
+      "dyn_retired_gemm_systolic": 0,
+      "dyn_retired_move_convert": 768,
+      "call_index": 5,
+      "abi_symbol": "maxpool_kernel",
+      "library_source": "pooling_nchw_max.c",
+      "input_shapes": [
+        [
+          1,
+          6,
+          16,
+          16
+        ]
+      ],
+      "accuracy_source": "sb_cycle_report.json",
+      "passed": true,
+      "mean_abs_error": 0.0003745555877685547,
+      "accuracy_cycle_accurate": {
+        "node": "pool_1",
+        "operation": "max_pool2d",
+        "passed": true,
+        "cosine_similarity": 0.9999920612725511,
+        "max_abs": 0.00390625,
+        "mean_abs": 0.0003745555877685547,
+        "rel_l2": 0.004006984226708649,
+        "rel_max": 0.005555555555555556,
+        "elems": 384,
+        "finite": true
+      },
+      "accuracy_functional": {
+        "node": "pool_1",
+        "operation": "max_pool2d",
+        "passed": true,
+        "cosine_similarity": 0.9999920612725511,
+        "max_abs": 0.00390625,
+        "mean_abs": 0.0003745555877685547,
+        "rel_l2": 0.004006984226708649,
+        "rel_max": 0.005555555555555556,
+        "elems": 384,
+        "finite": true,
+        "bit_exact_vs_cycle_accurate": true
+      },
+      "bit_exact_functional_vs_cycle": true,
+      "cycles": 577611,
+      "cycle_share": 0.07560531530847585,
+      "cycle_breakdown": {
+        "issue": 157984,
+        "stall:hazard:scalar_alu": 118700,
+        "frontend:icache": 104049,
+        "frontend:refill": 64731,
+        "stall:hazard:scalar_load": 45912,
+        "stall:regfile": 40350,
+        "stall:hazard:scalar_muldiv": 27080,
+        "stall:hazard:branch": 7285,
+        "stall:hazard:sdma": 4608,
+        "stall:ex4": 4605,
+        "stall:scpad_order": 2304,
+        "stall:ex5": 3
+      },
+      "cycle_shares": {
+        "issue": 0.27351279667457856,
+        "frontend_icache_miss": 0.1801368048738684,
+        "frontend_refill_after_flush": 0.11206677158156614,
+        "stall_register_hazard": 0.35246039289417963,
+        "stall_other": 0.08182323397580725,
+        "halt_drain": 0.0,
+        "stall_hazard_waiting_on": {
+          "scalar_alu": 0.20550162652719564,
+          "scalar_load": 0.07948602086871615,
+          "scalar_muldiv": 0.04688276365927934,
+          "branch": 0.012612294433450886,
+          "sdma": 0.007977687405537637
+        }
+      },
+      "cycles_by_function": {
+        "maxpool_kernel": 497337,
+        "atalla_write_value": 79491,
+        "flatten_kernel": 768,
+        "run_graph": 14,
+        "relu_kernel": 1
+      },
+      "unit_busy_cycles": {
+        "dram_channel": 87824,
+        "lsu": 60463,
+        "dcache": 60058,
+        "ex4": 51297,
+        "sdma3": 4224,
+        "vlsu3": 3072,
+        "lanes": 1536,
+        "ex2": 768
+      },
+      "unit_utilisation": {
+        "systolic_array": 0.0,
+        "gsau": 0.0,
+        "vector_lanes": 0.0026592291351792124,
+        "vector_load_store": {
+          "vlsu3": 0.005318458270358425
+        },
+        "transpose": 0.0,
+        "scalar_execute": {
+          "ex2": 0.0013296145675896062,
+          "ex4": 0.08880890426255733
+        },
+        "scalar_lsu": 0.10467771562522182,
+        "dcache": 0.10397655169309448,
+        "sdma": {
+          "sdma3": 0.007312880121742834
+        },
+        "sdma_any_upper_bound": 0.007312880121742834,
+        "dram_channel": 0.15204696586456976
+      },
+      "ca_packets_issued": 157984,
+      "ca_ops_issued": 184219,
+      "instruction_mix": {
+        "branch": 25164,
+        "scalar_alu": 107718,
+        "scalar_store": 2704,
+        "scalar_load": 20488,
+        "scalar_muldiv": 25457,
+        "vreg_load": 384,
+        "convert": 768,
+        "vector_lane": 768,
+        "vreg_store": 384,
+        "sdma_store": 384
+      },
+      "instruction_mix_by_unit": {
+        "scalar": 133943,
+        "scalar_mem": 23192,
+        "branch": 25164,
+        "vector": 768,
+        "vector_mem": 768,
+        "systolic": 0,
+        "sdma": 384,
+        "other": 0
+      },
+      "icache_fills": 10829,
+      "dram_bytes": 702584,
+      "array_mac_ops": 0,
+      "dyn_packets_non_nop": 157984,
+      "functional_packets_by_function": {
+        "maxpool_kernel": 177408,
+        "atalla_write_value": 14976
+      }
+    },
+    {
+      "node": "conv2d_2",
+      "op": "conv2d",
+      "backend": "atalla-inference-elf",
+      "shape": [
+        1,
+        12,
+        8,
+        8
+      ],
+      "elems": 768,
+      "cos_sim": 0.9999916864947075,
+      "rel_l2": 0.004091965517146839,
+      "rel_max": 0.007692307692307693,
+      "max_abs_error": 0.0078125,
+      "sched_packets": null,
+      "dyn_packets": 185082,
+      "retired_instructions": 172537,
+      "static_fill": null,
+      "bytes_loaded": 8320,
+      "bytes_written": 1536,
+      "bytes_loaded_sp0": 0,
+      "bytes_loaded_sp1": 0,
+      "bytes_stored_sp0": 0,
+      "bytes_stored_sp1": 0,
+      "flops": 580175,
+      "flops_matmul": 262144,
+      "flops_vector": 203072,
+      "flops_scalar": 114959,
+      "arithmetic_intensity": 58.86515827922078,
+      "map_kind": null,
+      "dyn_retired_branch_control": 20007,
+      "dyn_retired_sdma": 774,
+      "dyn_retired_scalar_mem": 20313,
+      "dyn_retired_scalar_alu": 115743,
+      "dyn_retired_vector_mem": 2374,
+      "dyn_retired_vector_alu": 6346,
+      "dyn_retired_gemm_systolic": 256,
+      "dyn_retired_move_convert": 6724,
+      "call_index": 6,
+      "abi_symbol": "conv_kernel",
+      "library_source": "conv_2d_nchw_fchw.c",
+      "input_shapes": [
+        [
+          1,
+          6,
+          8,
+          8
+        ],
+        [
+          12,
+          6,
+          3,
+          3
+        ],
+        [
+          12
+        ]
+      ],
+      "accuracy_source": "sb_cycle_report.json",
+      "passed": true,
+      "mean_abs_error": 0.000822756439447403,
+      "accuracy_cycle_accurate": {
+        "node": "conv2d_2",
+        "operation": "conv2d",
+        "passed": true,
+        "cosine_similarity": 0.9999916864947075,
+        "max_abs": 0.0078125,
+        "mean_abs": 0.000822756439447403,
+        "rel_l2": 0.004091965517146839,
+        "rel_max": 0.007692307692307693,
+        "elems": 768,
+        "finite": true
+      },
+      "accuracy_functional": {
+        "node": "conv2d_2",
+        "operation": "conv2d",
+        "passed": true,
+        "cosine_similarity": 0.9999916864947075,
+        "max_abs": 0.0078125,
+        "mean_abs": 0.000822756439447403,
+        "rel_l2": 0.004091965517146839,
+        "rel_max": 0.007692307692307693,
+        "elems": 768,
+        "finite": true,
+        "bit_exact_vs_cycle_accurate": true
+      },
+      "bit_exact_functional_vs_cycle": true,
+      "cycles": 463701,
+      "cycle_share": 0.06069527816100379,
+      "cycle_breakdown": {
+        "issue": 148639,
+        "stall:hazard:scalar_alu": 124463,
+        "frontend:refill": 62026,
+        "stall:hazard:scalar_load": 32455,
+        "frontend:icache": 28559,
+        "stall:hazard:scalar_muldiv": 15926,
+        "stall:regfile": 13055,
+        "stall:hazard:sdma": 12332,
+        "stall:hazard:move": 8378,
+        "stall:hazard:branch": 6342,
+        "stall:scpad_order": 4608,
+        "stall:ex4": 3076,
+        "stall:ex1": 1652,
+        "stall:hazard:vector_lane": 1078,
+        "stall:hazard:vreg_load": 948,
+        "stall:ex2": 126,
+        "stall:ex5": 38
+      },
+      "cycle_shares": {
+        "issue": 0.32054923323434714,
+        "frontend_icache_miss": 0.06158925687026769,
+        "frontend_refill_after_flush": 0.13376292050265148,
+        "stall_register_hazard": 0.43545733134066994,
+        "stall_other": 0.04864125805206372,
+        "halt_drain": 0.0,
+        "stall_hazard_waiting_on": {
+          "scalar_alu": 0.26841218802633593,
+          "scalar_load": 0.06999122279227347,
+          "scalar_muldiv": 0.03434540792450307,
+          "sdma": 0.026594723755178445,
+          "move": 0.01806767723166437,
+          "branch": 0.013676916806304062,
+          "vector_lane": 0.0023247739383783945,
+          "vreg_load": 0.002044420866032206
+        }
+      },
+      "cycles_by_function": {
+        "atalla_stage_row": 224247,
+        "conv_kernel": 113184,
+        "atalla_write_value": 67784,
+        "atalla_extract_row": 41372,
+        "atalla_compute_tile": 17084,
+        "run_graph": 25,
+        "flatten_kernel": 4,
+        "matmul_kernel": 1
+      },
+      "unit_busy_cycles": {
+        "lsu": 71864,
+        "dcache": 67809,
+        "ex4": 34200,
+        "dram_channel": 26528,
+        "lanes": 12692,
+        "sdma3": 8472,
+        "ex2": 7144,
+        "vlsu3": 6160,
+        "gsau": 4992,
+        "array": 4096,
+        "vlsu0": 2048,
+        "sdma2": 1542,
+        "vlsu1": 1536,
+        "vlsu2": 1056
+      },
+      "unit_utilisation": {
+        "systolic_array": 0.008833278340999912,
+        "gsau": 0.010765557978093643,
+        "vector_lanes": 0.02737108610936789,
+        "vector_load_store": {
+          "vlsu0": 0.004416639170499956,
+          "vlsu1": 0.0033124793778749667,
+          "vlsu2": 0.0022773295722890398,
+          "vlsu3": 0.013284422505019398
+        },
+        "transpose": 0.0,
+        "scalar_execute": {
+          "ex2": 0.015406479606470548,
+          "ex4": 0.07375442364799731
+        },
+        "scalar_lsu": 0.15497917839297307,
+        "dcache": 0.14623431909786694,
+        "sdma": {
+          "sdma2": 0.003325418750444791,
+          "sdma3": 0.018270394068591614
+        },
+        "sdma_any_upper_bound": 0.021595812819036404,
+        "dram_channel": 0.05720927925538224
+      },
+      "ca_packets_issued": 148639,
+      "ca_ops_issued": 172537,
+      "instruction_mix": {
+        "branch": 20007,
+        "scalar_alu": 98625,
+        "scalar_store": 3825,
+        "scalar_load": 16488,
+        "scalar_muldiv": 17118,
+        "vreg_load": 1350,
+        "convert": 5956,
+        "vector_lane": 6346,
+        "vreg_store": 1024,
+        "sdma_load": 6,
+        "weight_load": 128,
+        "gemm": 128,
+        "move": 768,
+        "sdma_store": 768
+      },
+      "instruction_mix_by_unit": {
+        "scalar": 121699,
+        "scalar_mem": 20313,
+        "branch": 20007,
+        "vector": 7114,
+        "vector_mem": 2374,
+        "systolic": 256,
+        "sdma": 774,
+        "other": 0
+      },
+      "icache_fills": 2675,
+      "dram_bytes": 212224,
+      "array_mac_ops": 131072,
+      "dyn_packets_non_nop": 148639,
+      "functional_packets_by_function": {
+        "atalla_stage_row": 90450,
+        "conv_kernel": 42040,
+        "atalla_write_value": 29952,
+        "atalla_extract_row": 11520,
+        "atalla_compute_tile": 11120
+      }
+    },
+    {
+      "node": "relu_2",
+      "op": "relu",
+      "backend": "atalla-inference-elf",
+      "shape": [
+        1,
+        12,
+        8,
+        8
+      ],
+      "elems": 768,
+      "cos_sim": 0.9999915765989351,
+      "rel_l2": 0.004118821591363704,
+      "rel_max": 0.007692307692307693,
+      "max_abs_error": 0.0078125,
+      "sched_packets": null,
+      "dyn_packets": 11844,
+      "retired_instructions": 4036,
+      "static_fill": null,
+      "bytes_loaded": 24576,
+      "bytes_written": 24576,
+      "bytes_loaded_sp0": 24576,
+      "bytes_loaded_sp1": 0,
+      "bytes_stored_sp0": 24576,
+      "bytes_stored_sp1": 0,
+      "flops": 26013,
+      "flops_matmul": 0,
+      "flops_vector": 24960,
+      "flops_scalar": 1053,
+      "arithmetic_intensity": 0.52923583984375,
+      "map_kind": null,
+      "dyn_retired_branch_control": 861,
+      "dyn_retired_sdma": 24,
+      "dyn_retired_scalar_mem": 94,
+      "dyn_retired_scalar_alu": 1101,
+      "dyn_retired_vector_mem": 780,
+      "dyn_retired_vector_alu": 780,
+      "dyn_retired_gemm_systolic": 0,
+      "dyn_retired_move_convert": 396,
+      "call_index": 7,
+      "abi_symbol": "relu_kernel",
+      "library_source": "relu.c",
+      "input_shapes": [
+        [
+          1,
+          12,
+          8,
+          8
+        ]
+      ],
+      "accuracy_source": "sb_cycle_report.json",
+      "passed": true,
+      "mean_abs_error": 0.000775470087925593,
+      "accuracy_cycle_accurate": {
+        "node": "relu_2",
+        "operation": "relu",
+        "passed": true,
+        "cosine_similarity": 0.9999915765989351,
+        "max_abs": 0.0078125,
+        "mean_abs": 0.000775470087925593,
+        "rel_l2": 0.004118821591363704,
+        "rel_max": 0.007692307692307693,
+        "elems": 768,
+        "finite": true
+      },
+      "accuracy_functional": {
+        "node": "relu_2",
+        "operation": "relu",
+        "passed": true,
+        "cosine_similarity": 0.9999915765989351,
+        "max_abs": 0.0078125,
+        "mean_abs": 0.000775470087925593,
+        "rel_l2": 0.004118821591363704,
+        "rel_max": 0.007692307692307693,
+        "elems": 768,
+        "finite": true,
+        "bit_exact_vs_cycle_accurate": true
+      },
+      "bit_exact_functional_vs_cycle": true,
+      "cycles": 24705,
+      "cycle_share": 0.0032337149304564766,
+      "cycle_breakdown": {
+        "frontend:refill": 9512,
+        "stall:hazard:sdma": 7706,
+        "issue": 3576,
+        "stall:hazard:scalar_alu": 1142,
+        "stall:regfile": 852,
+        "stall:hazard:branch": 804,
+        "frontend:icache": 440,
+        "stall:hazard:vector_lane": 383,
+        "stall:hazard:scalar_load": 254,
+        "stall:hazard:scalar_muldiv": 24,
+        "stall:ex4": 12
+      },
+      "cycle_shares": {
+        "issue": 0.14474802671523984,
+        "frontend_icache_miss": 0.017810159886662617,
+        "frontend_refill_after_flush": 0.38502327464076097,
+        "stall_register_hazard": 0.4174458611617082,
+        "stall_other": 0.034972677595628415,
+        "halt_drain": 0.0,
+        "stall_hazard_waiting_on": {
+          "sdma": 0.31192066383323214,
+          "scalar_alu": 0.0462254604331107,
+          "branch": 0.03254401942926533,
+          "vector_lane": 0.015502934628617689,
+          "scalar_load": 0.010281319570937057,
+          "scalar_muldiv": 0.0009714632665452338
+        }
+      },
+      "cycles_by_function": {
+        "relu_kernel": 24687,
+        "run_graph": 16,
+        "(boot stub)": 2
+      },
+      "unit_busy_cycles": {
+        "sdma0": 7801,
+        "dram_channel": 6520,
+        "vlsu0": 3168,
+        "lanes": 1560,
+        "ex2": 396,
+        "dcache": 314,
+        "lsu": 279,
+        "ex4": 92
+      },
+      "unit_utilisation": {
+        "systolic_array": 0.0,
+        "gsau": 0.0,
+        "vector_lanes": 0.06314511232544019,
+        "vector_load_store": {
+          "vlsu0": 0.12823315118397086
+        },
+        "transpose": 0.0,
+        "scalar_execute": {
+          "ex2": 0.016029143897996357,
+          "ex4": 0.0037239425217567295
+        },
+        "scalar_lsu": 0.011293260473588343,
+        "dcache": 0.012709977737300142,
+        "sdma": {
+          "sdma0": 0.31576603926330704
+        },
+        "sdma_any_upper_bound": 0.31576603926330704,
+        "dram_channel": 0.26391418741145517
+      },
+      "ca_packets_issued": 3576,
+      "ca_ops_issued": 4036,
+      "instruction_mix": {
+        "branch": 861,
+        "scalar_alu": 1061,
+        "scalar_store": 4,
+        "scalar_load": 90,
+        "scalar_muldiv": 40,
+        "vreg_load": 396,
+        "convert": 396,
+        "vector_lane": 780,
+        "vreg_store": 384,
+        "sdma_load": 12,
+        "sdma_store": 12
+      },
+      "instruction_mix_by_unit": {
+        "scalar": 1497,
+        "scalar_mem": 94,
+        "branch": 861,
+        "vector": 780,
+        "vector_mem": 780,
+        "systolic": 0,
+        "sdma": 24,
+        "other": 0
+      },
+      "icache_fills": 43,
+      "dram_bytes": 52160,
+      "array_mac_ops": 0,
+      "dyn_packets_non_nop": 3576,
+      "functional_packets_by_function": {
+        "relu_kernel": 11844
+      }
+    },
+    {
+      "node": "conv2d_3",
+      "op": "conv2d",
+      "backend": "atalla-inference-elf",
+      "shape": [
+        1,
+        8,
+        8,
+        8
+      ],
+      "elems": 512,
+      "cos_sim": 0.9999856734159012,
+      "rel_l2": 0.005366795413864544,
+      "rel_max": 0.009852216748768473,
+      "max_abs_error": 0.03125,
+      "sched_packets": null,
+      "dyn_packets": 262636,
+      "retired_instructions": 252001,
+      "static_fill": null,
+      "bytes_loaded": 16512,
+      "bytes_written": 1024,
+      "bytes_loaded_sp0": 0,
+      "bytes_loaded_sp1": 0,
+      "bytes_stored_sp0": 0,
+      "bytes_stored_sp1": 0,
+      "flops": 1030151,
+      "flops_matmul": 524288,
+      "flops_vector": 334400,
+      "flops_scalar": 171463,
+      "arithmetic_intensity": 58.744924726277375,
+      "map_kind": null,
+      "dyn_retired_branch_control": 30971,
+      "dyn_retired_sdma": 522,
+      "dyn_retired_scalar_mem": 24597,
+      "dyn_retired_scalar_alu": 172003,
+      "dyn_retired_vector_mem": 2634,
+      "dyn_retired_vector_alu": 10450,
+      "dyn_retired_gemm_systolic": 512,
+      "dyn_retired_move_convert": 10312,
+      "call_index": 8,
+      "abi_symbol": "conv_kernel",
+      "library_source": "conv_2d_nchw_fchw.c",
+      "input_shapes": [
+        [
+          1,
+          12,
+          8,
+          8
+        ],
+        [
+          8,
+          12,
+          3,
+          3
+        ],
+        [
+          8
+        ]
+      ],
+      "accuracy_source": "sb_cycle_report.json",
+      "passed": true,
+      "mean_abs_error": 0.0025812629610300064,
+      "accuracy_cycle_accurate": {
+        "node": "conv2d_3",
+        "operation": "conv2d",
+        "passed": true,
+        "cosine_similarity": 0.9999856734159012,
+        "max_abs": 0.03125,
+        "mean_abs": 0.0025812629610300064,
+        "rel_l2": 0.005366795413864544,
+        "rel_max": 0.009852216748768473,
+        "elems": 512,
+        "finite": true
+      },
+      "accuracy_functional": {
+        "node": "conv2d_3",
+        "operation": "conv2d",
+        "passed": true,
+        "cosine_similarity": 0.9999856734159012,
+        "max_abs": 0.03125,
+        "mean_abs": 0.0025812629610300064,
+        "rel_l2": 0.005366795413864544,
+        "rel_max": 0.009852216748768473,
+        "elems": 512,
+        "finite": true,
+        "bit_exact_vs_cycle_accurate": true
+      },
+      "bit_exact_functional_vs_cycle": true,
+      "cycles": 649529,
+      "cycle_share": 0.08501888787955737,
+      "cycle_breakdown": {
+        "issue": 216719,
+        "stall:hazard:scalar_alu": 189157,
+        "frontend:refill": 87764,
+        "stall:hazard:scalar_load": 51522,
+        "frontend:icache": 29548,
+        "stall:hazard:move": 16570,
+        "stall:hazard:scalar_muldiv": 16496,
+        "stall:regfile": 12489,
+        "stall:hazard:sdma": 10296,
+        "stall:hazard:branch": 10009,
+        "stall:scpad_order": 3072,
+        "stall:ex4": 2060,
+        "stall:hazard:vreg_load": 1460,
+        "stall:ex1": 1269,
+        "stall:hazard:vector_lane": 950,
+        "stall:ex2": 126,
+        "stall:ex5": 22
+      },
+      "cycle_shares": {
+        "issue": 0.3336556181479195,
+        "frontend_icache_miss": 0.045491425325120204,
+        "frontend_refill_after_flush": 0.13511944809238693,
+        "stall_register_hazard": 0.45642303884814994,
+        "stall_other": 0.029310469586423395,
+        "halt_drain": 0.0,
+        "stall_hazard_waiting_on": {
+          "scalar_alu": 0.2912217930223285,
+          "scalar_load": 0.07932209339382845,
+          "move": 0.025510793205538167,
+          "scalar_muldiv": 0.025396864497197198,
+          "sdma": 0.015851486230791852,
+          "branch": 0.015409627591685668,
+          "vreg_load": 0.0022477826240244855,
+          "vector_lane": 0.0014625982827556584
+        }
+      },
+      "cycles_by_function": {
+        "atalla_stage_row": 449778,
+        "conv_kernel": 84597,
+        "atalla_write_value": 45256,
+        "atalla_extract_row": 37780,
+        "atalla_compute_tile": 32088,
+        "run_graph": 25,
+        "flatten_kernel": 4,
+        "matmul_kernel": 1
+      },
+      "unit_busy_cycles": {
+        "lsu": 91603,
+        "dcache": 87769,
+        "ex4": 41600,
+        "dram_channel": 31697,
+        "lanes": 20900,
+        "ex2": 11516,
+        "gsau": 9984,
+        "array": 8192,
+        "sdma3": 5656,
+        "vlsu3": 4112,
+        "vlsu0": 4096,
+        "sdma2": 3078,
+        "vlsu1": 2560,
+        "vlsu2": 2112
+      },
+      "unit_utilisation": {
+        "systolic_array": 0.012612215928773002,
+        "gsau": 0.015371138163192098,
+        "vector_lanes": 0.032177162220624486,
+        "vector_load_store": {
+          "vlsu0": 0.006306107964386501,
+          "vlsu1": 0.003941317477741564,
+          "vlsu2": 0.00325158691913679,
+          "vlsu3": 0.006330741198622387
+        },
+        "transpose": 0.0,
+        "scalar_execute": {
+          "ex2": 0.017729770341278064,
+          "ex4": 0.0640464090133004
+        },
+        "scalar_lsu": 0.14102988473185954,
+        "dcache": 0.13512714597808567,
+        "sdma": {
+          "sdma2": 0.004738818436128333,
+          "sdma3": 0.008707848302385267
+        },
+        "sdma_any_upper_bound": 0.0134466667385136,
+        "dram_channel": 0.048799976598427476
+      },
+      "ca_packets_issued": 216719,
+      "ca_ops_issued": 252001,
+      "instruction_mix": {
+        "branch": 30971,
+        "scalar_alu": 151177,
+        "scalar_store": 3337,
+        "scalar_load": 21260,
+        "scalar_muldiv": 20826,
+        "vreg_load": 1610,
+        "convert": 9800,
+        "vector_lane": 10450,
+        "vreg_store": 1024,
+        "sdma_load": 10,
+        "weight_load": 256,
+        "gemm": 256,
+        "move": 512,
+        "sdma_store": 512
+      },
+      "instruction_mix_by_unit": {
+        "scalar": 181803,
+        "scalar_mem": 24597,
+        "branch": 30971,
+        "vector": 10962,
+        "vector_mem": 2634,
+        "systolic": 512,
+        "sdma": 522,
+        "other": 0
+      },
+      "icache_fills": 2765,
+      "dram_bytes": 253568,
+      "array_mac_ops": 262144,
+      "dyn_packets_non_nop": 216719,
+      "functional_packets_by_function": {
+        "atalla_stage_row": 180964,
+        "conv_kernel": 30272,
+        "atalla_compute_tile": 21448,
+        "atalla_write_value": 19968,
+        "atalla_extract_row": 9984
+      }
+    },
+    {
+      "node": "relu_3",
+      "op": "relu",
+      "backend": "atalla-inference-elf",
+      "shape": [
+        1,
+        8,
+        8,
+        8
+      ],
+      "elems": 512,
+      "cos_sim": 0.9999850007084287,
+      "rel_l2": 0.00550530747907594,
+      "rel_max": 0.009852216748768473,
+      "max_abs_error": 0.03125,
+      "sched_packets": null,
+      "dyn_packets": 7944,
+      "retired_instructions": 2736,
+      "static_fill": null,
+      "bytes_loaded": 16384,
+      "bytes_written": 16384,
+      "bytes_loaded_sp0": 16384,
+      "bytes_loaded_sp1": 0,
+      "bytes_stored_sp0": 16384,
+      "bytes_stored_sp1": 0,
+      "flops": 17365,
+      "flops_matmul": 0,
+      "flops_vector": 16640,
+      "flops_scalar": 725,
+      "arithmetic_intensity": 0.529937744140625,
+      "map_kind": null,
+      "dyn_retired_branch_control": 585,
+      "dyn_retired_sdma": 16,
+      "dyn_retired_scalar_mem": 74,
+      "dyn_retired_scalar_alu": 757,
+      "dyn_retired_vector_mem": 520,
+      "dyn_retired_vector_alu": 520,
+      "dyn_retired_gemm_systolic": 0,
+      "dyn_retired_move_convert": 264,
+      "call_index": 9,
+      "abi_symbol": "relu_kernel",
+      "library_source": "relu.c",
+      "input_shapes": [
+        [
+          1,
+          8,
+          8,
+          8
+        ]
+      ],
+      "accuracy_source": "sb_cycle_report.json",
+      "passed": true,
+      "mean_abs_error": 0.0019289776682853699,
+      "accuracy_cycle_accurate": {
+        "node": "relu_3",
+        "operation": "relu",
+        "passed": true,
+        "cosine_similarity": 0.9999850007084287,
+        "max_abs": 0.03125,
+        "mean_abs": 0.0019289776682853699,
+        "rel_l2": 0.00550530747907594,
+        "rel_max": 0.009852216748768473,
+        "elems": 512,
+        "finite": true
+      },
+      "accuracy_functional": {
+        "node": "relu_3",
+        "operation": "relu",
+        "passed": true,
+        "cosine_similarity": 0.9999850007084287,
+        "max_abs": 0.03125,
+        "mean_abs": 0.0019289776682853699,
+        "rel_l2": 0.00550530747907594,
+        "rel_max": 0.009852216748768473,
+        "elems": 512,
+        "finite": true,
+        "bit_exact_vs_cycle_accurate": true
+      },
+      "bit_exact_functional_vs_cycle": true,
+      "cycles": 16725,
+      "cycle_share": 0.0021891877033752105,
+      "cycle_breakdown": {
+        "frontend:refill": 6352,
+        "stall:hazard:sdma": 5134,
+        "issue": 2424,
+        "stall:hazard:scalar_alu": 766,
+        "stall:regfile": 572,
+        "stall:hazard:branch": 540,
+        "frontend:icache": 442,
+        "stall:hazard:vector_lane": 255,
+        "stall:hazard:scalar_load": 208,
+        "stall:hazard:scalar_muldiv": 24,
+        "stall:ex4": 8
+      },
+      "cycle_shares": {
+        "issue": 0.14493273542600896,
+        "frontend_icache_miss": 0.026427503736920776,
+        "frontend_refill_after_flush": 0.3797907324364723,
+        "stall_register_hazard": 0.41417040358744395,
+        "stall_other": 0.03467862481315396,
+        "halt_drain": 0.0,
+        "stall_hazard_waiting_on": {
+          "sdma": 0.30696562032884905,
+          "scalar_alu": 0.04579970104633782,
+          "branch": 0.03228699551569507,
+          "vector_lane": 0.015246636771300448,
+          "scalar_load": 0.012436472346786248,
+          "scalar_muldiv": 0.0014349775784753362
+        }
+      },
+      "cycles_by_function": {
+        "relu_kernel": 16707,
+        "run_graph": 16,
+        "(boot stub)": 2
+      },
+      "unit_busy_cycles": {
+        "sdma0": 5201,
+        "dram_channel": 4472,
+        "vlsu0": 2112,
+        "lanes": 1040,
+        "dcache": 274,
+        "ex2": 264,
+        "lsu": 238,
+        "ex4": 72
+      },
+      "unit_utilisation": {
+        "systolic_array": 0.0,
+        "gsau": 0.0,
+        "vector_lanes": 0.06218236173393124,
+        "vector_load_store": {
+          "vlsu0": 0.1262780269058296
+        },
+        "transpose": 0.0,
+        "scalar_execute": {
+          "ex2": 0.0157847533632287,
+          "ex4": 0.004304932735426009
+        },
+        "scalar_lsu": 0.014230194319880419,
+        "dcache": 0.016382660687593423,
+        "sdma": {
+          "sdma0": 0.3109715994020927
+        },
+        "sdma_any_upper_bound": 0.3109715994020927,
+        "dram_channel": 0.2673841554559043
+      },
+      "ca_packets_issued": 2424,
+      "ca_ops_issued": 2736,
+      "instruction_mix": {
+        "branch": 585,
+        "scalar_alu": 725,
+        "scalar_store": 4,
+        "scalar_load": 70,
+        "scalar_muldiv": 32,
+        "vreg_load": 264,
+        "convert": 264,
+        "vector_lane": 520,
+        "vreg_store": 256,
+        "sdma_load": 8,
+        "sdma_store": 8
+      },
+      "instruction_mix_by_unit": {
+        "scalar": 1021,
+        "scalar_mem": 74,
+        "branch": 585,
+        "vector": 520,
+        "vector_mem": 520,
+        "systolic": 0,
+        "sdma": 16,
+        "other": 0
+      },
+      "icache_fills": 43,
+      "dram_bytes": 35776,
+      "array_mac_ops": 0,
+      "dyn_packets_non_nop": 2424,
+      "functional_packets_by_function": {
+        "relu_kernel": 7944
+      }
+    },
+    {
+      "node": "conv2d_4",
+      "op": "conv2d",
+      "backend": "atalla-inference-elf",
+      "shape": [
+        1,
+        8,
+        8,
+        8
+      ],
+      "elems": 512,
+      "cos_sim": 0.9999572293795523,
+      "rel_l2": 0.009251035597678816,
+      "rel_max": 0.013888888888888888,
+      "max_abs_error": 0.03125,
+      "sched_packets": null,
+      "dyn_packets": 206384,
+      "retired_instructions": 196933,
+      "static_fill": null,
+      "bytes_loaded": 12416,
+      "bytes_written": 1024,
+      "bytes_loaded_sp0": 0,
+      "bytes_loaded_sp1": 0,
+      "bytes_stored_sp0": 0,
+      "bytes_stored_sp1": 0,
+      "flops": 785703,
+      "flops_matmul": 393216,
+      "flops_vector": 260544,
+      "flops_scalar": 131943,
+      "arithmetic_intensity": 58.46004464285714,
+      "map_kind": null,
+      "dyn_retired_branch_control": 24977,
+      "dyn_retired_sdma": 520,
+      "dyn_retired_scalar_mem": 20051,
+      "dyn_retired_scalar_alu": 132477,
+      "dyn_retired_vector_mem": 2248,
+      "dyn_retired_vector_alu": 8142,
+      "dyn_retired_gemm_systolic": 384,
+      "dyn_retired_move_convert": 8134,
+      "call_index": 10,
+      "abi_symbol": "conv_kernel",
+      "library_source": "conv_2d_nchw_fchw.c",
+      "input_shapes": [
+        [
+          1,
+          8,
+          8,
+          8
+        ],
+        [
+          8,
+          8,
+          3,
+          3
+        ],
+        [
+          8
+        ]
+      ],
+      "accuracy_source": "sb_cycle_report.json",
+      "passed": false,
+      "mean_abs_error": 0.004603475332260132,
+      "accuracy_cycle_accurate": {
+        "node": "conv2d_4",
+        "operation": "conv2d",
+        "passed": false,
+        "cosine_similarity": 0.9999572293795523,
+        "max_abs": 0.03125,
+        "mean_abs": 0.004603475332260132,
+        "rel_l2": 0.009251035597678816,
+        "rel_max": 0.013888888888888888,
+        "elems": 512,
+        "finite": true
+      },
+      "accuracy_functional": {
+        "node": "conv2d_4",
+        "operation": "conv2d",
+        "passed": false,
+        "cosine_similarity": 0.9999572293795523,
+        "max_abs": 0.03125,
+        "mean_abs": 0.004603475332260132,
+        "rel_l2": 0.009251035597678816,
+        "rel_max": 0.013888888888888888,
+        "elems": 512,
+        "finite": true,
+        "bit_exact_vs_cycle_accurate": true
+      },
+      "bit_exact_functional_vs_cycle": true,
+      "cycles": 514966,
+      "cycle_share": 0.06740551478961546,
+      "cycle_breakdown": {
+        "issue": 169363,
+        "stall:hazard:scalar_alu": 143977,
+        "frontend:refill": 69740,
+        "stall:hazard:scalar_load": 39208,
+        "frontend:icache": 28991,
+        "stall:hazard:scalar_muldiv": 13478,
+        "stall:hazard:move": 12474,
+        "stall:regfile": 11107,
+        "stall:hazard:sdma": 9524,
+        "stall:hazard:branch": 8538,
+        "stall:scpad_order": 3072,
+        "stall:ex4": 2054,
+        "stall:ex1": 1205,
+        "stall:hazard:vreg_load": 1204,
+        "stall:hazard:vector_lane": 886,
+        "stall:ex2": 126,
+        "stall:ex5": 19
+      },
+      "cycle_shares": {
+        "issue": 0.32888190676666035,
+        "frontend_icache_miss": 0.05629692057339708,
+        "frontend_refill_after_flush": 0.1354264165012836,
+        "stall_register_hazard": 0.44525075441873835,
+        "stall_other": 0.034144001739920694,
+        "halt_drain": 0.0,
+        "stall_hazard_waiting_on": {
+          "scalar_alu": 0.2795854483596975,
+          "scalar_load": 0.07613706535965481,
+          "scalar_muldiv": 0.02617260168632492,
+          "move": 0.024222958408904666,
+          "sdma": 0.01849442487465192,
+          "branch": 0.016579735361169474,
+          "vreg_load": 0.0023380184322848497,
+          "vector_lane": 0.001720501936050147
+        }
+      },
+      "cycles_by_function": {
+        "atalla_stage_row": 324513,
+        "conv_kernel": 82801,
+        "atalla_write_value": 45256,
+        "atalla_extract_row": 37778,
+        "atalla_compute_tile": 24588,
+        "run_graph": 25,
+        "flatten_kernel": 4,
+        "matmul_kernel": 1
+      },
+      "unit_busy_cycles": {
+        "lsu": 74245,
+        "dcache": 70807,
+        "ex4": 33604,
+        "dram_channel": 28890,
+        "lanes": 16284,
+        "ex2": 9074,
+        "gsau": 7488,
+        "array": 6144,
+        "sdma3": 5656,
+        "vlsu3": 4112,
+        "vlsu0": 3072,
+        "sdma2": 2312,
+        "vlsu1": 2048,
+        "vlsu2": 1584
+      },
+      "unit_utilisation": {
+        "systolic_array": 0.011930884757440297,
+        "gsau": 0.014540765798130363,
+        "vector_lanes": 0.03162150510907516,
+        "vector_load_store": {
+          "vlsu0": 0.005965442378720149,
+          "vlsu1": 0.003976961585813433,
+          "vlsu2": 0.0030759312265275767,
+          "vlsu3": 0.007984993184016033
+        },
+        "transpose": 0.0,
+        "scalar_execute": {
+          "ex2": 0.017620580776206585,
+          "ex4": 0.06525479352034892
+        },
+        "scalar_lsu": 0.14417456686460853,
+        "dcache": 0.1374983979524862,
+        "sdma": {
+          "sdma2": 0.0044896167902346955,
+          "sdma3": 0.01098324937957069
+        },
+        "sdma_any_upper_bound": 0.015472866169805385,
+        "dram_channel": 0.05610079112019046
+      },
+      "ca_packets_issued": 169363,
+      "ca_ops_issued": 196933,
+      "instruction_mix": {
+        "branch": 24977,
+        "scalar_alu": 115653,
+        "scalar_store": 3069,
+        "scalar_load": 16982,
+        "scalar_muldiv": 16824,
+        "vreg_load": 1352,
+        "convert": 7622,
+        "vector_lane": 8142,
+        "vreg_store": 896,
+        "sdma_load": 8,
+        "weight_load": 192,
+        "gemm": 192,
+        "move": 512,
+        "sdma_store": 512
+      },
+      "instruction_mix_by_unit": {
+        "scalar": 140099,
+        "scalar_mem": 20051,
+        "branch": 24977,
+        "vector": 8654,
+        "vector_mem": 2248,
+        "systolic": 384,
+        "sdma": 520,
+        "other": 0
+      },
+      "icache_fills": 2713,
+      "dram_bytes": 231112,
+      "array_mac_ops": 196608,
+      "dyn_packets_non_nop": 169363,
+      "functional_packets_by_function": {
+        "atalla_stage_row": 130520,
+        "conv_kernel": 29628,
+        "atalla_write_value": 19968,
+        "atalla_compute_tile": 16284,
+        "atalla_extract_row": 9984
+      }
+    },
+    {
+      "node": "relu_4",
+      "op": "relu",
+      "backend": "atalla-inference-elf",
+      "shape": [
+        1,
+        8,
+        8,
+        8
+      ],
+      "elems": 512,
+      "cos_sim": 0.9999476159670233,
+      "rel_l2": 0.010765782390453353,
+      "rel_max": 0.012264784946236559,
+      "max_abs_error": 0.017822265625,
+      "sched_packets": null,
+      "dyn_packets": 7944,
+      "retired_instructions": 2736,
+      "static_fill": null,
+      "bytes_loaded": 16384,
+      "bytes_written": 16384,
+      "bytes_loaded_sp0": 16384,
+      "bytes_loaded_sp1": 0,
+      "bytes_stored_sp0": 16384,
+      "bytes_stored_sp1": 0,
+      "flops": 17365,
+      "flops_matmul": 0,
+      "flops_vector": 16640,
+      "flops_scalar": 725,
+      "arithmetic_intensity": 0.529937744140625,
+      "map_kind": null,
+      "dyn_retired_branch_control": 585,
+      "dyn_retired_sdma": 16,
+      "dyn_retired_scalar_mem": 74,
+      "dyn_retired_scalar_alu": 757,
+      "dyn_retired_vector_mem": 520,
+      "dyn_retired_vector_alu": 520,
+      "dyn_retired_gemm_systolic": 0,
+      "dyn_retired_move_convert": 264,
+      "call_index": 11,
+      "abi_symbol": "relu_kernel",
+      "library_source": "relu.c",
+      "input_shapes": [
+        [
+          1,
+          8,
+          8,
+          8
+        ]
+      ],
+      "accuracy_source": "sb_cycle_report.json",
+      "passed": false,
+      "mean_abs_error": 0.0009875297546386719,
+      "accuracy_cycle_accurate": {
+        "node": "relu_4",
+        "operation": "relu",
+        "passed": false,
+        "cosine_similarity": 0.9999476159670233,
+        "max_abs": 0.017822265625,
+        "mean_abs": 0.0009875297546386719,
+        "rel_l2": 0.010765782390453353,
+        "rel_max": 0.012264784946236559,
+        "elems": 512,
+        "finite": true
+      },
+      "accuracy_functional": {
+        "node": "relu_4",
+        "operation": "relu",
+        "passed": false,
+        "cosine_similarity": 0.9999476159670233,
+        "max_abs": 0.017822265625,
+        "mean_abs": 0.0009875297546386719,
+        "rel_l2": 0.010765782390453353,
+        "rel_max": 0.012264784946236559,
+        "elems": 512,
+        "finite": true,
+        "bit_exact_vs_cycle_accurate": true
+      },
+      "bit_exact_functional_vs_cycle": true,
+      "cycles": 16733,
+      "cycle_share": 0.0021902348484650162,
+      "cycle_breakdown": {
+        "frontend:refill": 6352,
+        "stall:hazard:sdma": 5134,
+        "issue": 2424,
+        "stall:hazard:scalar_alu": 769,
+        "stall:regfile": 572,
+        "stall:hazard:branch": 538,
+        "frontend:icache": 447,
+        "stall:hazard:vector_lane": 255,
+        "stall:hazard:scalar_load": 210,
+        "stall:hazard:scalar_muldiv": 24,
+        "stall:ex4": 8
+      },
+      "cycle_shares": {
+        "issue": 0.14486344349489033,
+        "frontend_icache_miss": 0.02671367955536963,
+        "frontend_refill_after_flush": 0.3796091555608678,
+        "stall_register_hazard": 0.4141516763282137,
+        "stall_other": 0.03466204506065858,
+        "halt_drain": 0.0,
+        "stall_hazard_waiting_on": {
+          "sdma": 0.3068188609334847,
+          "scalar_alu": 0.04595709077870077,
+          "branch": 0.03215203490109365,
+          "vector_lane": 0.015239347397358513,
+          "scalar_load": 0.012550050797824657,
+          "scalar_muldiv": 0.0014342915197513896
+        }
+      },
+      "cycles_by_function": {
+        "relu_kernel": 16715,
+        "run_graph": 16,
+        "(boot stub)": 2
+      },
+      "unit_busy_cycles": {
+        "sdma0": 5201,
+        "dram_channel": 4469,
+        "vlsu0": 2112,
+        "lanes": 1040,
+        "ex2": 264,
+        "dcache": 248,
+        "lsu": 233,
+        "ex4": 72
+      },
+      "unit_utilisation": {
+        "systolic_array": 0.0,
+        "gsau": 0.0,
+        "vector_lanes": 0.06215263252256021,
+        "vector_load_store": {
+          "vlsu0": 0.12621765373812227
+        },
+        "transpose": 0.0,
+        "scalar_execute": {
+          "ex2": 0.015777206717265284,
+          "ex4": 0.004302874559254168
+        },
+        "scalar_lsu": 0.013924580170919739,
+        "dcache": 0.014821012370764358,
+        "sdma": {
+          "sdma0": 0.3108229247594574
+        },
+        "sdma_any_upper_bound": 0.3108229247594574,
+        "dram_channel": 0.26707703340704
+      },
+      "ca_packets_issued": 2424,
+      "ca_ops_issued": 2736,
+      "instruction_mix": {
+        "branch": 585,
+        "scalar_alu": 725,
+        "scalar_store": 4,
+        "scalar_load": 70,
+        "scalar_muldiv": 32,
+        "vreg_load": 264,
+        "convert": 264,
+        "vector_lane": 520,
+        "vreg_store": 256,
+        "sdma_load": 8,
+        "sdma_store": 8
+      },
+      "instruction_mix_by_unit": {
+        "scalar": 1021,
+        "scalar_mem": 74,
+        "branch": 585,
+        "vector": 520,
+        "vector_mem": 520,
+        "systolic": 0,
+        "sdma": 16,
+        "other": 0
+      },
+      "icache_fills": 43,
+      "dram_bytes": 35744,
+      "array_mac_ops": 0,
+      "dyn_packets_non_nop": 2424,
+      "functional_packets_by_function": {
+        "relu_kernel": 7944
+      }
+    },
+    {
+      "node": "pool_2",
+      "op": "max_pool2d",
+      "backend": "atalla-inference-elf",
+      "shape": [
+        1,
+        8,
+        4,
+        4
+      ],
+      "elems": 128,
+      "cos_sim": 0.9999411833916507,
+      "rel_l2": 0.0112739538105484,
+      "rel_max": 0.012264784946236559,
+      "max_abs_error": 0.017822265625,
+      "sched_packets": null,
+      "dyn_packets": 65043,
+      "retired_instructions": 62282,
+      "static_fill": null,
+      "bytes_loaded": 0,
+      "bytes_written": 256,
+      "bytes_loaded_sp0": 0,
+      "bytes_loaded_sp1": 0,
+      "bytes_stored_sp0": 0,
+      "bytes_stored_sp1": 0,
+      "flops": 50197,
+      "flops_matmul": 0,
+      "flops_vector": 8192,
+      "flops_scalar": 42005,
+      "arithmetic_intensity": 196.08203125,
+      "map_kind": null,
+      "dyn_retired_branch_control": 8761,
+      "dyn_retired_sdma": 128,
+      "dyn_retired_scalar_mem": 7804,
+      "dyn_retired_scalar_alu": 44821,
+      "dyn_retired_vector_mem": 256,
+      "dyn_retired_vector_alu": 256,
+      "dyn_retired_gemm_systolic": 0,
+      "dyn_retired_move_convert": 256,
+      "call_index": 12,
+      "abi_symbol": "maxpool_kernel",
+      "library_source": "pooling_nchw_max.c",
+      "input_shapes": [
+        [
+          1,
+          8,
+          8,
+          8
+        ]
+      ],
+      "accuracy_source": "sb_cycle_report.json",
+      "passed": false,
+      "mean_abs_error": 0.0020341873168945312,
+      "accuracy_cycle_accurate": {
+        "node": "pool_2",
+        "operation": "max_pool2d",
+        "passed": false,
+        "cosine_similarity": 0.9999411833916507,
+        "max_abs": 0.017822265625,
+        "mean_abs": 0.0020341873168945312,
+        "rel_l2": 0.0112739538105484,
+        "rel_max": 0.012264784946236559,
+        "elems": 128,
+        "finite": true
+      },
+      "accuracy_functional": {
+        "node": "pool_2",
+        "operation": "max_pool2d",
+        "passed": false,
+        "cosine_similarity": 0.9999411833916507,
+        "max_abs": 0.017822265625,
+        "mean_abs": 0.0020341873168945312,
+        "rel_l2": 0.0112739538105484,
+        "rel_max": 0.012264784946236559,
+        "elems": 128,
+        "finite": true,
+        "bit_exact_vs_cycle_accurate": true
+      },
+      "bit_exact_functional_vs_cycle": true,
+      "cycles": 196199,
+      "cycle_share": 0.025681102434350546,
+      "cycle_breakdown": {
+        "issue": 53483,
+        "stall:hazard:scalar_alu": 40142,
+        "frontend:icache": 35054,
+        "frontend:refill": 22005,
+        "stall:hazard:scalar_load": 16469,
+        "stall:regfile": 13470,
+        "stall:hazard:scalar_muldiv": 9104,
+        "stall:hazard:branch": 2631,
+        "stall:hazard:sdma": 1536,
+        "stall:ex4": 1534,
+        "stall:scpad_order": 768,
+        "stall:ex5": 3
+      },
+      "cycle_shares": {
+        "issue": 0.2725956809158049,
+        "frontend_icache_miss": 0.17866553856033926,
+        "frontend_refill_after_flush": 0.1121565349466613,
+        "stall_register_hazard": 0.35617918541888594,
+        "stall_other": 0.08040306015830866,
+        "halt_drain": 0.0,
+        "stall_hazard_waiting_on": {
+          "scalar_alu": 0.20459839244848343,
+          "scalar_load": 0.08394028511868053,
+          "scalar_muldiv": 0.04640186749167936,
+          "branch": 0.013409854280602857,
+          "sdma": 0.007828786079439752
+        }
+      },
+      "cycles_by_function": {
+        "maxpool_kernel": 169440,
+        "atalla_write_value": 26499,
+        "flatten_kernel": 256,
+        "run_graph": 3,
+        "relu_kernel": 1
+      },
+      "unit_busy_cycles": {
+        "dram_channel": 29936,
+        "lsu": 21294,
+        "dcache": 21141,
+        "ex4": 17193,
+        "sdma3": 1408,
+        "vlsu3": 1024,
+        "lanes": 512,
+        "ex2": 256
+      },
+      "unit_utilisation": {
+        "systolic_array": 0.0,
+        "gsau": 0.0,
+        "vector_lanes": 0.002609595359813251,
+        "vector_load_store": {
+          "vlsu3": 0.005219190719626502
+        },
+        "transpose": 0.0,
+        "scalar_execute": {
+          "ex2": 0.0013047976799066255,
+          "ex4": 0.08763041605716645
+        },
+        "scalar_lsu": 0.10853266326535813,
+        "dcache": 0.10775284277697644,
+        "sdma": {
+          "sdma3": 0.00717638723948644
+        },
+        "sdma_any_upper_bound": 0.00717638723948644,
+        "dram_channel": 0.15257977869408101
+      },
+      "ca_packets_issued": 53483,
+      "ca_ops_issued": 62282,
+      "instruction_mix": {
+        "branch": 8761,
+        "scalar_alu": 36288,
+        "scalar_store": 912,
+        "scalar_load": 6892,
+        "scalar_muldiv": 8533,
+        "vreg_load": 128,
+        "convert": 256,
+        "vector_lane": 256,
+        "vreg_store": 128,
+        "sdma_store": 128
+      },
+      "instruction_mix_by_unit": {
+        "scalar": 45077,
+        "scalar_mem": 7804,
+        "branch": 8761,
+        "vector": 256,
+        "vector_mem": 256,
+        "systolic": 0,
+        "sdma": 128,
+        "other": 0
+      },
+      "icache_fills": 3661,
+      "dram_bytes": 239488,
+      "array_mac_ops": 0,
+      "dyn_packets_non_nop": 53483,
+      "functional_packets_by_function": {
+        "maxpool_kernel": 60051,
+        "atalla_write_value": 4992
+      }
+    },
+    {
+      "node": "flatten",
+      "op": "flatten",
+      "backend": "atalla-inference-elf",
+      "shape": [
+        1,
+        128
+      ],
+      "elems": 128,
+      "cos_sim": 0.9999411833916507,
+      "rel_l2": 0.0112739538105484,
+      "rel_max": 0.012264784946236559,
+      "max_abs_error": 0.017822265625,
+      "sched_packets": null,
+      "dyn_packets": 15018,
+      "retired_instructions": 14169,
+      "static_fill": null,
+      "bytes_loaded": 0,
+      "bytes_written": 256,
+      "bytes_loaded_sp0": 0,
+      "bytes_loaded_sp1": 0,
+      "bytes_stored_sp0": 0,
+      "bytes_stored_sp1": 0,
+      "flops": 18106,
+      "flops_matmul": 0,
+      "flops_vector": 8192,
+      "flops_scalar": 9914,
+      "arithmetic_intensity": 70.7265625,
+      "map_kind": null,
+      "dyn_retired_branch_control": 688,
+      "dyn_retired_sdma": 128,
+      "dyn_retired_scalar_mem": 2415,
+      "dyn_retired_scalar_alu": 10170,
+      "dyn_retired_vector_mem": 256,
+      "dyn_retired_vector_alu": 256,
+      "dyn_retired_gemm_systolic": 0,
+      "dyn_retired_move_convert": 256,
+      "call_index": 13,
+      "abi_symbol": "flatten_kernel",
+      "library_source": "layout.c",
+      "input_shapes": [
+        [
+          1,
+          8,
+          4,
+          4
+        ]
+      ],
+      "accuracy_source": "sb_cycle_report.json",
+      "passed": false,
+      "mean_abs_error": 0.0020341873168945312,
+      "accuracy_cycle_accurate": {
+        "node": "flatten",
+        "operation": "flatten",
+        "passed": false,
+        "cosine_similarity": 0.9999411833916507,
+        "max_abs": 0.017822265625,
+        "mean_abs": 0.0020341873168945312,
+        "rel_l2": 0.0112739538105484,
+        "rel_max": 0.012264784946236559,
+        "elems": 128,
+        "finite": true
+      },
+      "accuracy_functional": {
+        "node": "flatten",
+        "operation": "flatten",
+        "passed": false,
+        "cosine_similarity": 0.9999411833916507,
+        "max_abs": 0.017822265625,
+        "mean_abs": 0.0020341873168945312,
+        "rel_l2": 0.0112739538105484,
+        "rel_max": 0.012264784946236559,
+        "elems": 128,
+        "finite": true,
+        "bit_exact_vs_cycle_accurate": true
+      },
+      "bit_exact_functional_vs_cycle": true,
+      "cycles": 38142,
+      "cycle_share": 0.004992526001921511,
+      "cycle_breakdown": {
+        "issue": 11772,
+        "stall:hazard:scalar_alu": 10273,
+        "stall:hazard:scalar_load": 4126,
+        "frontend:refill": 3761,
+        "stall:hazard:scalar_muldiv": 2320,
+        "stall:hazard:sdma": 1792,
+        "stall:regfile": 1692,
+        "stall:scpad_order": 768,
+        "frontend:icache": 532,
+        "stall:ex4": 513,
+        "stall:hazard:branch": 337,
+        "stall:hazard:vector_lane": 128,
+        "stall:ex1": 128
+      },
+      "cycle_shares": {
+        "issue": 0.30863614912694665,
+        "frontend_icache_miss": 0.013947878978553825,
+        "frontend_refill_after_flush": 0.09860521210214462,
+        "stall_register_hazard": 0.4975093073252582,
+        "stall_other": 0.08130145246709664,
+        "halt_drain": 0.0,
+        "stall_hazard_waiting_on": {
+          "scalar_alu": 0.26933564050128467,
+          "scalar_load": 0.10817471553667872,
+          "scalar_muldiv": 0.06082533689895653,
+          "sdma": 0.046982329190918146,
+          "branch": 0.008835404540926014,
+          "vector_lane": 0.0033558806564941536
+        }
+      },
+      "cycles_by_function": {
+        "flatten_kernel": 27254,
+        "atalla_write_value": 10883,
+        "run_graph": 3,
+        "maxpool_kernel": 2
+      },
+      "unit_busy_cycles": {
+        "lsu": 7772,
+        "dcache": 7376,
+        "ex4": 4530,
+        "sdma3": 1408,
+        "vlsu3": 1024,
+        "dram_channel": 833,
+        "lanes": 512,
+        "ex2": 256
+      },
+      "unit_utilisation": {
+        "systolic_array": 0.0,
+        "gsau": 0.0,
+        "vector_lanes": 0.013423522625976615,
+        "vector_load_store": {
+          "vlsu3": 0.02684704525195323
+        },
+        "transpose": 0.0,
+        "scalar_execute": {
+          "ex2": 0.006711761312988307,
+          "ex4": 0.1187667138587384
+        },
+        "scalar_lsu": 0.20376487861150439,
+        "dcache": 0.19338262283047558,
+        "sdma": {
+          "sdma3": 0.03691468722143569
+        },
+        "sdma_any_upper_bound": 0.03691468722143569,
+        "dram_channel": 0.021839442084840857
+      },
+      "ca_packets_issued": 11772,
+      "ca_ops_issued": 14169,
+      "instruction_mix": {
+        "branch": 688,
+        "scalar_alu": 7905,
+        "scalar_store": 394,
+        "scalar_load": 2021,
+        "scalar_muldiv": 2265,
+        "vreg_load": 128,
+        "convert": 256,
+        "vector_lane": 256,
+        "vreg_store": 128,
+        "sdma_store": 128
+      },
+      "instruction_mix_by_unit": {
+        "scalar": 10426,
+        "scalar_mem": 2415,
+        "branch": 688,
+        "vector": 256,
+        "vector_mem": 256,
+        "systolic": 0,
+        "sdma": 128,
+        "other": 0
+      },
+      "icache_fills": 55,
+      "dram_bytes": 6672,
+      "array_mac_ops": 0,
+      "dyn_packets_non_nop": 11772,
+      "functional_packets_by_function": {
+        "flatten_kernel": 10026,
+        "atalla_write_value": 4992
+      }
+    },
+    {
+      "node": "matmul",
+      "op": "matmul",
+      "backend": "atalla-inference-elf",
+      "shape": [
+        1,
+        128
+      ],
+      "elems": 128,
+      "cos_sim": 0.9999541040169747,
+      "rel_l2": 0.012762749161493999,
+      "rel_max": 0.01592356687898089,
+      "max_abs_error": 0.01953125,
+      "sched_packets": null,
+      "dyn_packets": 46493,
+      "retired_instructions": 9078,
+      "static_fill": null,
+      "bytes_loaded": 73728,
+      "bytes_written": 8192,
+      "bytes_loaded_sp0": 65536,
+      "bytes_loaded_sp1": 8192,
+      "bytes_stored_sp0": 0,
+      "bytes_stored_sp1": 8192,
+      "flops": 1067496,
+      "flops_matmul": 1048576,
+      "flops_vector": 16384,
+      "flops_scalar": 2536,
+      "arithmetic_intensity": 13.03095703125,
+      "map_kind": null,
+      "dyn_retired_branch_control": 2208,
+      "dyn_retired_sdma": 40,
+      "dyn_retired_scalar_mem": 110,
+      "dyn_retired_scalar_alu": 2624,
+      "dyn_retired_vector_mem": 2048,
+      "dyn_retired_vector_alu": 512,
+      "dyn_retired_gemm_systolic": 1024,
+      "dyn_retired_move_convert": 512,
+      "call_index": 14,
+      "abi_symbol": "matmul_kernel",
+      "library_source": "gemm.c",
+      "input_shapes": [
+        [
+          1,
+          128
+        ],
+        [
+          128,
+          128
+        ]
+      ],
+      "accuracy_source": "sb_cycle_report.json",
+      "passed": true,
+      "mean_abs_error": 0.005067586898803711,
+      "accuracy_cycle_accurate": {
+        "node": "matmul",
+        "operation": "matmul",
+        "passed": true,
+        "cosine_similarity": 0.9999541040169747,
+        "max_abs": 0.01953125,
+        "mean_abs": 0.005067586898803711,
+        "rel_l2": 0.012762749161493999,
+        "rel_max": 0.01592356687898089,
+        "elems": 128,
+        "finite": true
+      },
+      "accuracy_functional": {
+        "node": "matmul",
+        "operation": "matmul",
+        "passed": true,
+        "cosine_similarity": 0.9999541040169747,
+        "max_abs": 0.01953125,
+        "mean_abs": 0.005067586898803711,
+        "rel_l2": 0.012762749161493999,
+        "rel_max": 0.01592356687898089,
+        "elems": 128,
+        "finite": true,
+        "bit_exact_vs_cycle_accurate": true
+      },
+      "bit_exact_functional_vs_cycle": true,
+      "cycles": 72770,
+      "cycle_share": 0.009525093523145834,
+      "cycle_breakdown": {
+        "frontend:refill": 41224,
+        "stall:hazard:sdma": 14970,
+        "issue": 8505,
+        "stall:hazard:scalar_alu": 2650,
+        "stall:regfile": 2206,
+        "stall:hazard:branch": 2089,
+        "frontend:icache": 963,
+        "stall:hazard:scalar_load": 95,
+        "stall:hazard:scalar_muldiv": 68
+      },
+      "cycle_shares": {
+        "issue": 0.11687508588704136,
+        "frontend_icache_miss": 0.01323347533324172,
+        "frontend_refill_after_flush": 0.5664971829050433,
+        "stall_register_hazard": 0.2730795657551189,
+        "stall_other": 0.03031469011955476,
+        "halt_drain": 0.0,
+        "stall_hazard_waiting_on": {
+          "sdma": 0.20571664147313454,
+          "scalar_alu": 0.03641610553799643,
+          "branch": 0.028706884705235674,
+          "scalar_load": 0.0013054830287206266,
+          "scalar_muldiv": 0.0009344510100316064
+        }
+      },
+      "cycles_by_function": {
+        "matmul_kernel": 72765,
+        "run_graph": 3,
+        "atalla_stage_row": 2
+      },
+      "unit_busy_cycles": {
+        "gsau": 19968,
+        "array": 16384,
+        "sdma0": 12291,
+        "dram_channel": 10976,
+        "vlsu0": 8192,
+        "vlsu1": 4096,
+        "sdma1": 2606,
+        "lanes": 1024,
+        "ex2": 512,
+        "lsu": 389,
+        "dcache": 377,
+        "ex4": 160
+      },
+      "unit_utilisation": {
+        "systolic_array": 0.2251477257111447,
+        "gsau": 0.2743987907104576,
+        "vector_lanes": 0.014071732856946543,
+        "vector_load_store": {
+          "vlsu0": 0.11257386285557235,
+          "vlsu1": 0.05628693142778617
+        },
+        "transpose": 0.0,
+        "scalar_execute": {
+          "ex2": 0.007035866428473272,
+          "ex4": 0.0021987082588978977
+        },
+        "scalar_lsu": 0.005345609454445514,
+        "dcache": 0.005180706335028171,
+        "sdma": {
+          "sdma0": 0.16890202006321287,
+          "sdma1": 0.0358114607667995
+        },
+        "sdma_any_upper_bound": 0.20471348083001237,
+        "dram_channel": 0.15083138656039577
+      },
+      "ca_packets_issued": 8505,
+      "ca_ops_issued": 9078,
+      "instruction_mix": {
+        "branch": 2208,
+        "scalar_alu": 2544,
+        "scalar_store": 11,
+        "scalar_load": 99,
+        "scalar_muldiv": 80,
+        "vreg_load": 1536,
+        "convert": 512,
+        "vector_lane": 512,
+        "vreg_store": 512,
+        "sdma_load": 36,
+        "weight_load": 512,
+        "gemm": 512,
+        "sdma_store": 4
+      },
+      "instruction_mix_by_unit": {
+        "scalar": 3136,
+        "scalar_mem": 110,
+        "branch": 2208,
+        "vector": 512,
+        "vector_mem": 2048,
+        "systolic": 1024,
+        "sdma": 40,
+        "other": 0
+      },
+      "icache_fills": 89,
+      "dram_bytes": 87816,
+      "array_mac_ops": 524288,
+      "dyn_packets_non_nop": 8505,
+      "functional_packets_by_function": {
+        "matmul_kernel": 46493
+      }
+    },
+    {
+      "node": "add",
+      "op": "add",
+      "backend": "atalla-inference-elf",
+      "shape": [
+        1,
+        128
+      ],
+      "elems": 128,
+      "cos_sim": 0.9999606849418315,
+      "rel_l2": 0.011905212447076204,
+      "rel_max": 0.018518518518518517,
+      "max_abs_error": 0.0234375,
+      "sched_packets": null,
+      "dyn_packets": 4659,
+      "retired_instructions": 2238,
+      "static_fill": null,
+      "bytes_loaded": 16384,
+      "bytes_written": 8192,
+      "bytes_loaded_sp0": 8192,
+      "bytes_loaded_sp1": 8192,
+      "bytes_stored_sp0": 8192,
+      "bytes_stored_sp1": 0,
+      "flops": 8998,
+      "flops_matmul": 0,
+      "flops_vector": 8192,
+      "flops_scalar": 806,
+      "arithmetic_intensity": 0.3661295572916667,
+      "map_kind": null,
+      "dyn_retired_branch_control": 429,
+      "dyn_retired_sdma": 12,
+      "dyn_retired_scalar_mem": 67,
+      "dyn_retired_scalar_alu": 834,
+      "dyn_retired_vector_mem": 384,
+      "dyn_retired_vector_alu": 256,
+      "dyn_retired_gemm_systolic": 0,
+      "dyn_retired_move_convert": 256,
+      "call_index": 15,
+      "abi_symbol": "add_kernel",
+      "library_source": "add.c",
+      "input_shapes": [
+        [
+          1,
+          128
+        ],
+        [
+          128
+        ]
+      ],
+      "accuracy_source": "sb_cycle_report.json",
+      "passed": false,
+      "mean_abs_error": 0.005228996276855469,
+      "accuracy_cycle_accurate": {
+        "node": "add",
+        "operation": "add",
+        "passed": false,
+        "cosine_similarity": 0.9999606849418315,
+        "max_abs": 0.0234375,
+        "mean_abs": 0.005228996276855469,
+        "rel_l2": 0.011905212447076204,
+        "rel_max": 0.018518518518518517,
+        "elems": 128,
+        "finite": true
+      },
+      "accuracy_functional": {
+        "node": "add",
+        "operation": "add",
+        "passed": false,
+        "cosine_similarity": 0.9999606849418315,
+        "max_abs": 0.0234375,
+        "mean_abs": 0.005228996276855469,
+        "rel_l2": 0.011905212447076204,
+        "rel_max": 0.018518518518518517,
+        "elems": 128,
+        "finite": true,
+        "bit_exact_vs_cycle_accurate": true
+      },
+      "bit_exact_functional_vs_cycle": true,
+      "cycles": 11398,
+      "cycle_share": 0.0014919199667007862,
+      "cycle_breakdown": {
+        "stall:hazard:sdma": 3808,
+        "frontend:refill": 3389,
+        "issue": 2084,
+        "stall:hazard:scalar_alu": 677,
+        "frontend:icache": 589,
+        "stall:regfile": 268,
+        "stall:hazard:branch": 264,
+        "stall:hazard:vector_lane": 127,
+        "stall:hazard:scalar_load": 104,
+        "stall:hazard:scalar_muldiv": 73,
+        "stall:ex4": 15
+      },
+      "cycle_shares": {
+        "issue": 0.18283909457799613,
+        "frontend_icache_miss": 0.05167573258466398,
+        "frontend_refill_after_flush": 0.2973328654149851,
+        "stall_register_hazard": 0.4433233900684331,
+        "stall_other": 0.02482891735392174,
+        "halt_drain": 0.0,
+        "stall_hazard_waiting_on": {
+          "sdma": 0.3340937006492367,
+          "scalar_alu": 0.059396385330759784,
+          "branch": 0.023161958238287417,
+          "vector_lane": 0.011142305667660992,
+          "scalar_load": 0.009124407790840498,
+          "scalar_muldiv": 0.006404632391647657
+        }
+      },
+      "cycles_by_function": {
+        "add_kernel": 11394,
+        "run_graph": 3,
+        "conv_kernel": 1
+      },
+      "unit_busy_cycles": {
+        "dram_channel": 3310,
+        "sdma0": 2396,
+        "sdma1": 1541,
+        "vlsu0": 1024,
+        "vlsu1": 1024,
+        "ex2": 520,
+        "lanes": 512,
+        "lsu": 213,
+        "dcache": 206,
+        "ex4": 44
+      },
+      "unit_utilisation": {
+        "systolic_array": 0.0,
+        "gsau": 0.0,
+        "vector_lanes": 0.04492016143183015,
+        "vector_load_store": {
+          "vlsu0": 0.0898403228636603,
+          "vlsu1": 0.0898403228636603
+        },
+        "transpose": 0.0,
+        "scalar_execute": {
+          "ex2": 0.04562203895420249,
+          "ex4": 0.003860326373047903
+        },
+        "scalar_lsu": 0.018687489033163713,
+        "dcache": 0.01807334620108791,
+        "sdma": {
+          "sdma0": 0.21021231795051765,
+          "sdma1": 0.13519915774697316
+        },
+        "sdma_any_upper_bound": 0.3454114756974908,
+        "dram_channel": 0.2904018248815582
+      },
+      "ca_packets_issued": 2084,
+      "ca_ops_issued": 2238,
+      "instruction_mix": {
+        "branch": 429,
+        "scalar_alu": 808,
+        "scalar_store": 7,
+        "scalar_load": 60,
+        "scalar_muldiv": 26,
+        "vreg_load": 256,
+        "convert": 256,
+        "vector_lane": 256,
+        "vreg_store": 128,
+        "sdma_load": 8,
+        "sdma_store": 4
+      },
+      "instruction_mix_by_unit": {
+        "scalar": 1090,
+        "scalar_mem": 67,
+        "branch": 429,
+        "vector": 256,
+        "vector_mem": 384,
+        "systolic": 0,
+        "sdma": 12,
+        "other": 0
+      },
+      "icache_fills": 56,
+      "dram_bytes": 26480,
+      "array_mac_ops": 0,
+      "dyn_packets_non_nop": 2084,
+      "functional_packets_by_function": {
+        "add_kernel": 4659
+      }
+    },
+    {
+      "node": "relu_5",
+      "op": "relu",
+      "backend": "atalla-inference-elf",
+      "shape": [
+        1,
+        128
+      ],
+      "elems": 128,
+      "cos_sim": 0.9999543663308696,
+      "rel_l2": 0.014583691611231533,
+      "rel_max": 0.018518518518518517,
+      "max_abs_error": 0.0234375,
+      "sched_packets": null,
+      "dyn_packets": 3988,
+      "retired_instructions": 1386,
+      "static_fill": null,
+      "bytes_loaded": 8192,
+      "bytes_written": 8192,
+      "bytes_loaded_sp0": 8192,
+      "bytes_loaded_sp1": 0,
+      "bytes_stored_sp0": 8192,
+      "bytes_stored_sp1": 0,
+      "flops": 8689,
+      "flops_matmul": 0,
+      "flops_vector": 8320,
+      "flops_scalar": 369,
+      "arithmetic_intensity": 0.53033447265625,
+      "map_kind": null,
+      "dyn_retired_branch_control": 297,
+      "dyn_retired_sdma": 8,
+      "dyn_retired_scalar_mem": 44,
+      "dyn_retired_scalar_alu": 385,
+      "dyn_retired_vector_mem": 260,
+      "dyn_retired_vector_alu": 260,
+      "dyn_retired_gemm_systolic": 0,
+      "dyn_retired_move_convert": 132,
+      "call_index": 16,
+      "abi_symbol": "relu_kernel",
+      "library_source": "relu.c",
+      "input_shapes": [
+        [
+          1,
+          128
+        ]
+      ],
+      "accuracy_source": "sb_cycle_report.json",
+      "passed": false,
+      "mean_abs_error": 0.0027618408203125,
+      "accuracy_cycle_accurate": {
+        "node": "relu_5",
+        "operation": "relu",
+        "passed": false,
+        "cosine_similarity": 0.9999543663308696,
+        "max_abs": 0.0234375,
+        "mean_abs": 0.0027618408203125,
+        "rel_l2": 0.014583691611231533,
+        "rel_max": 0.018518518518518517,
+        "elems": 128,
+        "finite": true
+      },
+      "accuracy_functional": {
+        "node": "relu_5",
+        "operation": "relu",
+        "passed": false,
+        "cosine_similarity": 0.9999543663308696,
+        "max_abs": 0.0234375,
+        "mean_abs": 0.0027618408203125,
+        "rel_l2": 0.014583691611231533,
+        "rel_max": 0.018518518518518517,
+        "elems": 128,
+        "finite": true,
+        "bit_exact_vs_cycle_accurate": true
+      },
+      "bit_exact_functional_vs_cycle": true,
+      "cycles": 8605,
+      "cycle_share": 0.001126335437222343,
+      "cycle_breakdown": {
+        "frontend:refill": 3167,
+        "stall:hazard:sdma": 2562,
+        "issue": 1228,
+        "frontend:icache": 490,
+        "stall:hazard:scalar_alu": 370,
+        "stall:regfile": 288,
+        "stall:hazard:branch": 268,
+        "stall:hazard:vector_lane": 127,
+        "stall:hazard:scalar_load": 93,
+        "stall:hazard:scalar_muldiv": 8,
+        "stall:ex4": 4
+      },
+      "cycle_shares": {
+        "issue": 0.14270772806507845,
+        "frontend_icache_miss": 0.05694363742010459,
+        "frontend_refill_after_flush": 0.36804183614177804,
+        "stall_register_hazard": 0.39837303893085413,
+        "stall_other": 0.033933759442184776,
+        "halt_drain": 0.0,
+        "stall_hazard_waiting_on": {
+          "sdma": 0.2977338756536897,
+          "scalar_alu": 0.04299825682742592,
+          "branch": 0.03114468332364904,
+          "vector_lane": 0.014758861127251598,
+          "scalar_load": 0.010807669959325973,
+          "scalar_muldiv": 0.0009296920395119117
+        }
+      },
+      "cycles_by_function": {
+        "relu_kernel": 8600,
+        "run_graph": 3,
+        "(boot stub)": 2
+      },
+      "unit_busy_cycles": {
+        "sdma0": 2917,
+        "dram_channel": 2576,
+        "vlsu0": 1056,
+        "lanes": 520,
+        "lsu": 146,
+        "dcache": 144,
+        "ex2": 132,
+        "ex4": 36
+      },
+      "unit_utilisation": {
+        "systolic_array": 0.0,
+        "gsau": 0.0,
+        "vector_lanes": 0.06042998256827426,
+        "vector_load_store": {
+          "vlsu0": 0.12271934921557234
+        },
+        "transpose": 0.0,
+        "scalar_execute": {
+          "ex2": 0.015339918651946543,
+          "ex4": 0.004183614177803602
+        },
+        "scalar_lsu": 0.016966879721092388,
+        "dcache": 0.01673445671121441,
+        "sdma": {
+          "sdma0": 0.3389889599070308
+        },
+        "sdma_any_upper_bound": 0.3389889599070308,
+        "dram_channel": 0.2993608367228356
+      },
+      "ca_packets_issued": 1228,
+      "ca_ops_issued": 1386,
+      "instruction_mix": {
+        "branch": 297,
+        "scalar_alu": 369,
+        "scalar_store": 4,
+        "scalar_load": 40,
+        "scalar_muldiv": 16,
+        "vreg_load": 132,
+        "convert": 132,
+        "vector_lane": 260,
+        "vreg_store": 128,
+        "sdma_load": 4,
+        "sdma_store": 4
+      },
+      "instruction_mix_by_unit": {
+        "scalar": 517,
+        "scalar_mem": 44,
+        "branch": 297,
+        "vector": 260,
+        "vector_mem": 260,
+        "systolic": 0,
+        "sdma": 8,
+        "other": 0
+      },
+      "icache_fills": 43,
+      "dram_bytes": 20608,
+      "array_mac_ops": 0,
+      "dyn_packets_non_nop": 1228,
+      "functional_packets_by_function": {
+        "relu_kernel": 3988
+      }
+    },
+    {
+      "node": "matmul_1",
+      "op": "matmul",
+      "backend": "atalla-inference-elf",
+      "shape": [
+        1,
+        128
+      ],
+      "elems": 128,
+      "cos_sim": 0.9999758630650273,
+      "rel_l2": 0.01572594251541316,
+      "rel_max": 0.016778523489932886,
+      "max_abs_error": 0.0390625,
+      "sched_packets": null,
+      "dyn_packets": 46493,
+      "retired_instructions": 9078,
+      "static_fill": null,
+      "bytes_loaded": 73728,
+      "bytes_written": 8192,
+      "bytes_loaded_sp0": 65536,
+      "bytes_loaded_sp1": 8192,
+      "bytes_stored_sp0": 0,
+      "bytes_stored_sp1": 8192,
+      "flops": 1067496,
+      "flops_matmul": 1048576,
+      "flops_vector": 16384,
+      "flops_scalar": 2536,
+      "arithmetic_intensity": 13.03095703125,
+      "map_kind": null,
+      "dyn_retired_branch_control": 2208,
+      "dyn_retired_sdma": 40,
+      "dyn_retired_scalar_mem": 110,
+      "dyn_retired_scalar_alu": 2624,
+      "dyn_retired_vector_mem": 2048,
+      "dyn_retired_vector_alu": 512,
+      "dyn_retired_gemm_systolic": 1024,
+      "dyn_retired_move_convert": 512,
+      "call_index": 17,
+      "abi_symbol": "matmul_kernel",
+      "library_source": "gemm.c",
+      "input_shapes": [
+        [
+          1,
+          128
+        ],
+        [
+          128,
+          128
+        ]
+      ],
+      "accuracy_source": "sb_cycle_report.json",
+      "passed": false,
+      "mean_abs_error": 0.011934280395507812,
+      "accuracy_cycle_accurate": {
+        "node": "matmul_1",
+        "operation": "matmul",
+        "passed": false,
+        "cosine_similarity": 0.9999758630650273,
+        "max_abs": 0.0390625,
+        "mean_abs": 0.011934280395507812,
+        "rel_l2": 0.01572594251541316,
+        "rel_max": 0.016778523489932886,
+        "elems": 128,
+        "finite": true
+      },
+      "accuracy_functional": {
+        "node": "matmul_1",
+        "operation": "matmul",
+        "passed": false,
+        "cosine_similarity": 0.9999758630650273,
+        "max_abs": 0.0390625,
+        "mean_abs": 0.011934280395507812,
+        "rel_l2": 0.01572594251541316,
+        "rel_max": 0.016778523489932886,
+        "elems": 128,
+        "finite": true,
+        "bit_exact_vs_cycle_accurate": true
+      },
+      "bit_exact_functional_vs_cycle": true,
+      "cycles": 72650,
+      "cycle_share": 0.009509386346798746,
+      "cycle_breakdown": {
+        "frontend:refill": 41215,
+        "stall:hazard:sdma": 14965,
+        "issue": 8505,
+        "stall:hazard:scalar_alu": 2675,
+        "stall:regfile": 2204,
+        "stall:hazard:branch": 2094,
+        "frontend:icache": 776,
+        "stall:hazard:scalar_load": 103,
+        "stall:hazard:scalar_muldiv": 74,
+        "stall:ex5": 39
+      },
+      "cycle_shares": {
+        "issue": 0.11706813489332416,
+        "frontend_icache_miss": 0.01068134893324157,
+        "frontend_refill_after_flush": 0.5673090158293187,
+        "stall_register_hazard": 0.27406744666207844,
+        "stall_other": 0.030874053682037165,
+        "halt_drain": 0.0,
+        "stall_hazard_waiting_on": {
+          "sdma": 0.20598761183757744,
+          "scalar_alu": 0.03682037164487268,
+          "branch": 0.02882312456985547,
+          "scalar_load": 0.0014177563661390228,
+          "scalar_muldiv": 0.001018582243633861
+        }
+      },
+      "cycles_by_function": {
+        "matmul_kernel": 72645,
+        "run_graph": 5
+      },
+      "unit_busy_cycles": {
+        "gsau": 19968,
+        "array": 16384,
+        "sdma0": 12291,
+        "dram_channel": 10827,
+        "vlsu0": 8192,
+        "vlsu1": 4096,
+        "sdma1": 2600,
+        "lanes": 1024,
+        "ex2": 512,
+        "lsu": 385,
+        "dcache": 373,
+        "ex4": 160
+      },
+      "unit_utilisation": {
+        "systolic_array": 0.2255196145905024,
+        "gsau": 0.2748520302821748,
+        "vector_lanes": 0.0140949759119064,
+        "vector_load_store": {
+          "vlsu0": 0.1127598072952512,
+          "vlsu1": 0.0563799036476256
+        },
+        "transpose": 0.0,
+        "scalar_execute": {
+          "ex2": 0.0070474879559532,
+          "ex4": 0.0022023399862353753
+        },
+        "scalar_lsu": 0.005299380591878872,
+        "dcache": 0.005134205092911218,
+        "sdma": {
+          "sdma0": 0.16918100481761872,
+          "sdma1": 0.035788024776324846
+        },
+        "sdma_any_upper_bound": 0.20496902959394356,
+        "dram_channel": 0.14902959394356505
+      },
+      "ca_packets_issued": 8505,
+      "ca_ops_issued": 9078,
+      "instruction_mix": {
+        "branch": 2208,
+        "scalar_alu": 2544,
+        "scalar_store": 11,
+        "scalar_load": 99,
+        "scalar_muldiv": 80,
+        "vreg_load": 1536,
+        "convert": 512,
+        "vector_lane": 512,
+        "vreg_store": 512,
+        "sdma_load": 36,
+        "weight_load": 512,
+        "gemm": 512,
+        "sdma_store": 4
+      },
+      "instruction_mix_by_unit": {
+        "scalar": 3136,
+        "scalar_mem": 110,
+        "branch": 2208,
+        "vector": 512,
+        "vector_mem": 2048,
+        "systolic": 1024,
+        "sdma": 40,
+        "other": 0
+      },
+      "icache_fills": 70,
+      "dram_bytes": 86616,
+      "array_mac_ops": 524288,
+      "dyn_packets_non_nop": 8505,
+      "functional_packets_by_function": {
+        "matmul_kernel": 46493
+      }
+    },
+    {
+      "node": "add_1",
+      "op": "add",
+      "backend": "atalla-inference-elf",
+      "shape": [
+        1,
+        128
+      ],
+      "elems": 128,
+      "cos_sim": 0.9999761261275663,
+      "rel_l2": 0.015285089091127696,
+      "rel_max": 0.016025641025641024,
+      "max_abs_error": 0.0390625,
+      "sched_packets": null,
+      "dyn_packets": 4659,
+      "retired_instructions": 2238,
+      "static_fill": null,
+      "bytes_loaded": 16384,
+      "bytes_written": 8192,
+      "bytes_loaded_sp0": 8192,
+      "bytes_loaded_sp1": 8192,
+      "bytes_stored_sp0": 8192,
+      "bytes_stored_sp1": 0,
+      "flops": 8998,
+      "flops_matmul": 0,
+      "flops_vector": 8192,
+      "flops_scalar": 806,
+      "arithmetic_intensity": 0.3661295572916667,
+      "map_kind": null,
+      "dyn_retired_branch_control": 429,
+      "dyn_retired_sdma": 12,
+      "dyn_retired_scalar_mem": 67,
+      "dyn_retired_scalar_alu": 834,
+      "dyn_retired_vector_mem": 384,
+      "dyn_retired_vector_alu": 256,
+      "dyn_retired_gemm_systolic": 0,
+      "dyn_retired_move_convert": 256,
+      "call_index": 18,
+      "abi_symbol": "add_kernel",
+      "library_source": "add.c",
+      "input_shapes": [
+        [
+          1,
+          128
+        ],
+        [
+          128
+        ]
+      ],
+      "accuracy_source": "sb_cycle_report.json",
+      "passed": false,
+      "mean_abs_error": 0.011947154998779297,
+      "accuracy_cycle_accurate": {
+        "node": "add_1",
+        "operation": "add",
+        "passed": false,
+        "cosine_similarity": 0.9999761261275663,
+        "max_abs": 0.0390625,
+        "mean_abs": 0.011947154998779297,
+        "rel_l2": 0.015285089091127696,
+        "rel_max": 0.016025641025641024,
+        "elems": 128,
+        "finite": true
+      },
+      "accuracy_functional": {
+        "node": "add_1",
+        "operation": "add",
+        "passed": false,
+        "cosine_similarity": 0.9999761261275663,
+        "max_abs": 0.0390625,
+        "mean_abs": 0.011947154998779297,
+        "rel_l2": 0.015285089091127696,
+        "rel_max": 0.016025641025641024,
+        "elems": 128,
+        "finite": true,
+        "bit_exact_vs_cycle_accurate": true
+      },
+      "bit_exact_functional_vs_cycle": true,
+      "cycles": 11440,
+      "cycle_share": 0.0014974174784222664,
+      "cycle_breakdown": {
+        "stall:hazard:sdma": 3808,
+        "frontend:refill": 3386,
+        "issue": 2084,
+        "stall:hazard:scalar_alu": 677,
+        "frontend:icache": 580,
+        "stall:regfile": 268,
+        "stall:hazard:branch": 264,
+        "stall:hazard:scalar_load": 158,
+        "stall:hazard:vector_lane": 127,
+        "stall:hazard:scalar_muldiv": 73,
+        "stall:ex4": 15
+      },
+      "cycle_shares": {
+        "issue": 0.18216783216783217,
+        "frontend_icache_miss": 0.050699300699300696,
+        "frontend_refill_after_flush": 0.29597902097902096,
+        "stall_register_hazard": 0.4464160839160839,
+        "stall_other": 0.024737762237762237,
+        "halt_drain": 0.0,
+        "stall_hazard_waiting_on": {
+          "sdma": 0.3328671328671329,
+          "scalar_alu": 0.059178321678321676,
+          "branch": 0.023076923076923078,
+          "scalar_load": 0.01381118881118881,
+          "vector_lane": 0.011101398601398601,
+          "scalar_muldiv": 0.006381118881118881
+        }
+      },
+      "cycles_by_function": {
+        "add_kernel": 11436,
+        "run_graph": 3,
+        "conv_kernel": 1
+      },
+      "unit_busy_cycles": {
+        "dram_channel": 3320,
+        "sdma0": 2396,
+        "sdma1": 1541,
+        "vlsu0": 1024,
+        "vlsu1": 1024,
+        "ex2": 520,
+        "lanes": 512,
+        "lsu": 241,
+        "dcache": 234,
+        "ex4": 44
+      },
+      "unit_utilisation": {
+        "systolic_array": 0.0,
+        "gsau": 0.0,
+        "vector_lanes": 0.044755244755244755,
+        "vector_load_store": {
+          "vlsu0": 0.08951048951048951,
+          "vlsu1": 0.08951048951048951
+        },
+        "transpose": 0.0,
+        "scalar_execute": {
+          "ex2": 0.045454545454545456,
+          "ex4": 0.0038461538461538464
+        },
+        "scalar_lsu": 0.021066433566433566,
+        "dcache": 0.020454545454545454,
+        "sdma": {
+          "sdma0": 0.20944055944055945,
+          "sdma1": 0.1347027972027972
+        },
+        "sdma_any_upper_bound": 0.34414335664335666,
+        "dram_channel": 0.2902097902097902
+      },
+      "ca_packets_issued": 2084,
+      "ca_ops_issued": 2238,
+      "instruction_mix": {
+        "branch": 429,
+        "scalar_alu": 808,
+        "scalar_store": 7,
+        "scalar_load": 60,
+        "scalar_muldiv": 26,
+        "vreg_load": 256,
+        "convert": 256,
+        "vector_lane": 256,
+        "vreg_store": 128,
+        "sdma_load": 8,
+        "sdma_store": 4
+      },
+      "instruction_mix_by_unit": {
+        "scalar": 1090,
+        "scalar_mem": 67,
+        "branch": 429,
+        "vector": 256,
+        "vector_mem": 384,
+        "systolic": 0,
+        "sdma": 12,
+        "other": 0
+      },
+      "icache_fills": 56,
+      "dram_bytes": 26568,
+      "array_mac_ops": 0,
+      "dyn_packets_non_nop": 2084,
+      "functional_packets_by_function": {
+        "add_kernel": 4659
+      }
+    },
+    {
+      "node": "relu_6",
+      "op": "relu",
+      "backend": "atalla-inference-elf",
+      "shape": [
+        1,
+        128
+      ],
+      "elems": 128,
+      "cos_sim": 0.9999729400963303,
+      "rel_l2": 0.01635975398227009,
+      "rel_max": 0.016025641025641024,
+      "max_abs_error": 0.0390625,
+      "sched_packets": null,
+      "dyn_packets": 3988,
+      "retired_instructions": 1386,
+      "static_fill": null,
+      "bytes_loaded": 8192,
+      "bytes_written": 8192,
+      "bytes_loaded_sp0": 8192,
+      "bytes_loaded_sp1": 0,
+      "bytes_stored_sp0": 8192,
+      "bytes_stored_sp1": 0,
+      "flops": 8689,
+      "flops_matmul": 0,
+      "flops_vector": 8320,
+      "flops_scalar": 369,
+      "arithmetic_intensity": 0.53033447265625,
+      "map_kind": null,
+      "dyn_retired_branch_control": 297,
+      "dyn_retired_sdma": 8,
+      "dyn_retired_scalar_mem": 44,
+      "dyn_retired_scalar_alu": 385,
+      "dyn_retired_vector_mem": 260,
+      "dyn_retired_vector_alu": 260,
+      "dyn_retired_gemm_systolic": 0,
+      "dyn_retired_move_convert": 132,
+      "call_index": 19,
+      "abi_symbol": "relu_kernel",
+      "library_source": "relu.c",
+      "input_shapes": [
+        [
+          1,
+          128
+        ]
+      ],
+      "accuracy_source": "sb_cycle_report.json",
+      "passed": true,
+      "mean_abs_error": 0.005793571472167969,
+      "accuracy_cycle_accurate": {
+        "node": "relu_6",
+        "operation": "relu",
+        "passed": true,
+        "cosine_similarity": 0.9999729400963303,
+        "max_abs": 0.0390625,
+        "mean_abs": 0.005793571472167969,
+        "rel_l2": 0.01635975398227009,
+        "rel_max": 0.016025641025641024,
+        "elems": 128,
+        "finite": true
+      },
+      "accuracy_functional": {
+        "node": "relu_6",
+        "operation": "relu",
+        "passed": true,
+        "cosine_similarity": 0.9999729400963303,
+        "max_abs": 0.0390625,
+        "mean_abs": 0.005793571472167969,
+        "rel_l2": 0.01635975398227009,
+        "rel_max": 0.016025641025641024,
+        "elems": 128,
+        "finite": true,
+        "bit_exact_vs_cycle_accurate": true
+      },
+      "bit_exact_functional_vs_cycle": true,
+      "cycles": 8493,
+      "cycle_share": 0.001111675405965062,
+      "cycle_breakdown": {
+        "frontend:refill": 3182,
+        "stall:hazard:sdma": 2561,
+        "issue": 1228,
+        "frontend:icache": 382,
+        "stall:hazard:scalar_alu": 377,
+        "stall:regfile": 288,
+        "stall:hazard:branch": 269,
+        "stall:hazard:vector_lane": 128,
+        "stall:hazard:scalar_load": 66,
+        "stall:hazard:scalar_muldiv": 8,
+        "stall:ex4": 4
+      },
+      "cycle_shares": {
+        "issue": 0.1445896620746497,
+        "frontend_icache_miss": 0.04497821735546921,
+        "frontend_refill_after_flush": 0.3746614859295891,
+        "stall_register_hazard": 0.40138937948899095,
+        "stall_other": 0.03438125515130107,
+        "halt_drain": 0.0,
+        "stall_hazard_waiting_on": {
+          "sdma": 0.3015424467208289,
+          "scalar_alu": 0.044389497233015426,
+          "branch": 0.03167314258801366,
+          "vector_lane": 0.015071235134816908,
+          "scalar_load": 0.007771105616389968,
+          "scalar_muldiv": 0.0009419521959260568
+        }
+      },
+      "cycles_by_function": {
+        "relu_kernel": 8490,
+        "run_graph": 3
+      },
+      "unit_busy_cycles": {
+        "sdma0": 2898,
+        "dram_channel": 2470,
+        "vlsu0": 1056,
+        "lanes": 520,
+        "ex2": 132,
+        "lsu": 116,
+        "dcache": 112,
+        "ex4": 36
+      },
+      "unit_utilisation": {
+        "systolic_array": 0.0,
+        "gsau": 0.0,
+        "vector_lanes": 0.06122689273519369,
+        "vector_load_store": {
+          "vlsu0": 0.12433768986223949
+        },
+        "transpose": 0.0,
+        "scalar_execute": {
+          "ex2": 0.015542211232779936,
+          "ex4": 0.0042387848816672555
+        },
+        "scalar_lsu": 0.013658306840927822,
+        "dcache": 0.013187330742964794,
+        "sdma": {
+          "sdma0": 0.3412221829742141
+        },
+        "sdma_any_upper_bound": 0.3412221829742141,
+        "dram_channel": 0.29082774049217003
+      },
+      "ca_packets_issued": 1228,
+      "ca_ops_issued": 1386,
+      "instruction_mix": {
+        "branch": 297,
+        "scalar_alu": 369,
+        "scalar_store": 4,
+        "scalar_load": 40,
+        "scalar_muldiv": 16,
+        "vreg_load": 132,
+        "convert": 132,
+        "vector_lane": 260,
+        "vreg_store": 128,
+        "sdma_load": 4,
+        "sdma_store": 4
+      },
+      "instruction_mix_by_unit": {
+        "scalar": 517,
+        "scalar_mem": 44,
+        "branch": 297,
+        "vector": 260,
+        "vector_mem": 260,
+        "systolic": 0,
+        "sdma": 8,
+        "other": 0
+      },
+      "icache_fills": 31,
+      "dram_bytes": 19752,
+      "array_mac_ops": 0,
+      "dyn_packets_non_nop": 1228,
+      "functional_packets_by_function": {
+        "relu_kernel": 3988
+      }
+    },
+    {
+      "node": "matmul_2",
+      "op": "matmul",
+      "backend": "atalla-inference-elf",
+      "shape": [
+        1,
+        4
+      ],
+      "elems": 4,
+      "cos_sim": 0.9999870302704109,
+      "rel_l2": 0.023022994710951056,
+      "rel_max": 0.02459016393442623,
+      "max_abs_error": 0.09375,
+      "sched_packets": null,
+      "dyn_packets": 11708,
+      "retired_instructions": 2355,
+      "static_fill": null,
+      "bytes_loaded": 18432,
+      "bytes_written": 2048,
+      "bytes_loaded_sp0": 16384,
+      "bytes_loaded_sp1": 2048,
+      "bytes_stored_sp0": 0,
+      "bytes_stored_sp1": 2048,
+      "flops": 266910,
+      "flops_matmul": 262144,
+      "flops_vector": 4096,
+      "flops_scalar": 670,
+      "arithmetic_intensity": 13.03271484375,
+      "map_kind": null,
+      "dyn_retired_branch_control": 573,
+      "dyn_retired_sdma": 10,
+      "dyn_retired_scalar_mem": 56,
+      "dyn_retired_scalar_alu": 692,
+      "dyn_retired_vector_mem": 512,
+      "dyn_retired_vector_alu": 128,
+      "dyn_retired_gemm_systolic": 256,
+      "dyn_retired_move_convert": 128,
+      "call_index": 20,
+      "abi_symbol": "matmul_kernel",
+      "library_source": "gemm.c",
+      "input_shapes": [
+        [
+          1,
+          128
+        ],
+        [
+          128,
+          4
+        ]
+      ],
+      "accuracy_source": "sb_cycle_report.json",
+      "passed": true,
+      "mean_abs_error": 0.056640625,
+      "accuracy_cycle_accurate": {
+        "node": "matmul_2",
+        "operation": "matmul",
+        "passed": true,
+        "cosine_similarity": 0.9999870302704109,
+        "max_abs": 0.09375,
+        "mean_abs": 0.056640625,
+        "rel_l2": 0.023022994710951056,
+        "rel_max": 0.02459016393442623,
+        "elems": 4,
+        "finite": true
+      },
+      "accuracy_functional": {
+        "node": "matmul_2",
+        "operation": "matmul",
+        "passed": true,
+        "cosine_similarity": 0.9999870302704109,
+        "max_abs": 0.09375,
+        "mean_abs": 0.056640625,
+        "rel_l2": 0.023022994710951056,
+        "rel_max": 0.02459016393442623,
+        "elems": 4,
+        "finite": true,
+        "bit_exact_vs_cycle_accurate": true
+      },
+      "bit_exact_functional_vs_cycle": true,
+      "cycles": 18929,
+      "cycle_share": 0.002477676175616703,
+      "cycle_breakdown": {
+        "frontend:refill": 10298,
+        "stall:hazard:sdma": 3728,
+        "issue": 2202,
+        "frontend:icache": 778,
+        "stall:hazard:scalar_alu": 666,
+        "stall:regfile": 560,
+        "stall:hazard:branch": 531,
+        "stall:hazard:scalar_load": 107,
+        "stall:ex5": 39,
+        "stall:hazard:scalar_muldiv": 20
+      },
+      "cycle_shares": {
+        "issue": 0.11632944159754874,
+        "frontend_icache_miss": 0.04110095620476518,
+        "frontend_refill_after_flush": 0.5440329652913519,
+        "stall_register_hazard": 0.2668920703682181,
+        "stall_other": 0.03164456653811612,
+        "halt_drain": 0.0,
+        "stall_hazard_waiting_on": {
+          "sdma": 0.19694648423054573,
+          "scalar_alu": 0.03518410903904062,
+          "branch": 0.028052195044640498,
+          "scalar_load": 0.00565270220296899,
+          "scalar_muldiv": 0.001056579851022241
+        }
+      },
+      "cycles_by_function": {
+        "matmul_kernel": 18924,
+        "run_graph": 5
+      },
+      "unit_busy_cycles": {
+        "gsau": 4992,
+        "array": 4096,
+        "dram_channel": 3147,
+        "sdma0": 3075,
+        "vlsu0": 2048,
+        "vlsu1": 1024,
+        "sdma1": 658,
+        "lanes": 256,
+        "lsu": 244,
+        "dcache": 233,
+        "ex2": 128,
+        "ex4": 52
+      },
+      "unit_utilisation": {
+        "systolic_array": 0.21638755348935496,
+        "gsau": 0.26372233081515134,
+        "vector_lanes": 0.013524222093084685,
+        "vector_load_store": {
+          "vlsu0": 0.10819377674467748,
+          "vlsu1": 0.05409688837233874
+        },
+        "transpose": 0.0,
+        "scalar_execute": {
+          "ex2": 0.006762111046542342,
+          "ex4": 0.0027471076126578267
+        },
+        "scalar_lsu": 0.01289027418247134,
+        "dcache": 0.012309155264409108,
+        "sdma": {
+          "sdma0": 0.16244915209466956,
+          "sdma1": 0.03476147709863173
+        },
+        "sdma_any_upper_bound": 0.1972106291933013,
+        "dram_channel": 0.16625283955834963
+      },
+      "ca_packets_issued": 2202,
+      "ca_ops_issued": 2355,
+      "instruction_mix": {
+        "branch": 573,
+        "scalar_alu": 666,
+        "scalar_store": 11,
+        "scalar_load": 45,
+        "scalar_muldiv": 26,
+        "vreg_load": 384,
+        "convert": 128,
+        "vector_lane": 128,
+        "vreg_store": 128,
+        "sdma_load": 9,
+        "weight_load": 128,
+        "gemm": 128,
+        "sdma_store": 1
+      },
+      "instruction_mix_by_unit": {
+        "scalar": 820,
+        "scalar_mem": 56,
+        "branch": 573,
+        "vector": 128,
+        "vector_mem": 512,
+        "systolic": 256,
+        "sdma": 10,
+        "other": 0
+      },
+      "icache_fills": 69,
+      "dram_bytes": 25168,
+      "array_mac_ops": 131072,
+      "dyn_packets_non_nop": 2202,
+      "functional_packets_by_function": {
+        "matmul_kernel": 11708
+      }
+    },
+    {
+      "node": "add_2",
+      "op": "add",
+      "backend": "atalla-inference-elf",
+      "shape": [
+        1,
+        4
+      ],
+      "elems": 4,
+      "cos_sim": 0.9999907091348836,
+      "rel_l2": 0.023028067771700342,
+      "rel_max": 0.024,
+      "max_abs_error": 0.09375,
+      "sched_packets": null,
+      "dyn_packets": 1251,
+      "retired_instructions": 642,
+      "static_fill": null,
+      "bytes_loaded": 4096,
+      "bytes_written": 2048,
+      "bytes_loaded_sp0": 2048,
+      "bytes_loaded_sp1": 2048,
+      "bytes_stored_sp0": 2048,
+      "bytes_stored_sp1": 0,
+      "flops": 2287,
+      "flops_matmul": 0,
+      "flops_vector": 2048,
+      "flops_scalar": 239,
+      "arithmetic_intensity": 0.3722330729166667,
+      "map_kind": null,
+      "dyn_retired_branch_control": 126,
+      "dyn_retired_sdma": 3,
+      "dyn_retired_scalar_mem": 43,
+      "dyn_retired_scalar_alu": 246,
+      "dyn_retired_vector_mem": 96,
+      "dyn_retired_vector_alu": 64,
+      "dyn_retired_gemm_systolic": 0,
+      "dyn_retired_move_convert": 64,
+      "call_index": 21,
+      "abi_symbol": "add_kernel",
+      "library_source": "add.c",
+      "input_shapes": [
+        [
+          1,
+          4
+        ],
+        [
+          4
+        ]
+      ],
+      "accuracy_source": "sb_cycle_report.json",
+      "passed": true,
+      "mean_abs_error": 0.05859375,
+      "accuracy_cycle_accurate": {
+        "node": "add_2",
+        "operation": "add",
+        "passed": true,
+        "cosine_similarity": 0.9999907091348836,
+        "max_abs": 0.09375,
+        "mean_abs": 0.05859375,
+        "rel_l2": 0.023028067771700342,
+        "rel_max": 0.024,
+        "elems": 4,
+        "finite": true
+      },
+      "accuracy_functional": {
+        "node": "add_2",
+        "operation": "add",
+        "passed": true,
+        "cosine_similarity": 0.9999907091348836,
+        "max_abs": 0.09375,
+        "mean_abs": 0.05859375,
+        "rel_l2": 0.023028067771700342,
+        "rel_max": 0.024,
+        "elems": 4,
+        "finite": true,
+        "bit_exact_vs_cycle_accurate": true
+      },
+      "bit_exact_functional_vs_cycle": true,
+      "cycles": 3304,
+      "cycle_share": 0.00043247092208978746,
+      "cycle_breakdown": {
+        "frontend:refill": 866,
+        "stall:hazard:sdma": 772,
+        "issue": 596,
+        "frontend:icache": 583,
+        "stall:hazard:scalar_alu": 161,
+        "stall:hazard:scalar_load": 80,
+        "stall:hazard:scalar_muldiv": 73,
+        "stall:regfile": 70,
+        "stall:hazard:branch": 69,
+        "stall:hazard:vector_lane": 31,
+        "stall:ex4": 3
+      },
+      "cycle_shares": {
+        "issue": 0.18038740920096852,
+        "frontend_icache_miss": 0.17645278450363197,
+        "frontend_refill_after_flush": 0.26210653753026636,
+        "stall_register_hazard": 0.3589588377723971,
+        "stall_other": 0.02209443099273608,
+        "halt_drain": 0.0,
+        "stall_hazard_waiting_on": {
+          "sdma": 0.23365617433414043,
+          "scalar_alu": 0.048728813559322036,
+          "scalar_load": 0.024213075060532687,
+          "scalar_muldiv": 0.02209443099273608,
+          "branch": 0.020883777239709442,
+          "vector_lane": 0.009382566585956417
+        }
+      },
+      "cycles_by_function": {
+        "add_kernel": 3300,
+        "run_graph": 3,
+        "conv_kernel": 1
+      },
+      "unit_busy_cycles": {
+        "dram_channel": 1009,
+        "sdma0": 449,
+        "sdma1": 389,
+        "vlsu0": 256,
+        "vlsu1": 256,
+        "lsu": 160,
+        "dcache": 153,
+        "ex2": 130,
+        "lanes": 128,
+        "ex4": 26
+      },
+      "unit_utilisation": {
+        "systolic_array": 0.0,
+        "gsau": 0.0,
+        "vector_lanes": 0.0387409200968523,
+        "vector_load_store": {
+          "vlsu0": 0.0774818401937046,
+          "vlsu1": 0.0774818401937046
+        },
+        "transpose": 0.0,
+        "scalar_execute": {
+          "ex2": 0.03934624697336562,
+          "ex4": 0.007869249394673124
+        },
+        "scalar_lsu": 0.048426150121065374,
+        "dcache": 0.04630750605326876,
+        "sdma": {
+          "sdma0": 0.1358958837772397,
+          "sdma1": 0.11773607748184019
+        },
+        "sdma_any_upper_bound": 0.2536319612590799,
+        "dram_channel": 0.3053874092009685
+      },
+      "ca_packets_issued": 596,
+      "ca_ops_issued": 642,
+      "instruction_mix": {
+        "branch": 126,
+        "scalar_alu": 232,
+        "scalar_store": 7,
+        "scalar_load": 36,
+        "scalar_muldiv": 14,
+        "vreg_load": 64,
+        "convert": 64,
+        "vector_lane": 64,
+        "vreg_store": 32,
+        "sdma_load": 2,
+        "sdma_store": 1
+      },
+      "instruction_mix_by_unit": {
+        "scalar": 310,
+        "scalar_mem": 43,
+        "branch": 126,
+        "vector": 64,
+        "vector_mem": 96,
+        "systolic": 0,
+        "sdma": 3,
+        "other": 0
+      },
+      "icache_fills": 56,
+      "dram_bytes": 8072,
+      "array_mac_ops": 0,
+      "dyn_packets_non_nop": 596,
+      "functional_packets_by_function": {
+        "add_kernel": 1251
+      }
+    }
+  ],
+  "provenance": {
+    "atalla_models_sha": "a4bfa93a136a9b37b1e68d4b72bb5e8346d0cabf",
+    "atalla_models_branch": "close/inference-ingest",
+    "compiler_sha": "4830deaacba3680a306a34700abf88e96dffbe0d",
+    "functional_sim_sha": "d3bff9db335eee6ff8e3c2bcd352f5d5d041db3c",
+    "python": "3.11.6",
+    "torch": "2.10.0",
+    "numpy": "2.2.4",
+    "hostname": "Roberts-MacBook-Pro-3",
+    "atalla_inference_sha": "0707ac4dcf42c12ab212dac588c643bcb457b4fd",
+    "atalla_kernels_sha": "760e3893d68c3d53bf95a8cfbe9d6f0181ec764d",
+    "atalla_sim_sha": "42245aa46bb4c3d933ed77a919442ac3229e7f77",
+    "datasets_sha": "c6605704028fa3f3a02032744e2a0861313eff26",
+    "kernel_revision_in_manifest": "760e3893d68c3d53bf95a8cfbe9d6f0181ec764d",
+    "repos": {
+      "atalla_inference": {
+        "path": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/stack/atalla-inference",
+        "sha": "0707ac4dcf42c12ab212dac588c643bcb457b4fd",
+        "short_sha": "0707ac4",
+        "branch": "HEAD",
+        "describe": "0707ac4",
+        "commit_date": "2026-11-22T23:21:10-05:00",
+        "dirty": false,
+        "expected_sha_prefix": "0707ac4"
+      },
+      "atalla_kernels": {
+        "path": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/stack/atalla-kernels",
+        "sha": "760e3893d68c3d53bf95a8cfbe9d6f0181ec764d",
+        "short_sha": "760e389",
+        "branch": "HEAD",
+        "describe": "760e389",
+        "commit_date": "2026-11-22T22:54:29-05:00",
+        "dirty": false,
+        "pinned_by_atalla_inference": "760e3893d68c3d53bf95a8cfbe9d6f0181ec764d",
+        "matches_pin": true,
+        "expected_sha_prefix": "760e389"
+      },
+      "compiler": {
+        "path": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/stack/aihw-ppci-compiler",
+        "sha": "4830deaacba3680a306a34700abf88e96dffbe0d",
+        "short_sha": "4830deaa",
+        "branch": "HEAD",
+        "describe": "4830deaa",
+        "commit_date": "2026-11-19T18:39:45-05:00",
+        "dirty": false,
+        "pinned_by_atalla_inference": "4830deaacba3680a306a34700abf88e96dffbe0d",
+        "matches_pin": true,
+        "expected_sha_prefix": "4830deaa"
+      },
+      "functional_sim": {
+        "path": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/stack/atalla-functional-sim",
+        "sha": "d3bff9db335eee6ff8e3c2bcd352f5d5d041db3c",
+        "short_sha": "d3bff9d",
+        "branch": "HEAD",
+        "describe": "d3bff9d",
+        "commit_date": "2026-11-11T20:24:25-05:00",
+        "dirty": false,
+        "pinned_by_atalla_inference": "d3bff9db335eee6ff8e3c2bcd352f5d5d041db3c",
+        "matches_pin": true,
+        "expected_sha_prefix": "d3bff9d"
+      },
+      "atalla_sim": {
+        "path": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/stack/atalla-sim",
+        "sha": "42245aa46bb4c3d933ed77a919442ac3229e7f77",
+        "short_sha": "42245aa",
+        "branch": "HEAD",
+        "describe": "v1.3.0-6-g42245aa",
+        "commit_date": "2026-11-22T00:52:16-05:00",
+        "dirty": false,
+        "pinned_by_atalla_inference": "42245aa46bb4c3d933ed77a919442ac3229e7f77",
+        "matches_pin": true,
+        "expected_sha_prefix": "42245aa"
+      },
+      "datasets": {
+        "path": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/stack/atalla-training-datasets",
+        "sha": "c6605704028fa3f3a02032744e2a0861313eff26",
+        "short_sha": "c6605704",
+        "branch": "HEAD",
+        "describe": "c6605704",
+        "commit_date": "2026-11-13T05:04:59-05:00",
+        "dirty": false,
+        "pinned_by_atalla_inference": "c6605704028fa3f3a02032744e2a0861313eff26",
+        "matches_pin": true,
+        "expected_sha_prefix": "c660570"
+      },
+      "atalla_models": {
+        "path": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest",
+        "sha": "a4bfa93a136a9b37b1e68d4b72bb5e8346d0cabf",
+        "short_sha": "a4bfa93",
+        "branch": "close/inference-ingest",
+        "describe": "a4bfa93",
+        "commit_date": "2026-11-16T20:24:31-06:00",
+        "dirty": false
+      }
+    },
+    "elf_sha256": "d536687ff7814588ebe01fa4557959b307532ed760ab67b0a00edfd32279c213",
+    "elf_bytes": 768848,
+    "dram_bytes": 684032,
+    "compiler_opt_level": 2,
+    "compiler_policy": "atalla-inference compile_kernels.py: ppci api atalla_c_to_ir -> optimize(level) -> ir_to_object(packetize=True); callee-save x9,x11,x18-x27; CFG CleanPass omitted for conv_2d_nchw_fchw.c, pooling_nchw_max.c, layout.c, graph_tiles.c",
+    "ppci_imported_from": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/stack/atalla-inference/aihw-ppci-compiler/ppci/__init__.py",
+    "atalla_sim_config": {
+      "atalla_sim_version": "1.3.0",
+      "isa_fingerprint": "79 opcodes, table 391c503f15",
+      "platform_builder": "atalla.atalla_platform.build_atalla_platform",
+      "platform_kwargs_passed_by_atalla_inference": {
+        "strict": true
+      },
+      "platform_kwargs_effective": {
+        "data": null,
+        "systolic_array": "meissa",
+        "lane_count": 16,
+        "dram_latency": 6,
+        "burst_bytes": 8,
+        "warm_icache": false,
+        "perf": false,
+        "perf_timeline": false,
+        "activity": false,
+        "check": false,
+        "profile": false,
+        "trace": false,
+        "sdma_log": false,
+        "init_sregs": null,
+        "describe_pc": null,
+        "dram_channel": null,
+        "axi": null,
+        "axi_params": null,
+        "strict": true
+      },
+      "icache": {
+        "lines": 128,
+        "line_bytes": 64,
+        "size_bytes": 8192,
+        "mapping": "direct-mapped",
+        "starts": "cold"
+      },
+      "dcache": {
+        "size_bytes": 4096,
+        "ways": 4,
+        "line_bytes": 64,
+        "mshrs": 8
+      },
+      "dram_model": "fixed latency, 6 cycles",
+      "dram_burst_bytes": 8,
+      "axi_bus": false,
+      "systolic_array": "meissa",
+      "systolic_array_size": 32,
+      "lane_count": 16,
+      "vector_len": 32,
+      "scratchpads": 4,
+      "default_config_file": "atalla-0x01",
+      "default_config": {
+        "name": "atalla-0x01",
+        "description": "the default machine: MEISSA array, 16 lanes, fixed-latency DRAM",
+        "core": {
+          "lane_count": 16,
+          "systolic_array": "meissa",
+          "lsu_depth": 4,
+          "warm_icache": false,
+          "icache_first_beat_wait": 0,
+          "icache_beat_wait": 0,
+          "ex_latency": {}
+        },
+        "dcache": {
+          "size_bytes": 4096,
+          "ways": 4,
+          "line_bytes": 64,
+          "mshrs": 8,
+          "targets_per_mshr": 8,
+          "sram_read_latency": 1,
+          "sram_write_latency": 4,
+          "beat_bytes": 8,
+          "first_beat_wait": 0,
+          "write_wait": 0
+        },
+        "memory": {
+          "dram": "fixed",
+          "dram_latency": 6,
+          "burst_bytes": 8,
+          "axi": "auto",
+          "ramulator_config": "rtl",
+          "ramulator": {},
+          "axi_params": {
+            "ar_depth": 4,
+            "aw_depth": 3,
+            "w_depth": 31,
+            "driver_beats": 4,
+            "drain_per_cycle": 8,
+            "burst_slots": 8192,
+            "single_depth": 8192,
+            "beat_bytes": 8
+          }
+        }
+      },
+      "native_extension": "not built (pure Python models)"
+    },
+    "functional_sim_config": {
+      "runner": "atalla-inference inference.run_functional_elf",
+      "scratchpads": 4,
+      "slots_per_bank": 32,
+      "adapter": "atalla-inference functional_fourpad.fourpad_run (load-time source patch of src.functional_sim.run for SP2/SP3; the simulator checkout is not modified)"
+    },
+    "weights": "weights/shapes-low.pt",
+    "image": "tests/tri_wide.jpg"
+  },
+  "dyn_packets_non_nop": 2304087,
+  "inference_stack": {
+    "schema_version": 1,
+    "pass_by_check": {
+      "sb_cycle_accurate": false,
+      "sb_functional": false
+    },
+    "attribution": {
+      "cycle_accurate_valid": true,
+      "functional_valid": true,
+      "cycle_accurate_non_layer": {
+        "glue": {
+          "cycles": 2070,
+          "buckets": {
+            "frontend:icache": 1506,
+            "issue": 292,
+            "stall:hazard:scalar_alu": 116,
+            "frontend:refill": 105,
+            "stall:regfile": 36,
+            "stall:hazard:scalar_load": 11,
+            "stall:hazard:branch": 4
+          },
+          "busy": {
+            "dram_channel": 1458,
+            "dcache": 1058,
+            "lsu": 1031,
+            "sdma0": 313
+          },
+          "functions": {
+            "run_graph": 1651,
+            "relu_kernel": 117,
+            "conv_kernel": 110,
+            "add_kernel": 105,
+            "maxpool_kernel": 50,
+            "matmul_kernel": 22,
+            "(boot stub)": 12,
+            "flatten_kernel": 3
+          },
+          "mix": {
+            "branch": 69,
+            "scalar_alu": 206,
+            "scalar_store": 48,
+            "scalar_load": 66,
+            "halt": 1
+          },
+          "packets": 292,
+          "slots_filled": 390,
+          "flushes": 47,
+          "icache_fills": 134,
+          "icache_wait_cycles": 791,
+          "mac_ops": 0,
+          "lane_ops": 0,
+          "dram_bytes": 13160
+        },
+        "halt_drain": {
+          "cycles": 311,
+          "buckets": {
+            "halt:drain": 311
+          },
+          "busy": {
+            "sdma0": 154,
+            "dram_channel": 182,
+            "dcache": 152
+          }
+        }
+      },
+      "functional_non_layer": {
+        "glue": {
+          "perf_delta": {
+            "flops_total": 142,
+            "flops_scalar": 142,
+            "flops_vector": 0,
+            "flops_matmul": 0,
+            "bytes_loaded": 0,
+            "bytes_loaded_sp0": 0,
+            "bytes_loaded_sp1": 0,
+            "bytes_stored": 0,
+            "bytes_stored_sp0": 0,
+            "bytes_stored_sp1": 0,
+            "bytes_written": 140032,
+            "bytes_moved": 554624,
+            "assembly_instructions_executed": 390,
+            "instructions_executed": 2660038,
+            "packets_executed": 292,
+            "packets_executed_non_nop": 292,
+            "packet_slots_executed": 1168,
+            "packet_slots_executed_filled": 390,
+            "packet_slots_executed_non_nop_packets": 1168,
+            "dyn_retired_branch_control": 70,
+            "dyn_retired_sdma": 0,
+            "dyn_retired_scalar_mem": 114,
+            "dyn_retired_scalar_alu": 206,
+            "dyn_retired_vector_mem": 0,
+            "dyn_retired_vector_alu": 0,
+            "dyn_retired_gemm_systolic": 0,
+            "dyn_retired_move_convert": 0
+          },
+          "functions": {
+            "(boot stub)": 1,
+            "run_graph": 291
+          }
+        }
+      },
+      "method": "kernel call in flight, from issued/fetched packet addresses; see bench/inference/sb_stack_runner.py"
+    },
+    "functional": {
+      "packets": 2902293,
+      "upstream_reported_packets": {
+        "functional": 2902293
+      },
+      "perf": {
+        "flops_total": 10754968,
+        "flops_scalar": 1745368,
+        "flops_vector": 2849216,
+        "flops_matmul": 6160384,
+        "bytes_loaded": 414592,
+        "bytes_loaded_sp0": 256000,
+        "bytes_loaded_sp1": 36864,
+        "bytes_stored": 140032,
+        "bytes_stored_sp0": 108544,
+        "bytes_stored_sp1": 18432,
+        "bytes_written": 140032,
+        "bytes_moved": 554624,
+        "assembly_instructions_executed": 2660038,
+        "instructions_executed": 2660038,
+        "packets_static_total": 2700,
+        "packets_static_non_nop": 2080,
+        "packet_slots_total": 10800,
+        "packet_slots_filled": 2393,
+        "packet_slots_total_non_nop_packets": 8320,
+        "packets_executed": 2902293,
+        "packets_executed_non_nop": 2304087,
+        "packet_slots_executed": 11609172,
+        "packet_slots_executed_filled": 2660038,
+        "packet_slots_executed_non_nop_packets": 9216348,
+        "dyn_retired_branch_control": 384567,
+        "dyn_retired_sdma": 6837,
+        "dyn_retired_scalar_mem": 278939,
+        "dyn_retired_scalar_alu": 1774295,
+        "dyn_retired_vector_mem": 34100,
+        "dyn_retired_vector_alu": 89038,
+        "dyn_retired_gemm_systolic": 6016,
+        "dyn_retired_move_convert": 86246,
+        "arithmetic_intensity": 19.39145799676898,
+        "arithmetic_intensity_load_store": 19.39145799676898,
+        "arithmetic_intensity_loads": 25.941089070700833,
+        "packet_slot_utilization_pct": 22.157407407407405,
+        "packet_slot_utilization_non_nop_packets_pct": 28.76201923076923,
+        "packet_slot_utilization_executed_pct": 22.91324480333309,
+        "packet_slot_utilization_executed_non_nop_packets_pct": 28.862169701057294
+      },
+      "elapsed_s": 41.815
+    },
+    "cycle_accurate": {
+      "cycles": 7639820,
+      "upstream_reported_cycles": {
+        "cycle-accurate": 7639820
+      },
+      "cycle_breakdown": {
+        "issue": 2304087,
+        "stall:hazard:scalar_alu": 1855496,
+        "frontend:refill": 1083225,
+        "frontend:icache": 903636,
+        "stall:hazard:scalar_load": 495315,
+        "stall:regfile": 234534,
+        "stall:hazard:scalar_muldiv": 209221,
+        "stall:hazard:sdma": 182818,
+        "stall:hazard:branch": 129010,
+        "stall:hazard:move": 123060,
+        "stall:scpad_order": 39168,
+        "stall:ex4": 34399,
+        "stall:hazard:vreg_load": 17596,
+        "stall:hazard:vector_lane": 13233,
+        "stall:ex1": 11566,
+        "stall:ex2": 2898,
+        "halt:drain": 311,
+        "stall:ex5": 247
+      },
+      "cycle_shares": {
+        "issue": 0.3015891735669165,
+        "frontend_icache_miss": 0.11827975004646707,
+        "frontend_refill_after_flush": 0.14178671748810837,
+        "stall_register_hazard": 0.39604977604184394,
+        "stall_other": 0.042253875091297965,
+        "halt_drain": 4.070776536619973e-05,
+        "stall_hazard_waiting_on": {
+          "scalar_alu": 0.24287169069428338,
+          "scalar_load": 0.06483333376964379,
+          "scalar_muldiv": 0.027385592854281906,
+          "sdma": 0.023929621378514152,
+          "branch": 0.016886523504480472,
+          "move": 0.01610770934393742,
+          "vreg_load": 0.0023031956250278147,
+          "vector_lane": 0.0017321088716749872
+        }
+      },
+      "unit_busy": {
+        "lsu": {
+          "cycles": 918706,
+          "fraction": 0.12025230960938871
+        },
+        "dcache": {
+          "cycles": 880236,
+          "fraction": 0.11521685065878516
+        },
+        "dram_channel": {
+          "cycles": 812976,
+          "fraction": 0.10641297831624305
+        },
+        "ex4": {
+          "cycles": 491435,
+          "fraction": 0.06432546840108798
+        },
+        "lanes": {
+          "cycles": 178076,
+          "fraction": 0.023308926126531775
+        },
+        "gsau": {
+          "cycles": 117312,
+          "fraction": 0.015355335596911969
+        },
+        "ex2": {
+          "cycles": 97172,
+          "fraction": 0.012719147833325915
+        },
+        "array": {
+          "cycles": 96256,
+          "fraction": 0.012599249720543155
+        },
+        "sdma3": {
+          "cycles": 72360,
+          "fraction": 0.009471427337293286
+        },
+        "sdma0": {
+          "cycles": 62585,
+          "fraction": 0.008191946930686849
+        },
+        "vlsu0": {
+          "cycles": 62048,
+          "fraction": 0.008121657316533635
+        },
+        "vlsu3": {
+          "cycles": 52592,
+          "fraction": 0.006883931820383203
+        },
+        "vlsu1": {
+          "cycles": 38144,
+          "fraction": 0.004992787788193963
+        },
+        "sdma2": {
+          "cycles": 22430,
+          "fraction": 0.002935933045542958
+        },
+        "vlsu2": {
+          "cycles": 15312,
+          "fraction": 0.0020042357018882646
+        },
+        "sdma1": {
+          "cycles": 9335,
+          "fraction": 0.0012218874266671205
+        }
+      },
+      "unit_utilisation": {
+        "systolic_array": 0.012599249720543155,
+        "gsau": 0.015355335596911969,
+        "vector_lanes": 0.023308926126531775,
+        "vector_load_store": {
+          "vlsu0": 0.008121657316533635,
+          "vlsu1": 0.004992787788193963,
+          "vlsu2": 0.0020042357018882646,
+          "vlsu3": 0.006883931820383203
+        },
+        "transpose": 0.0,
+        "scalar_execute": {
+          "ex2": 0.012719147833325915,
+          "ex4": 0.06432546840108798
+        },
+        "scalar_lsu": 0.12025230960938871,
+        "dcache": 0.11521685065878516,
+        "sdma": {
+          "sdma0": 0.008191946930686849,
+          "sdma1": 0.0012218874266671205,
+          "sdma2": 0.002935933045542958,
+          "sdma3": 0.009471427337293286
+        },
+        "sdma_any_upper_bound": 0.021821194740190213,
+        "dram_channel": 0.10641297831624305
+      },
+      "instruction_mix": {
+        "scalar_alu": 1528863,
+        "branch": 384566,
+        "scalar_muldiv": 245432,
+        "scalar_load": 237310,
+        "vector_lane": 89038,
+        "convert": 80870,
+        "scalar_store": 41629,
+        "vreg_load": 21012,
+        "vreg_store": 13088,
+        "sdma_store": 6590,
+        "move": 5376,
+        "weight_load": 3008,
+        "gemm": 3008,
+        "sdma_load": 247,
+        "halt": 1
+      },
+      "instruction_mix_by_unit": {
+        "scalar": 1855165,
+        "scalar_mem": 278939,
+        "branch": 384567,
+        "vector": 94414,
+        "vector_mem": 34100,
+        "systolic": 6016,
+        "sdma": 6837,
+        "other": 0
+      },
+      "issue": {
+        "packets": 2304087,
+        "packets_per_cycle": 0.3015891735669165,
+        "ops": 2660038,
+        "ops_per_cycle": 0.3481807162995987,
+        "slot_utilization": 0.28862169701057294,
+        "flushes": 189692,
+        "packets_fetched": 3259646
+      },
+      "memory": {
+        "dram_bursts": 812976,
+        "dram_bytes": 6503808,
+        "dram_bytes_per_cycle": 0.8513038265299444,
+        "dram_peak_bytes_per_cycle": 8,
+        "dram_channel_busy": 0.10641297831624305,
+        "axi": null,
+        "masters": {
+          "icache": {
+            "bursts": 695336,
+            "bytes": 5562688,
+            "read_bytes": 5562688,
+            "write_bytes": 0,
+            "wait_cycles": 958
+          },
+          "dcache": {
+            "bursts": 43416,
+            "bytes": 347328,
+            "read_bytes": 340736,
+            "write_bytes": 6592,
+            "wait_cycles": 1708
+          },
+          "scpad0": {
+            "bursts": 45568,
+            "bytes": 364544,
+            "wait_cycles": 26375
+          },
+          "scpad1": {
+            "bursts": 6912,
+            "bytes": 55296,
+            "wait_cycles": 4092
+          },
+          "scpad2": {
+            "bursts": 14848,
+            "bytes": 118784,
+            "wait_cycles": 5818
+          },
+          "scpad3": {
+            "bursts": 6896,
+            "bytes": 55168,
+            "wait_cycles": 138
+          }
+        },
+        "icache": {
+          "fills": 86917,
+          "iwait_cycles": 435543
+        },
+        "dcache": {
+          "requests": 278986,
+          "hits": 273414,
+          "misses": 5355,
+          "secondary": 170,
+          "retries": 47,
+          "fills": 5355,
+          "present_fills": 31,
+          "evictions": 5260,
+          "writebacks": 99,
+          "flush_writebacks": 4,
+          "max_mshrs": 4,
+          "fill_wait_cycles": 242,
+          "mem_wait_cycles": 28328
+        },
+        "scratchpad": [
+          {
+            "tile": 0,
+            "reads": 9452,
+            "writes": 7552,
+            "stalls": 0,
+            "read_queue": 0,
+            "write_queue": 0
+          },
+          {
+            "tile": 1,
+            "reads": 5056,
+            "writes": 3584,
+            "stalls": 0,
+            "read_queue": 0,
+            "write_queue": 0
+          },
+          {
+            "tile": 2,
+            "reads": 1914,
+            "writes": 1856,
+            "stalls": 0,
+            "read_queue": 0,
+            "write_queue": 0
+          },
+          {
+            "tile": 3,
+            "reads": 13102,
+            "writes": 6574,
+            "stalls": 0,
+            "read_queue": 0,
+            "write_queue": 0
+          }
+        ]
+      },
+      "work": {
+        "flops": 9009600,
+        "lane_flops": 2849216,
+        "array_flops": 6160384,
+        "flops_per_cycle": 1.1792948001392702,
+        "array_mac_utilization": 0.0003937265537669736,
+        "arithmetic_intensity": 1.3852807462950936
+      },
+      "cycles_by_function": [
+        {
+          "function": "atalla_stage_row",
+          "cycles": 3261097,
+          "issued": 1206556,
+          "packets": 137,
+          "waits": {
+            "stall:hazard:scalar_alu": 1151011,
+            "frontend:refill": 339660,
+            "stall:hazard:scalar_load": 275185,
+            "stall:hazard:move": 118646,
+            "stall:hazard:scalar_muldiv": 63940,
+            "stall:hazard:branch": 47513,
+            "stall:regfile": 35264,
+            "frontend:icache": 21524,
+            "stall:hazard:vector_lane": 1798
+          },
+          "share": 0.42685521386629527
+        },
+        {
+          "function": "maxpool_kernel",
+          "cycles": 1322599,
+          "issued": 393508,
+          "packets": 289,
+          "waits": {
+            "stall:hazard:scalar_alu": 305364,
+            "frontend:refill": 161837,
+            "frontend:icache": 134511,
+            "stall:hazard:scalar_load": 121413,
+            "stall:regfile": 102490,
+            "stall:hazard:scalar_muldiv": 72144,
+            "stall:hazard:branch": 19042,
+            "stall:ex4": 12281,
+            "stall:ex5": 9
+          },
+          "share": 0.17311913107900448
+        },
+        {
+          "function": "conv_kernel",
+          "cycles": 1003510,
+          "issued": 259797,
+          "packets": 547,
+          "waits": {
+            "frontend:icache": 265088,
+            "stall:hazard:scalar_alu": 161647,
+            "frontend:refill": 87801,
+            "stall:hazard:scalar_load": 79146,
+            "stall:hazard:scalar_muldiv": 59802,
+            "stall:regfile": 47224,
+            "stall:ex4": 21528,
+            "stall:ex1": 11438,
+            "stall:hazard:branch": 6981,
+            "stall:ex2": 2898,
+            "stall:ex5": 160
+          },
+          "share": 0.13135257113387488
+        },
+        {
+          "function": "atalla_extract_row",
+          "cycles": 774600,
+          "issued": 180480,
+          "packets": 212,
+          "waits": {
+            "frontend:icache": 307115,
+            "frontend:refill": 117992,
+            "stall:hazard:scalar_alu": 102271,
+            "stall:hazard:branch": 41646,
+            "stall:hazard:scalar_muldiv": 10498,
+            "stall:hazard:vreg_load": 8802,
+            "stall:regfile": 2944,
+            "stall:hazard:scalar_load": 2852
+          },
+          "share": 0.10138982332044472
+        },
+        {
+          "function": "atalla_write_value",
+          "cycles": 700548,
+          "issued": 169728,
+          "packets": 38,
+          "waits": {
+            "frontend:icache": 146703,
+            "stall:hazard:scalar_alu": 108990,
+            "frontend:refill": 97693,
+            "stall:hazard:sdma": 89252,
+            "stall:scpad_order": 39168,
+            "stall:regfile": 32640,
+            "stall:hazard:scalar_load": 10916,
+            "stall:hazard:vector_lane": 5458
+          },
+          "share": 0.09169692479665752
+        },
+        {
+          "function": "atalla_compute_tile",
+          "cycles": 262514,
+          "issued": 47882,
+          "packets": 154,
+          "waits": {
+            "frontend:refill": 140708,
+            "stall:hazard:sdma": 23294,
+            "frontend:icache": 17199,
+            "stall:hazard:vreg_load": 8794,
+            "stall:hazard:scalar_alu": 6413,
+            "stall:hazard:branch": 5209,
+            "stall:hazard:move": 4414,
+            "stall:hazard:vector_lane": 4290,
+            "stall:regfile": 4152,
+            "stall:hazard:scalar_load": 159
+          },
+          "share": 0.03436128076315934
+        },
+        {
+          "function": "matmul_kernel",
+          "cycles": 164361,
+          "issued": 19212,
+          "packets": 269,
+          "waits": {
+            "frontend:refill": 92737,
+            "stall:hazard:sdma": 33663,
+            "stall:hazard:scalar_alu": 5991,
+            "stall:regfile": 4970,
+            "stall:hazard:branch": 4713,
+            "frontend:icache": 2530,
+            "stall:hazard:scalar_load": 305,
+            "stall:hazard:scalar_muldiv": 162,
+            "stall:ex5": 78
+          },
+          "share": 0.021513726763195993
+        },
+        {
+          "function": "relu_kernel",
+          "cycles": 92742,
+          "issued": 13424,
+          "packets": 131,
+          "waits": {
+            "frontend:refill": 34949,
+            "stall:hazard:sdma": 28221,
+            "stall:hazard:scalar_alu": 4209,
+            "stall:regfile": 3156,
+            "frontend:icache": 3118,
+            "stall:hazard:branch": 2967,
+            "stall:hazard:vector_lane": 1402,
+            "stall:hazard:scalar_load": 1116,
+            "stall:hazard:scalar_muldiv": 136,
+            "stall:ex4": 44
+          },
+          "share": 0.012139291239845964
+        },
+        {
+          "function": "flatten_kernel",
+          "cycles": 29397,
+          "issued": 8444,
+          "packets": 169,
+          "waits": {
+            "stall:hazard:scalar_alu": 7969,
+            "stall:hazard:scalar_load": 3870,
+            "frontend:icache": 2666,
+            "stall:hazard:scalar_muldiv": 2320,
+            "frontend:refill": 2098,
+            "stall:regfile": 1052,
+            "stall:ex4": 513,
+            "stall:hazard:branch": 337,
+            "stall:ex1": 128
+          },
+          "share": 0.0038478655256275673
+        },
+        {
+          "function": "add_kernel",
+          "cycles": 26235,
+          "issued": 4764,
+          "packets": 168,
+          "waits": {
+            "stall:hazard:sdma": 8388,
+            "frontend:refill": 7647,
+            "frontend:icache": 1839,
+            "stall:hazard:scalar_alu": 1515,
+            "stall:regfile": 606,
+            "stall:hazard:branch": 597,
+            "stall:hazard:scalar_load": 342,
+            "stall:hazard:vector_lane": 285,
+            "stall:hazard:scalar_muldiv": 219,
+            "stall:ex4": 33
+          },
+          "share": 0.0034339814288818324
+        },
+        {
+          "function": "run_graph",
+          "cycles": 1882,
+          "issued": 291,
+          "packets": 314,
+          "waits": {
+            "frontend:icache": 1320,
+            "stall:hazard:scalar_alu": 116,
+            "frontend:refill": 103,
+            "stall:regfile": 36,
+            "stall:hazard:scalar_load": 11,
+            "stall:hazard:branch": 5
+          },
+          "share": 0.0002463408823768099
+        },
+        {
+          "function": "(halt drain)",
+          "cycles": 311,
+          "issued": 0,
+          "packets": 1,
+          "waits": {
+            "halt:drain": 311
+          },
+          "share": 4.070776536619973e-05
+        },
+        {
+          "function": "(boot stub)",
+          "cycles": 24,
+          "issued": 1,
+          "packets": 3,
+          "waits": {
+            "frontend:icache": 23
+          },
+          "share": 3.1414352694173425e-06
+        }
+      ],
+      "top_packets": [
+        {
+          "pc": 33500,
+          "where": "0x82dc (atalla_stage_row_block3+120)",
+          "packet": "bne.s x11, x11, x14, 60",
+          "cycles": 167542,
+          "issued": 14848,
+          "waits": {
+            "stall:hazard:scalar_load": 152578,
+            "frontend:icache": 116
+          },
+          "function": "atalla_stage_row"
+        },
+        {
+          "pc": 45880,
+          "where": "0xb338 (atalla_write_value_block1+520)",
+          "packet": "addi.s x9, x10, 0",
+          "cycles": 95780,
+          "issued": 6528,
+          "waits": {
+            "stall:hazard:sdma": 89252
+          },
+          "function": "atalla_write_value"
+        },
+        {
+          "pc": 33960,
+          "where": "0x84a8 (atalla_stage_row_block6+160)",
+          "packet": "sra.s x9, x9, x11",
+          "cycles": 75529,
+          "issued": 11216,
+          "waits": {
+            "stall:hazard:scalar_load": 53097,
+            "frontend:refill": 11170,
+            "frontend:icache": 46
+          },
+          "function": "atalla_stage_row"
+        },
+        {
+          "pc": 35060,
+          "where": "0x88f4 (atalla_stage_row_block11+80)",
+          "packet": "sll.s x10, x14, x10",
+          "cycles": 74306,
+          "issued": 14848,
+          "waits": {
+            "stall:regfile": 29696,
+            "stall:hazard:scalar_alu": 29686,
+            "frontend:refill": 46,
+            "frontend:icache": 30
+          },
+          "function": "atalla_stage_row"
+        },
+        {
+          "pc": 33400,
+          "where": "0x8278 (atalla_stage_row_block3+20)",
+          "packet": "sub.s x14, x0, x14",
+          "cycles": 59682,
+          "issued": 14848,
+          "waits": {
+            "stall:hazard:scalar_alu": 29580,
+            "frontend:refill": 14848,
+            "frontend:icache": 406
+          },
+          "function": "atalla_stage_row"
+        },
+        {
+          "pc": 34620,
+          "where": "0x873c (atalla_stage_row_block9+120)",
+          "packet": "lw.s x14, x9, 0 | add.vs v1, v2, x11, m1",
+          "cycles": 59530,
+          "issued": 14848,
+          "waits": {
+            "stall:hazard:scalar_alu": 29604,
+            "stall:hazard:move": 14802,
+            "frontend:icache": 276
+          },
+          "function": "atalla_stage_row"
+        },
+        {
+          "pc": 34140,
+          "where": "0x855c (atalla_stage_row_block7+120)",
+          "packet": "lw.s x14, x9, 0 | add.vs v1, v2, x11, m1",
+          "cycles": 59438,
+          "issued": 14848,
+          "waits": {
+            "stall:hazard:scalar_alu": 29650,
+            "stall:hazard:move": 14848,
+            "frontend:icache": 92
+          },
+          "function": "atalla_stage_row"
+        },
+        {
+          "pc": 33680,
+          "where": "0x8390 (atalla_stage_row_block5+100)",
+          "packet": "add.s x9, x12, x9 | add.vs v1, v2, x11, m1",
+          "cycles": 59398,
+          "issued": 14848,
+          "waits": {
+            "stall:hazard:move": 44452,
+            "frontend:icache": 92,
+            "frontend:refill": 6
+          },
+          "function": "atalla_stage_row"
+        },
+        {
+          "pc": 35100,
+          "where": "0x891c (atalla_stage_row_block11+120)",
+          "packet": "addi.s x10, x9, 0 | add.vs v1, v2, x11, m1",
+          "cycles": 59392,
+          "issued": 14848,
+          "waits": {
+            "stall:hazard:move": 44544
+          },
+          "function": "atalla_stage_row"
+        },
+        {
+          "pc": 33340,
+          "where": "0x823c (atalla_stage_row_block2+20)",
+          "packet": "blt.s x10, x10, x9, 8",
+          "cycles": 52304,
+          "issued": 16704,
+          "waits": {
+            "stall:hazard:scalar_alu": 33292,
+            "frontend:refill": 1856,
+            "frontend:icache": 452
+          },
+          "function": "atalla_stage_row"
+        },
+        {
+          "pc": 34540,
+          "where": "0x86ec (atalla_stage_row_block9+40)",
+          "packet": "muli.s x9, x9, 4 | addi.s x16, x0, 1",
+          "cycles": 48542,
+          "issued": 14848,
+          "waits": {
+            "stall:hazard:scalar_alu": 29691,
+            "frontend:refill": 3998,
+            "frontend:icache": 5
+          },
+          "function": "atalla_stage_row"
+        },
+        {
+          "pc": 33320,
+          "where": "0x8228 (atalla_stage_row_block2)",
+          "packet": "addi.s x9, x0, 32",
+          "cycles": 48268,
+          "issued": 16704,
+          "waits": {
+            "stall:hazard:branch": 29604,
+            "frontend:refill": 1798,
+            "frontend:icache": 162
+          },
+          "function": "atalla_stage_row"
+        },
+        {
+          "pc": 33620,
+          "where": "0x8354 (atalla_stage_row_block5+40)",
+          "packet": "muli.s x9, x9, 4 | addi.s x15, x0, 1",
+          "cycles": 48227,
+          "issued": 14848,
+          "waits": {
+            "stall:hazard:scalar_alu": 29644,
+            "frontend:refill": 3631,
+            "frontend:icache": 104
+          },
+          "function": "atalla_stage_row"
+        },
+        {
+          "pc": 34060,
+          "where": "0x850c (atalla_stage_row_block7+40)",
+          "packet": "muli.s x9, x9, 4 | addi.s x16, x0, 1",
+          "cycles": 48160,
+          "issued": 14848,
+          "waits": {
+            "stall:hazard:scalar_alu": 29650,
+            "frontend:refill": 3570,
+            "frontend:icache": 92
+          },
+          "function": "atalla_stage_row"
+        },
+        {
+          "pc": 45860,
+          "where": "0xb324 (atalla_write_value_block1+500)",
+          "packet": "scpad.st x10, x12, x9",
+          "cycles": 47836,
+          "issued": 6528,
+          "waits": {
+            "stall:scpad_order": 39168,
+            "frontend:icache": 2140
+          },
+          "function": "atalla_write_value"
+        },
+        {
+          "pc": 34300,
+          "where": "0x85fc (atalla_stage_row_block8+40)",
+          "packet": "and.s x11, x14, x9",
+          "cycles": 45327,
+          "issued": 11278,
+          "waits": {
+            "stall:hazard:scalar_alu": 22464,
+            "frontend:refill": 11278,
+            "frontend:icache": 307
+          },
+          "function": "atalla_stage_row"
+        },
+        {
+          "pc": 34420,
+          "where": "0x8674 (atalla_stage_row_block8+160)",
+          "packet": "slli.s x11, x11, 3",
+          "cycles": 45296,
+          "issued": 11278,
+          "waits": {
+            "stall:hazard:scalar_alu": 22464,
+            "frontend:refill": 11278,
+            "frontend:icache": 276
+          },
+          "function": "atalla_stage_row"
+        },
+        {
+          "pc": 34280,
+          "where": "0x85e8 (atalla_stage_row_block8+20)",
+          "packet": "sub.s x9, x0, x9",
+          "cycles": 45071,
+          "issued": 11278,
+          "waits": {
+            "stall:hazard:scalar_alu": 22474,
+            "frontend:refill": 11237,
+            "frontend:icache": 82
+          },
+          "function": "atalla_stage_row"
+        },
+        {
+          "pc": 34400,
+          "where": "0x8660 (atalla_stage_row_block8+140)",
+          "packet": "andi.s x11, x14, 2 | lw.s x9, x9, 0",
+          "cycles": 45066,
+          "issued": 11278,
+          "waits": {
+            "stall:hazard:scalar_alu": 22464,
+            "frontend:refill": 11232,
+            "frontend:icache": 92
+          },
+          "function": "atalla_stage_row"
+        },
+        {
+          "pc": 33840,
+          "where": "0x8430 (atalla_stage_row_block6+40)",
+          "packet": "and.s x14, x11, x9",
+          "cycles": 44910,
+          "issued": 11216,
+          "waits": {
+            "stall:hazard:scalar_alu": 22340,
+            "frontend:refill": 11216,
+            "frontend:icache": 138
+          },
+          "function": "atalla_stage_row"
+        },
+        {
+          "pc": 33820,
+          "where": "0x841c (atalla_stage_row_block6+20)",
+          "packet": "sub.s x9, x0, x9",
+          "cycles": 44864,
+          "issued": 11216,
+          "waits": {
+            "stall:hazard:scalar_alu": 22432,
+            "frontend:refill": 11216
+          },
+          "function": "atalla_stage_row"
+        },
+        {
+          "pc": 33460,
+          "where": "0x82b4 (atalla_stage_row_block3+80)",
+          "packet": "lw.s x11, x9, 0",
+          "cycles": 44834,
+          "issued": 14848,
+          "waits": {
+            "stall:hazard:scalar_alu": 29580,
+            "frontend:icache": 348,
+            "frontend:refill": 58
+          },
+          "function": "atalla_stage_row"
+        },
+        {
+          "pc": 33660,
+          "where": "0x837c (atalla_stage_row_block5+80)",
+          "packet": "mv.stm m1, x15",
+          "cycles": 44728,
+          "issued": 14848,
+          "waits": {
+            "stall:hazard:scalar_alu": 29604,
+            "frontend:icache": 276
+          },
+          "function": "atalla_stage_row"
+        },
+        {
+          "pc": 34100,
+          "where": "0x8534 (atalla_stage_row_block7+80)",
+          "packet": "sll.s x15, x16, x15",
+          "cycles": 44728,
+          "issued": 14848,
+          "waits": {
+            "stall:hazard:scalar_alu": 29604,
+            "frontend:icache": 276
+          },
+          "function": "atalla_stage_row"
+        },
+        {
+          "pc": 33700,
+          "where": "0x83a4 (atalla_stage_row_block5+120)",
+          "packet": "lw.s x14, x9, 0 | addi.s x11, x0, 1",
+          "cycles": 44636,
+          "issued": 14848,
+          "waits": {
+            "stall:hazard:scalar_alu": 29696,
+            "frontend:icache": 92
+          },
+          "function": "atalla_stage_row"
+        },
+        {
+          "pc": 35080,
+          "where": "0x8908 (atalla_stage_row_block11+100)",
+          "packet": "mv.stm m1, x10",
+          "cycles": 44595,
+          "issued": 14848,
+          "waits": {
+            "stall:hazard:scalar_alu": 29696,
+            "frontend:refill": 41,
+            "frontend:icache": 10
+          },
+          "function": "atalla_stage_row"
+        },
+        {
+          "pc": 34220,
+          "where": "0x85ac (atalla_stage_row_block7+200)",
+          "packet": "bne.s x14, x14, x11, 104",
+          "cycles": 44590,
+          "issued": 14848,
+          "waits": {
+            "stall:hazard:scalar_alu": 29650,
+            "frontend:icache": 46,
+            "frontend:refill": 46
+          },
+          "function": "atalla_stage_row"
+        },
+        {
+          "pc": 34580,
+          "where": "0x8714 (atalla_stage_row_block9+80)",
+          "packet": "sll.s x15, x16, x15",
+          "cycles": 44590,
+          "issued": 14848,
+          "waits": {
+            "stall:hazard:scalar_alu": 29650,
+            "frontend:icache": 92
+          },
+          "function": "atalla_stage_row"
+        },
+        {
+          "pc": 34700,
+          "where": "0x878c (atalla_stage_row_block9+200)",
+          "packet": "bne.s x14, x14, x11, 88",
+          "cycles": 44590,
+          "issued": 14848,
+          "waits": {
+            "stall:hazard:scalar_alu": 29691,
+            "frontend:refill": 41,
+            "frontend:icache": 10
+          },
+          "function": "atalla_stage_row"
+        },
+        {
+          "pc": 33640,
+          "where": "0x8368 (atalla_stage_row_block5+60)",
+          "packet": "sll.s x15, x15, x10",
+          "cycles": 44544,
+          "issued": 14848,
+          "waits": {
+            "stall:hazard:scalar_alu": 29644,
+            "frontend:icache": 52
+          },
+          "function": "atalla_stage_row"
+        },
+        {
+          "pc": 34120,
+          "where": "0x8548 (atalla_stage_row_block7+100)",
+          "packet": "mv.stm m1, x15 | add.s x9, x12, x9",
+          "cycles": 44544,
+          "issued": 14848,
+          "waits": {
+            "stall:hazard:scalar_alu": 29604,
+            "frontend:icache": 92
+          },
+          "function": "atalla_stage_row"
+        },
+        {
+          "pc": 34600,
+          "where": "0x8728 (atalla_stage_row_block9+100)",
+          "packet": "mv.stm m1, x15 | add.s x9, x12, x9",
+          "cycles": 44544,
+          "issued": 14848,
+          "waits": {
+            "stall:hazard:scalar_alu": 29650,
+            "frontend:icache": 46
+          },
+          "function": "atalla_stage_row"
+        },
+        {
+          "pc": 33760,
+          "where": "0x83e0 (atalla_stage_row_block5+180)",
+          "packet": "bne.s x14, x14, x11, 100",
+          "cycles": 44498,
+          "issued": 14848,
+          "waits": {
+            "stall:hazard:scalar_load": 14802,
+            "stall:hazard:scalar_alu": 14802,
+            "frontend:icache": 46
+          },
+          "function": "atalla_stage_row"
+        },
+        {
+          "pc": 34880,
+          "where": "0x8840 (atalla_stage_row_block10+140)",
+          "packet": "andi.s x11, x14, 2 | lw.s x9, x9, 0",
+          "cycles": 43860,
+          "issued": 10896,
+          "waits": {
+            "stall:hazard:scalar_alu": 21700,
+            "frontend:refill": 10896,
+            "frontend:icache": 368
+          },
+          "function": "atalla_stage_row"
+        },
+        {
+          "pc": 34780,
+          "where": "0x87dc (atalla_stage_row_block10+40)",
+          "packet": "and.s x11, x14, x9",
+          "cycles": 43584,
+          "issued": 10896,
+          "waits": {
+            "stall:hazard:scalar_alu": 21751,
+            "frontend:refill": 10855,
+            "frontend:icache": 82
+          },
+          "function": "atalla_stage_row"
+        },
+        {
+          "pc": 34900,
+          "where": "0x8854 (atalla_stage_row_block10+160)",
+          "packet": "slli.s x11, x11, 3",
+          "cycles": 43584,
+          "issued": 10896,
+          "waits": {
+            "stall:hazard:scalar_alu": 21746,
+            "frontend:refill": 10850,
+            "frontend:icache": 92
+          },
+          "function": "atalla_stage_row"
+        },
+        {
+          "pc": 34760,
+          "where": "0x87c8 (atalla_stage_row_block10+20)",
+          "packet": "sub.s x9, x0, x9",
+          "cycles": 43543,
+          "issued": 10896,
+          "waits": {
+            "stall:hazard:scalar_alu": 21710,
+            "frontend:refill": 10855,
+            "frontend:icache": 82
+          },
+          "function": "atalla_stage_row"
+        },
+        {
+          "pc": 35160,
+          "where": "0x8958 (atalla_stage_row_block12+20)",
+          "packet": "sub.s x9, x0, x9",
+          "cycles": 39736,
+          "issued": 9934,
+          "waits": {
+            "stall:hazard:scalar_alu": 19868,
+            "frontend:refill": 9934
+          },
+          "function": "atalla_stage_row"
+        },
+        {
+          "pc": 35180,
+          "where": "0x896c (atalla_stage_row_block12+40)",
+          "packet": "and.s x11, x14, x9",
+          "cycles": 39736,
+          "issued": 9934,
+          "waits": {
+            "stall:hazard:scalar_alu": 19868,
+            "frontend:refill": 9934
+          },
+          "function": "atalla_stage_row"
+        },
+        {
+          "pc": 35300,
+          "where": "0x89e4 (atalla_stage_row_block12+160)",
+          "packet": "slli.s x11, x11, 3",
+          "cycles": 39736,
+          "issued": 9934,
+          "waits": {
+            "stall:hazard:scalar_alu": 19822,
+            "frontend:refill": 9888,
+            "frontend:icache": 92
+          },
+          "function": "atalla_stage_row"
+        }
+      ],
+      "elapsed_s": 3362.403
+    },
+    "inference": {
+      "cycle-accurate": {
+        "class": "triangle",
+        "class_index": 3,
+        "confidence": 0.989965558052063,
+        "logit": 3.8125,
+        "logits": [
+          -2.875,
+          -1.3125,
+          -2.015625,
+          3.8125
+        ],
+        "probabilities": [
+          0.0012338879751041532,
+          0.005886550527065992,
+          0.0029140536207705736,
+          0.989965558052063
+        ],
+        "scale": 0.03125,
+        "backend": "cycle-accurate",
+        "packets": null,
+        "cycles": 7639820,
+        "weights": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/stack/atalla-inference/weights/shapes-low.pt",
+        "image": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/stack/atalla-inference/tests/tri_wide.jpg",
+        "prepared_image": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/alexnet_small_checkpoint__shapes-low-tri_wide__20261129-1634/build-cycle-accurate/prepared_input.png",
+        "preprocessing": "foreground_frame_grayscale_0_to_1_repeat3",
+        "polarity": {
+          "mode": "auto",
+          "background": "light"
+        },
+        "invert": false,
+        "elf": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/alexnet_small_checkpoint__shapes-low-tri_wide__20261129-1634/build-cycle-accurate/output.elf"
+      },
+      "functional": {
+        "class": "triangle",
+        "class_index": 3,
+        "confidence": 0.989965558052063,
+        "logit": 3.8125,
+        "logits": [
+          -2.875,
+          -1.3125,
+          -2.015625,
+          3.8125
+        ],
+        "probabilities": [
+          0.0012338879751041532,
+          0.005886550527065992,
+          0.0029140536207705736,
+          0.989965558052063
+        ],
+        "scale": 0.03125,
+        "backend": "functional",
+        "packets": 2902293,
+        "cycles": null,
+        "weights": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/stack/atalla-inference/weights/shapes-low.pt",
+        "image": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/stack/atalla-inference/tests/tri_wide.jpg",
+        "prepared_image": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/alexnet_small_checkpoint__shapes-low-tri_wide__20261129-1634/build-functional/prepared_input.png",
+        "preprocessing": "foreground_frame_grayscale_0_to_1_repeat3",
+        "polarity": {
+          "mode": "auto",
+          "background": "light"
+        },
+        "invert": false,
+        "elf": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/alexnet_small_checkpoint__shapes-low-tri_wide__20261129-1634/build-functional/output.elf"
+      }
+    },
+    "accuracy": {
+      "atol": 0.01,
+      "rtol": 0.03,
+      "layers_total": 22,
+      "layers_passed": 14,
+      "min_cosine": 0.9999411833916507,
+      "max_abs_error_any_layer": 0.09375,
+      "bit_exact_functional_vs_cycle_all_layers": true,
+      "sb_matches_upstream_report": null
+    },
+    "cross_checks": {
+      "functional_non_nop_packets": 2304087,
+      "cycle_accurate_packets_issued": 2304087,
+      "packets_equal": true,
+      "functional_instructions_retired": 2660038,
+      "cycle_accurate_ops_issued": 2660038,
+      "ops_equal": true,
+      "functional_flops_vector_plus_matmul": 9009600,
+      "cycle_accurate_flops_lanes_plus_array": 9009600,
+      "flops_equal": true,
+      "layer_cycles_plus_glue_plus_halt": 7639820,
+      "layer_cycle_sum_equals_cycles": true
+    }
+  },
+  "notes": []
+}

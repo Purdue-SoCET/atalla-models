@@ -1,0 +1,6 @@
+add	5521
+add_1	20098
+add_2	5521
+layer_norm	33734
+matmul	37840
+matmul_1	35231

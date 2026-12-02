@@ -1,0 +1,65 @@
+[
+ {
+  "index": 0,
+  "abi_symbol": "layernorm_kernel",
+  "tensors": [
+   "x",
+   "ln_2_weight",
+   "ln_2_bias",
+   "layer_norm"
+  ]
+ },
+ {
+  "index": 1,
+  "abi_symbol": "matmul_kernel",
+  "tensors": [
+   "layer_norm",
+   "transpose",
+   "matmul"
+  ]
+ },
+ {
+  "index": 2,
+  "abi_symbol": "add_kernel",
+  "tensors": [
+   "matmul",
+   "c_fc_bias",
+   "add_1"
+  ]
+ },
+ {
+  "index": 3,
+  "abi_symbol": "gelu_kernel",
+  "tensors": [
+   "add_1",
+   "gelu"
+  ]
+ },
+ {
+  "index": 4,
+  "abi_symbol": "matmul_kernel",
+  "tensors": [
+   "gelu",
+   "transpose_1",
+   "matmul_1"
+  ]
+ },
+ {
+  "index": 5,
+  "abi_symbol": "add_kernel",
+  "tensors": [
+   "matmul_1",
+   "c_proj_bias",
+   "add_2"
+  ]
+ },
+ {
+  "index": 6,
+  "abi_symbol": "add_kernel",
+  "tensors": [
+   "x",
+   "add_2",
+   "add"
+  ]
+ }
+]

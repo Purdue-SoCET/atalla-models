@@ -1,0 +1,80 @@
+{
+ "schedule_dir": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/cycles-work/pr6_basic",
+ "opt": "O0",
+ "lwvi_last_first": false,
+ "weight_loops_patched": 0,
+ "rc": 0,
+ "wall_s": 348.6,
+ "nodes": {
+  "matmul": {
+   "cos": 0.20958417795357911,
+   "max_abs": 1.447265625,
+   "rel_l2": 1.2573112757359817,
+   "relmax": 0.7592213114754098
+  },
+  "add": {
+   "cos": 0.26020592644424534,
+   "max_abs": 1.4482421875,
+   "rel_l2": 1.22077916637541,
+   "relmax": 0.732707509881423
+  },
+  "relu": {
+   "cos": 0.29836710518856047,
+   "max_abs": 1.2109375,
+   "rel_l2": 1.1841380806800652,
+   "relmax": 1.0
+  },
+  "matmul_1": {
+   "cos": -0.16277117423149215,
+   "max_abs": 1.0859375,
+   "rel_l2": 1.4210879217911934,
+   "relmax": 1.9857142857142858
+  },
+  "add_1": {
+   "cos": -0.15735942154248786,
+   "max_abs": 1.0859375,
+   "rel_l2": 1.3775489320889838,
+   "relmax": 1.793548387096774
+  },
+  "relu_1": {
+   "cos": 0.26669223922068985,
+   "max_abs": 0.60546875,
+   "rel_l2": 1.1015197487320947,
+   "relmax": 1.0
+  },
+  "mul": {
+   "cos": 0.29836710518856047,
+   "max_abs": 0.60546875,
+   "rel_l2": 1.1841380806800652,
+   "relmax": 1.0
+  },
+  "add_2": {
+   "cos": 0.4630318764139361,
+   "max_abs": 0.650390625,
+   "rel_l2": 1.032729922370748,
+   "relmax": 0.8283582089552238
+  },
+  "matmul_2": {
+   "cos": 0.08597161364721413,
+   "max_abs": 0.560546875,
+   "rel_l2": 1.4384516148596331,
+   "relmax": 1.6783625730994152
+  },
+  "add_3": {
+   "cos": 0.422236594591883,
+   "max_abs": 0.560546875,
+   "rel_l2": 1.0274244268446961,
+   "relmax": 1.2927927927927927
+  }
+ },
+ "cycles": 1359971,
+ "first_log_lines": [
+  "assembly written to prog.s",
+  "program image written to prog.in",
+  "graph_schedule.c: 1359971 cycles (345.1 s)",
+  "machine: atalla-0x01: MEISSA, 16 lanes, 16 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-row scratchpad order",
+  "",
+  "1359971 cycles"
+ ],
+ "all_nodes_pass": false
+}

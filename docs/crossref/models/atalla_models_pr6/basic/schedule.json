@@ -1,0 +1,239 @@
+{
+  "backend": "validation-kernels",
+  "inputs": {
+    "x": {
+      "node": "x",
+      "source_node": "x",
+      "result_path": [],
+      "address": 4096,
+      "shape": [
+        1,
+        32
+      ],
+      "dtype": "bfloat16"
+    }
+  },
+  "kernels": [
+    {
+      "node": "matmul",
+      "operation": "matmul",
+      "function": "kernel_matmul",
+      "functions": [
+        "kernel_matmul"
+      ],
+      "source": "gemm.py",
+      "config_address": 6332,
+      "output": {
+        "node": "matmul",
+        "source_node": "matmul",
+        "result_path": [],
+        "address": 12480,
+        "shape": [
+          1,
+          32
+        ],
+        "dtype": "bfloat16"
+      }
+    },
+    {
+      "node": "add",
+      "operation": "add",
+      "function": "kernel_add",
+      "functions": [
+        "kernel_add"
+      ],
+      "source": "add.py",
+      "config_address": 12668,
+      "output": {
+        "node": "add",
+        "source_node": "add",
+        "result_path": [],
+        "address": 33088,
+        "shape": [
+          1,
+          32
+        ],
+        "dtype": "bfloat16"
+      }
+    },
+    {
+      "node": "relu",
+      "operation": "relu",
+      "function": "kernel_relu",
+      "functions": [
+        "kernel_relu"
+      ],
+      "source": "relu.py",
+      "config_address": 33212,
+      "output": {
+        "node": "relu",
+        "source_node": "relu",
+        "result_path": [],
+        "address": 45440,
+        "shape": [
+          1,
+          32
+        ],
+        "dtype": "bfloat16"
+      }
+    },
+    {
+      "node": "matmul_1",
+      "operation": "matmul",
+      "function": "kernel_matmul_1",
+      "functions": [
+        "kernel_matmul_1"
+      ],
+      "source": "gemm.py",
+      "config_address": 47676,
+      "output": {
+        "node": "matmul_1",
+        "source_node": "matmul_1",
+        "result_path": [],
+        "address": 53824,
+        "shape": [
+          1,
+          32
+        ],
+        "dtype": "bfloat16"
+      }
+    },
+    {
+      "node": "add_1",
+      "operation": "add",
+      "function": "kernel_add_1",
+      "functions": [
+        "kernel_add_1"
+      ],
+      "source": "add.py",
+      "config_address": 54012,
+      "output": {
+        "node": "add_1",
+        "source_node": "add_1",
+        "result_path": [],
+        "address": 74432,
+        "shape": [
+          1,
+          32
+        ],
+        "dtype": "bfloat16"
+      }
+    },
+    {
+      "node": "relu_1",
+      "operation": "relu",
+      "function": "kernel_relu_1",
+      "functions": [
+        "kernel_relu_1"
+      ],
+      "source": "relu.py",
+      "config_address": 74556,
+      "output": {
+        "node": "relu_1",
+        "source_node": "relu_1",
+        "result_path": [],
+        "address": 86784,
+        "shape": [
+          1,
+          32
+        ],
+        "dtype": "bfloat16"
+      }
+    },
+    {
+      "node": "mul",
+      "operation": "mul",
+      "function": "kernel_mul",
+      "functions": [
+        "kernel_mul"
+      ],
+      "source": "mul.py",
+      "config_address": 86908,
+      "output": {
+        "node": "mul",
+        "source_node": "mul",
+        "result_path": [],
+        "address": 107328,
+        "shape": [
+          1,
+          32
+        ],
+        "dtype": "bfloat16"
+      }
+    },
+    {
+      "node": "add_2",
+      "operation": "add",
+      "function": "kernel_add_2",
+      "functions": [
+        "kernel_add_2"
+      ],
+      "source": "add.py",
+      "config_address": 107452,
+      "output": {
+        "node": "add_2",
+        "source_node": "add_2",
+        "result_path": [],
+        "address": 127872,
+        "shape": [
+          1,
+          32
+        ],
+        "dtype": "bfloat16"
+      }
+    },
+    {
+      "node": "matmul_2",
+      "operation": "matmul",
+      "function": "kernel_matmul_2",
+      "functions": [
+        "kernel_matmul_2"
+      ],
+      "source": "gemm.py",
+      "config_address": 132092,
+      "output": {
+        "node": "matmul_2",
+        "source_node": "matmul_2",
+        "result_path": [],
+        "address": 138240,
+        "shape": [
+          1,
+          32
+        ],
+        "dtype": "bfloat16"
+      }
+    },
+    {
+      "node": "add_3",
+      "operation": "add",
+      "function": "kernel_add_3",
+      "functions": [
+        "kernel_add_3"
+      ],
+      "source": "add.py",
+      "config_address": 138492,
+      "output": {
+        "node": "add_3",
+        "source_node": "add_3",
+        "result_path": [],
+        "address": 158912,
+        "shape": [
+          1,
+          32
+        ],
+        "dtype": "bfloat16"
+      }
+    }
+  ],
+  "outputs": {
+    "node": "add_3",
+    "source_node": "add_3",
+    "result_path": [],
+    "address": 158912,
+    "shape": [
+      1,
+      32
+    ],
+    "dtype": "bfloat16"
+  }
+}

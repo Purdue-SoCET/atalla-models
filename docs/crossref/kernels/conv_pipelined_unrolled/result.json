@@ -1,0 +1,61 @@
+{
+ "kernel": "conv_pipelined_unrolled",
+ "source": "atalla-sim/third_party/aihw-ppci-compiler/test_validation_kernels/conv_pipelined_unrolled.c",
+ "source_sha256": "64d6f4e7e50ce0872524d265b10ab96c0459b957c5614e4041b59cd68adadd7d",
+ "compile_flags": "atalla_cc --machine atalla -O 2 -p -S",
+ "asm_sha256": "34ae86f67f2fb69803428dfda7c815ddcc3b7b9069f3c4c9e665fddb2da2e165",
+ "image_sha256": "a5c717f7aa20700c75249f270b904c007a8a43972a63b8dae50892142a6adfcd",
+ "seeded_dram_words": 122,
+ "atalla_sim_default": {
+  "machine": "atalla-0x01: MEISSA, 16 lanes, 16 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-row scratchpad order",
+  "cycles": 1790,
+  "packets_issued": 78,
+  "ops_issued": 86,
+  "cycle_breakdown": {
+   "frontend:icache": 1259,
+   "stall:hazard:sdma": 153,
+   "halt:drain": 130,
+   "frontend:refill": 125,
+   "issue": 78,
+   "stall:hazard:scalar_load": 29,
+   "stall:hazard:scalar_alu": 12,
+   "stall:regfile": 4
+  },
+  "dram_bytes": 7416,
+  "packet_rule_violations": 0,
+  "dependency_findings": 0
+ },
+ "numpy_reference": {
+  "result": "PASS",
+  "message": "matches the numpy reference",
+  "known_compiler_bug": null
+ },
+ "dram_final_nonzero_words": 120,
+ "dram_final_sha256": "1b443c0f2c06ac6c968553e74df5d42fb3e3593d8b09e6a933b3ea24345bb57e",
+ "functional_sim": {
+  "packets_executed": 328,
+  "packets_executed_non_nop": 78,
+  "instructions_executed": 86,
+  "packets_static_total": 335,
+  "bytes_moved": 496.0,
+  "final_state_differences_vs_atalla_sim": 0,
+  "first_differences": []
+ },
+ "atalla_sim_rtl_like": {
+  "machine": "atalla-0x01-rtl-like: MEISSA, 16 lanes, 8 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-pad scratchpad order",
+  "cycles": 1790,
+  "packets_issued": 78,
+  "cycle_breakdown": {
+   "frontend:icache": 1259,
+   "stall:hazard:sdma": 153,
+   "halt:drain": 130,
+   "frontend:refill": 125,
+   "issue": 78,
+   "stall:hazard:scalar_load": 29,
+   "stall:hazard:scalar_alu": 12,
+   "stall:regfile": 4
+  },
+  "dram_final_sha256": "1b443c0f2c06ac6c968553e74df5d42fb3e3593d8b09e6a933b3ea24345bb57e",
+  "dram_equals_default": true
+ }
+}

@@ -1,0 +1,5 @@
+$ /Users/robertzhang/.venvs/atalla/bin/python run_graph.py --model gpt2_block --mode validate --out-dir /private/tmp/claude-501/-Users-robertzhang-Documents-GitHub-aihw-atalla-models/43002a6e-c4c9-42dc-946d-da035146a080/scratchpad/int/runs/gpt2_block__size-n64-d64__20261130-0045/out --metrics-json /private/tmp/claude-501/-Users-robertzhang-Documents-GitHub-aihw-atalla-models/43002a6e-c4c9-42dc-946d-da035146a080/scratchpad/int/runs/gpt2_block__size-n64-d64__20261130-0045/metrics.json --layer-metrics-csv /private/tmp/claude-501/-Users-robertzhang-Documents-GitHub-aihw-atalla-models/43002a6e-c4c9-42dc-946d-da035146a080/scratchpad/int/runs/gpt2_block__size-n64-d64__20261130-0045/layers.csv --seed 42 --quiet --tokens 64 --dim 64
+  COVERAGE (validate): 29 operators = 21 emulated on the simulator, 1 host NumPy, 0 skipped, 7 passthrough (7 layout-only, 0 PyTorch reference / not executed)
+    layout-only passthrough (host reshape/alias/cast of the chained value): transpose x7
+    host NumPy: gelu x1
+  Packets: packetizer=compiler; 6766 rows in 21/21 images audited, 0 violate the RTL packet rules -> RTL-legal

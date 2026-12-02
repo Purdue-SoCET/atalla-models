@@ -1,0 +1,632 @@
+[
+ {
+  "model": "basic",
+  "variant": "compiler",
+  "returncode": 0,
+  "final_cosine": 1.0,
+  "sched_packets": 2535,
+  "stall_rows": 935,
+  "dyn_packets": 6342,
+  "retired": 3255,
+  "violating_rows": 0,
+  "per_rule": {},
+  "rtl_legal": true
+ },
+ {
+  "model": "basic",
+  "variant": "compact",
+  "returncode": 0,
+  "final_cosine": 1.0,
+  "sched_packets": 1600,
+  "stall_rows": 0,
+  "dyn_packets": 3025,
+  "retired": 3255,
+  "violating_rows": 0,
+  "per_rule": {},
+  "rtl_legal": true
+ },
+ {
+  "model": "basic",
+  "variant": "compact+nofu",
+  "returncode": 0,
+  "final_cosine": 1.0,
+  "sched_packets": 1499,
+  "stall_rows": 0,
+  "dyn_packets": 2751,
+  "retired": 3255,
+  "violating_rows": 104,
+  "per_rule": {
+   "fu:ALU.S": 95,
+   "fu:MULT.S": 9,
+   "rtl:EX1": 95
+  },
+  "rtl_legal": false
+ },
+ {
+  "model": "basic",
+  "variant": "compact+noports",
+  "returncode": 0,
+  "final_cosine": 1.0,
+  "sched_packets": 1600,
+  "stall_rows": 0,
+  "dyn_packets": 3025,
+  "retired": 3255,
+  "violating_rows": 0,
+  "per_rule": {},
+  "rtl_legal": true
+ },
+ {
+  "model": "basic",
+  "variant": "compact+nofu+noports",
+  "returncode": 0,
+  "final_cosine": 1.0,
+  "sched_packets": 1499,
+  "stall_rows": 0,
+  "dyn_packets": 2751,
+  "retired": 3255,
+  "violating_rows": 104,
+  "per_rule": {
+   "fu:ALU.S": 95,
+   "fu:MULT.S": 9,
+   "ports:scalar": 3,
+   "rtl:EX1": 95
+  },
+  "rtl_legal": false
+ },
+ {
+  "model": "basic",
+  "variant": "legacy",
+  "returncode": 0,
+  "final_cosine": 1.0,
+  "sched_packets": 1531,
+  "stall_rows": 0,
+  "dyn_packets": 2783,
+  "retired": 3245,
+  "violating_rows": 95,
+  "per_rule": {
+   "fu:ALU.S": 95,
+   "rtl:EX1": 95
+  },
+  "rtl_legal": false
+ },
+ {
+  "model": "layernorm_smoke",
+  "variant": "compiler",
+  "returncode": 0,
+  "final_cosine": 0.9999935896151114,
+  "sched_packets": 1153,
+  "stall_rows": 512,
+  "dyn_packets": 2429,
+  "retired": 1229,
+  "violating_rows": 0,
+  "per_rule": {},
+  "rtl_legal": true
+ },
+ {
+  "model": "layernorm_smoke",
+  "variant": "compact",
+  "returncode": 0,
+  "final_cosine": 0.9999935896151114,
+  "sched_packets": 641,
+  "stall_rows": 0,
+  "dyn_packets": 1123,
+  "retired": 1229,
+  "violating_rows": 0,
+  "per_rule": {},
+  "rtl_legal": true
+ },
+ {
+  "model": "layernorm_smoke",
+  "variant": "compact+nofu",
+  "returncode": 0,
+  "final_cosine": 0.9999935896151114,
+  "sched_packets": 605,
+  "stall_rows": 0,
+  "dyn_packets": 1029,
+  "retired": 1229,
+  "violating_rows": 44,
+  "per_rule": {
+   "fu:ALU.S": 41,
+   "fu:MULT.S": 3,
+   "rtl:EX1": 41
+  },
+  "rtl_legal": false
+ },
+ {
+  "model": "layernorm_smoke",
+  "variant": "compact+noports",
+  "returncode": 0,
+  "final_cosine": 0.9999935896151114,
+  "sched_packets": 641,
+  "stall_rows": 0,
+  "dyn_packets": 1123,
+  "retired": 1229,
+  "violating_rows": 0,
+  "per_rule": {},
+  "rtl_legal": true
+ },
+ {
+  "model": "layernorm_smoke",
+  "variant": "compact+nofu+noports",
+  "returncode": 0,
+  "final_cosine": 0.9999935896151114,
+  "sched_packets": 605,
+  "stall_rows": 0,
+  "dyn_packets": 1029,
+  "retired": 1229,
+  "violating_rows": 44,
+  "per_rule": {
+   "fu:ALU.S": 41,
+   "fu:MULT.S": 3,
+   "ports:scalar": 1,
+   "rtl:EX1": 41
+  },
+  "rtl_legal": false
+ },
+ {
+  "model": "layernorm_smoke",
+  "variant": "legacy",
+  "returncode": 0,
+  "final_cosine": 0.9999935896151114,
+  "sched_packets": 622,
+  "stall_rows": 0,
+  "dyn_packets": 1046,
+  "retired": 1224,
+  "violating_rows": 41,
+  "per_rule": {
+   "fu:ALU.S": 41,
+   "rtl:EX1": 41
+  },
+  "rtl_legal": false
+ },
+ {
+  "model": "alexnet_small",
+  "variant": "compiler",
+  "returncode": 0,
+  "final_cosine": 0.9999991719650552,
+  "sched_packets": 6167,
+  "stall_rows": 2353,
+  "dyn_packets": 319364,
+  "retired": 117614,
+  "violating_rows": 0,
+  "per_rule": {},
+  "rtl_legal": true
+ },
+ {
+  "model": "alexnet_small",
+  "variant": "compact",
+  "returncode": 0,
+  "final_cosine": 0.9999991719650552,
+  "sched_packets": 3814,
+  "stall_rows": 0,
+  "dyn_packets": 113360,
+  "retired": 117614,
+  "violating_rows": 0,
+  "per_rule": {},
+  "rtl_legal": true
+ },
+ {
+  "model": "alexnet_small",
+  "variant": "compact+nofu",
+  "returncode": 0,
+  "final_cosine": 0.9999991719650552,
+  "sched_packets": 3561,
+  "stall_rows": 0,
+  "dyn_packets": 100185,
+  "retired": 117614,
+  "violating_rows": 261,
+  "per_rule": {
+   "fu:ALU.S": 237,
+   "fu:MULT.S": 24,
+   "rtl:EX1": 237
+  },
+  "rtl_legal": false
+ },
+ {
+  "model": "alexnet_small",
+  "variant": "compact+noports",
+  "returncode": 0,
+  "final_cosine": 0.9999991719650552,
+  "sched_packets": 3814,
+  "stall_rows": 0,
+  "dyn_packets": 113360,
+  "retired": 117614,
+  "violating_rows": 0,
+  "per_rule": {},
+  "rtl_legal": true
+ },
+ {
+  "model": "alexnet_small",
+  "variant": "compact+nofu+noports",
+  "returncode": 0,
+  "final_cosine": 0.9999991719650552,
+  "sched_packets": 3561,
+  "stall_rows": 0,
+  "dyn_packets": 100185,
+  "retired": 117614,
+  "violating_rows": 261,
+  "per_rule": {
+   "fu:ALU.S": 237,
+   "fu:MULT.S": 24,
+   "ports:scalar": 8,
+   "rtl:EX1": 237
+  },
+  "rtl_legal": false
+ },
+ {
+  "model": "alexnet_small",
+  "variant": "legacy",
+  "returncode": 0,
+  "final_cosine": 0.9999991719650552,
+  "sched_packets": 3629,
+  "stall_rows": 0,
+  "dyn_packets": 98980,
+  "retired": 117593,
+  "violating_rows": 237,
+  "per_rule": {
+   "fu:ALU.S": 237,
+   "rtl:EX1": 237
+  },
+  "rtl_legal": false
+ },
+ {
+  "model": "vit_micro",
+  "variant": "compiler",
+  "returncode": 0,
+  "final_cosine": 0.9999951722516336,
+  "sched_packets": 5810,
+  "stall_rows": 2297,
+  "dyn_packets": 113516,
+  "retired": 46630,
+  "violating_rows": 0,
+  "per_rule": {},
+  "rtl_legal": true
+ },
+ {
+  "model": "vit_micro",
+  "variant": "compact",
+  "returncode": 0,
+  "final_cosine": 0.9999951722516336,
+  "sched_packets": 3513,
+  "stall_rows": 0,
+  "dyn_packets": 41831,
+  "retired": 46630,
+  "violating_rows": 0,
+  "per_rule": {},
+  "rtl_legal": true
+ },
+ {
+  "model": "vit_micro",
+  "variant": "compact+nofu",
+  "returncode": 0,
+  "final_cosine": 0.9999951722516336,
+  "sched_packets": 3308,
+  "stall_rows": 0,
+  "dyn_packets": 38027,
+  "retired": 46630,
+  "violating_rows": 226,
+  "per_rule": {
+   "fu:ALU.S": 205,
+   "fu:MULT.S": 21,
+   "rtl:EX1": 205
+  },
+  "rtl_legal": false
+ },
+ {
+  "model": "vit_micro",
+  "variant": "compact+noports",
+  "returncode": 0,
+  "final_cosine": 0.9999951722516336,
+  "sched_packets": 3513,
+  "stall_rows": 0,
+  "dyn_packets": 41831,
+  "retired": 46630,
+  "violating_rows": 0,
+  "per_rule": {},
+  "rtl_legal": true
+ },
+ {
+  "model": "vit_micro",
+  "variant": "compact+nofu+noports",
+  "returncode": 0,
+  "final_cosine": 0.9999951722516336,
+  "sched_packets": 3308,
+  "stall_rows": 0,
+  "dyn_packets": 38027,
+  "retired": 46630,
+  "violating_rows": 226,
+  "per_rule": {
+   "fu:ALU.S": 205,
+   "fu:MULT.S": 21,
+   "ports:scalar": 7,
+   "rtl:EX1": 205
+  },
+  "rtl_legal": false
+ },
+ {
+  "model": "vit_micro",
+  "variant": "legacy",
+  "returncode": 0,
+  "final_cosine": 0.9999951722516336,
+  "sched_packets": 3405,
+  "stall_rows": 0,
+  "dyn_packets": 37699,
+  "retired": 46483,
+  "violating_rows": 205,
+  "per_rule": {
+   "fu:ALU.S": 205,
+   "rtl:EX1": 205
+  },
+  "rtl_legal": false
+ },
+ {
+  "model": "gpt2_mlp",
+  "variant": "compiler",
+  "returncode": 0,
+  "final_cosine": 0.9999979751978605,
+  "sched_packets": 1919,
+  "stall_rows": 789,
+  "dyn_packets": 77472,
+  "retired": 30154,
+  "violating_rows": 0,
+  "per_rule": {},
+  "rtl_legal": true
+ },
+ {
+  "model": "gpt2_mlp",
+  "variant": "compact",
+  "returncode": 0,
+  "final_cosine": 0.9999979751978605,
+  "sched_packets": 1130,
+  "stall_rows": 0,
+  "dyn_packets": 27476,
+  "retired": 30154,
+  "violating_rows": 0,
+  "per_rule": {},
+  "rtl_legal": true
+ },
+ {
+  "model": "gpt2_mlp",
+  "variant": "compact+nofu",
+  "returncode": 0,
+  "final_cosine": 0.9999979751978605,
+  "sched_packets": 1065,
+  "stall_rows": 0,
+  "dyn_packets": 24728,
+  "retired": 30154,
+  "violating_rows": 74,
+  "per_rule": {
+   "fu:ALU.S": 68,
+   "fu:MULT.S": 6,
+   "rtl:EX1": 68
+  },
+  "rtl_legal": false
+ },
+ {
+  "model": "gpt2_mlp",
+  "variant": "compact+noports",
+  "returncode": 0,
+  "final_cosine": 0.9999979751978605,
+  "sched_packets": 1130,
+  "stall_rows": 0,
+  "dyn_packets": 27476,
+  "retired": 30154,
+  "violating_rows": 0,
+  "per_rule": {},
+  "rtl_legal": true
+ },
+ {
+  "model": "gpt2_mlp",
+  "variant": "compact+nofu+noports",
+  "returncode": 0,
+  "final_cosine": 0.9999979751978605,
+  "sched_packets": 1065,
+  "stall_rows": 0,
+  "dyn_packets": 24728,
+  "retired": 30154,
+  "violating_rows": 74,
+  "per_rule": {
+   "fu:ALU.S": 68,
+   "fu:MULT.S": 6,
+   "ports:scalar": 2,
+   "rtl:EX1": 68
+  },
+  "rtl_legal": false
+ },
+ {
+  "model": "gpt2_mlp",
+  "variant": "legacy",
+  "returncode": 0,
+  "final_cosine": 0.9999979751978605,
+  "sched_packets": 1095,
+  "stall_rows": 0,
+  "dyn_packets": 24444,
+  "retired": 30084,
+  "violating_rows": 68,
+  "per_rule": {
+   "fu:ALU.S": 68,
+   "rtl:EX1": 68
+  },
+  "rtl_legal": false
+ },
+ {
+  "model": "gpt2_attn",
+  "variant": "compiler",
+  "returncode": 0,
+  "final_cosine": 0.999998627282549,
+  "sched_packets": 4605,
+  "stall_rows": 1820,
+  "dyn_packets": 77043,
+  "retired": 31163,
+  "violating_rows": 0,
+  "per_rule": {},
+  "rtl_legal": true
+ },
+ {
+  "model": "gpt2_attn",
+  "variant": "compact",
+  "returncode": 0,
+  "final_cosine": 0.999998627282549,
+  "sched_packets": 2785,
+  "stall_rows": 0,
+  "dyn_packets": 28206,
+  "retired": 31163,
+  "violating_rows": 0,
+  "per_rule": {},
+  "rtl_legal": true
+ },
+ {
+  "model": "gpt2_attn",
+  "variant": "compact+nofu",
+  "returncode": 0,
+  "final_cosine": 0.999998627282549,
+  "sched_packets": 2617,
+  "stall_rows": 0,
+  "dyn_packets": 25548,
+  "retired": 31163,
+  "violating_rows": 182,
+  "per_rule": {
+   "fu:ALU.S": 164,
+   "fu:MULT.S": 18,
+   "rtl:EX1": 164
+  },
+  "rtl_legal": false
+ },
+ {
+  "model": "gpt2_attn",
+  "variant": "compact+noports",
+  "returncode": 0,
+  "final_cosine": 0.999998627282549,
+  "sched_packets": 2785,
+  "stall_rows": 0,
+  "dyn_packets": 28206,
+  "retired": 31163,
+  "violating_rows": 0,
+  "per_rule": {},
+  "rtl_legal": true
+ },
+ {
+  "model": "gpt2_attn",
+  "variant": "compact+nofu+noports",
+  "returncode": 0,
+  "final_cosine": 0.999998627282549,
+  "sched_packets": 2617,
+  "stall_rows": 0,
+  "dyn_packets": 25548,
+  "retired": 31163,
+  "violating_rows": 182,
+  "per_rule": {
+   "fu:ALU.S": 164,
+   "fu:MULT.S": 18,
+   "ports:scalar": 6,
+   "rtl:EX1": 164
+  },
+  "rtl_legal": false
+ },
+ {
+  "model": "gpt2_attn",
+  "variant": "legacy",
+  "returncode": 0,
+  "final_cosine": 0.999998627282549,
+  "sched_packets": 2685,
+  "stall_rows": 0,
+  "dyn_packets": 25152,
+  "retired": 31083,
+  "violating_rows": 163,
+  "per_rule": {
+   "fu:ALU.S": 163,
+   "rtl:EX1": 163
+  },
+  "rtl_legal": false
+ },
+ {
+  "model": "gpt2_block",
+  "variant": "compiler",
+  "returncode": 0,
+  "final_cosine": 0.9999956954992844,
+  "sched_packets": 6524,
+  "stall_rows": 2609,
+  "dyn_packets": 154515,
+  "retired": 61317,
+  "violating_rows": 0,
+  "per_rule": {},
+  "rtl_legal": true
+ },
+ {
+  "model": "gpt2_block",
+  "variant": "compact",
+  "returncode": 0,
+  "final_cosine": 0.9999956954992844,
+  "sched_packets": 3915,
+  "stall_rows": 0,
+  "dyn_packets": 55682,
+  "retired": 61317,
+  "violating_rows": 0,
+  "per_rule": {},
+  "rtl_legal": true
+ },
+ {
+  "model": "gpt2_block",
+  "variant": "compact+nofu",
+  "returncode": 0,
+  "final_cosine": 0.9999956954992844,
+  "sched_packets": 3682,
+  "stall_rows": 0,
+  "dyn_packets": 50276,
+  "retired": 61317,
+  "violating_rows": 256,
+  "per_rule": {
+   "fu:ALU.S": 232,
+   "fu:MULT.S": 24,
+   "rtl:EX1": 232
+  },
+  "rtl_legal": false
+ },
+ {
+  "model": "gpt2_block",
+  "variant": "compact+noports",
+  "returncode": 0,
+  "final_cosine": 0.9999956954992844,
+  "sched_packets": 3915,
+  "stall_rows": 0,
+  "dyn_packets": 55682,
+  "retired": 61317,
+  "violating_rows": 0,
+  "per_rule": {},
+  "rtl_legal": true
+ },
+ {
+  "model": "gpt2_block",
+  "variant": "compact+nofu+noports",
+  "returncode": 0,
+  "final_cosine": 0.9999956954992844,
+  "sched_packets": 3682,
+  "stall_rows": 0,
+  "dyn_packets": 50276,
+  "retired": 61317,
+  "violating_rows": 256,
+  "per_rule": {
+   "fu:ALU.S": 232,
+   "fu:MULT.S": 24,
+   "ports:scalar": 8,
+   "rtl:EX1": 232
+  },
+  "rtl_legal": false
+ },
+ {
+  "model": "gpt2_block",
+  "variant": "legacy",
+  "returncode": 0,
+  "final_cosine": 0.9999956954992844,
+  "sched_packets": 3780,
+  "stall_rows": 0,
+  "dyn_packets": 49596,
+  "retired": 61167,
+  "violating_rows": 231,
+  "per_rule": {
+   "fu:ALU.S": 231,
+   "rtl:EX1": 231
+  },
+  "rtl_legal": false
+ }
+]

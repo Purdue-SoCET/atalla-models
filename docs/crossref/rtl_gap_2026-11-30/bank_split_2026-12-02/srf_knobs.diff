@@ -1,0 +1,74 @@
+diff --git a/src/scheduler/decode2.py b/src/scheduler/decode2.py
+index e3f66d0..61cc9c9 100644
+--- a/src/scheduler/decode2.py
++++ b/src/scheduler/decode2.py
+@@ -97,6 +97,8 @@ LANE_ISSUE_W = 2
+ MASK32 = 0xFFFFFFFF
+ 
+ READY, CONFLICT, DONE = "READY", "CONFLICT", "DONE"
++import os as _os
++SRF_SRAM = _os.environ.get("ATALLA_RF_SRAM", "0") == "1"
+ 
+ 
+ class PacketContractError(ValueError):
+@@ -457,7 +459,8 @@ class RegFile(RTLModule):
+     Veggie banks rather than in a second copy.
+     """
+ 
+-    REGS = dict(state=READY, pending=None)
++    REGS = dict(state=READY, pending=None, sram_state="IDLE", sram_cnt=0)
++    _flush = False
+ 
+     def __init__(self, name: str, num_regs: int, banks: int, zero_value=0,
+                  storage=None, reset=0):
+@@ -484,6 +487,17 @@ class RegFile(RTLModule):
+             raise AssertionError("two %s writebacks on one bank; the writeback "
+                                  "arbiter allows one per bank" % self.name)
+         self._conflict = any(len(r) > 1 for r in rreqs)
++        if _os.environ.get('ATALLA_RF_NOCONF')=='1':
++            self._conflict = False
++        if SRF_SRAM:
++            # reggie.sv USE_SRAM=1: any read waits one SRAM cycle after deps are free;
++            # k reads on one bank take k cycles; a new read starts only after issue.
++            self._k = max([1] + [len([p for p in r if self._reads[p] != 0]) for r in rreqs])
++            if _os.environ.get('ATALLA_RF_K1')=='1':
++                self._k = 1
++            if self.sram_state == "IDLE":
++                return len(self._reads) == 0
++            return self.sram_cnt <= 1
+         if self.state == READY:
+             return not self._conflict
+         if self.state == CONFLICT:
+@@ -492,6 +506,23 @@ class RegFile(RTLModule):
+ 
+     def next_state(self, dec2_ready: bool, writes: Sequence[Tuple[int, object]]) -> None:
+         """Next state of the conflict FSM, and the writes to apply at commit."""
++        if SRF_SRAM:
++            st, cnt = self.sram_state, self.sram_cnt
++            if st == "IDLE":
++                if self._reads and self._deps_ready:
++                    st, cnt = "READ", self._k
++            else:
++                if cnt > 1:
++                    cnt -= 1
++                elif dec2_ready:
++                    st, cnt = "IDLE", 0
++            if self._flush:
++                st, cnt = "IDLE", 0
++            self.sram_state_n, self.sram_cnt_n = st, cnt
++            self.state_n = self.state
++            self.pending_n = self.pending
++            self._writes = [(int(r), v) for r, v in writes if int(r) != 0]
++            return
+         rreqs = self._banked(self._reads)
+         if self.state == READY:
+             grant_from = rreqs
+@@ -690,6 +721,8 @@ class Decode2(RTLModule):
+                                     self.in_wb_sdma_sids, self.in_wb_vlsu_sids,
+                                     read=self.srf.read, vst_done=self.in_wb_vst_sids,
+                                     vld_done=self.in_wb_vld_sids)
++        for _rf in (self.srf, self.vrf, self.mrf):
++            _rf._flush = bool(self.in_flush)
+         self.srf.next_state(ready, self.in_wb_scalar)
+         self.vrf.next_state(ready, self._wb_v)
+         self.mrf.next_state(ready, self._wb_m)

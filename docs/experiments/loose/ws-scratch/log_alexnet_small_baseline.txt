@@ -1,0 +1,2 @@
+run_dir: /Users/robertzhang/Documents/GitHub/aihw/poster-exp/weight-stationary/runs/alexnet_small__sched-baseline__20261117-0127
+returncode=0 elapsed=20.3s strict_pass=None final_cosine=0.9999991719650552 coverage E/N/P=21/0/4 sched_pkts=3720 dyn_pkts=101215 retired=119805 bytes L/W=97652/9276 flops=3124918.0
