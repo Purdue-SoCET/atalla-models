@@ -19,8 +19,9 @@ that runs is a **leg**: an ordinary run directory with a `summary.json`
 as unsupported with the reason; it is never faked and never replaced by another
 simulator.
 
-Not every combination works. The table below is the truth the tool itself prints
-(`matrix`), and a unit test keeps this file and the code equal.
+Not every combination works. The table below repeats what the tool itself prints
+(`matrix`). A unit test keeps the Level column of the table, and the names of the
+"Not in v1" items, equal to the code; the other two columns are copied by hand.
 
 ## Commands
 
@@ -40,6 +41,16 @@ $PY bench/atalla_bench.py compare <leg id> <leg id>       # any legs, also acros
 $PY bench/atalla_bench.py verify <group id>               # re-evaluate the output checks from stored tensors
 $PY bench/atalla_bench.py verify <group id> --targets     # ... and cross-check every pair of its legs
 ```
+
+`--cross-check` needs at least two targets, and `verify --pair` / `--targets` need a
+group: a cross-check that was asked for and cannot be formed is a usage error (exit 2),
+it is never dropped.
+
+`list` and `compare` also read summaries written before schema 1.4, which do not record
+path and target. Both are then inferred by one rule (`bench/harness/schema.py`
+`infer_leg`, also used by the workbench): a summary with `inference_stack` is an ELF run
+(`fsim+cycle` when it has packets and cycles), anything else is FX on the functional
+simulator. An inferred label is printed with a `*` and a legend line.
 
 `run`, `compare`, `verify`, `matrix`, `list` and `doctor` all take `--json`.
 `run --progress-jsonl FILE` appends one JSON event per line (`start`, `leg_start`,
@@ -67,7 +78,7 @@ refused the same way, with what is missing.
 | elf | fsim | supported | whole-ELF packets, instructions, bytes, FLOPs; per-layer accuracy vs PyTorch bf16 | Needs an interpreter with torch and pillow.<br>Only --scale and --seed; model sizes are fixed by atalla-inference. |
 | elf | cycle | supported | atalla-sim cycles, stalls, breakdown, per-function profile, per-layer accuracy | The cycle count depends on the simulator commit and config; the simulator short SHA is printed with every number.<br>gpt2_block misses the tolerance on one layer (verdict fail, the leg still ran). |
 | elf | rtl | supported | RTL cycles ("Halted and flushed after N"), AXI burst lines, memory dump, per-tensor output check vs the PyTorch reference | behavioural DDR model; the RTL build script sets MEM_BYTES = 1 << 22 (4 MB), the prebuilt binary itself is not inspected; Verilator in Docker<br>The testbench binary is prebuilt: results carry its SHA-256, not a proof of which RTL commit it was built from.<br>Only programs whose image stays below 0x1f0000.<br>No register state is dumped, so the program's exit status is not observable.<br>RTL and atalla-sim cycle counts are reported side by side and not expected to match.<br>Recorded 2026-11-30, not rerun: gpt2_attn, gpt2_block, vit_micro miss the PyTorch tolerance on RTL; alexnet_small takes about 18 minutes. |
-| mlir | fsim | experimental | packets, pass/fail from run_model.py (bit compare against golden or scalar host reference) | runs existing MLIR text only (fixtures); none of the seven benchmark models goes through MLIR on this machine<br>No per-layer metrics; uses the MLIR toolchain's own pinned simulators.<br>Accelerated kernels need --mlir-inputs and --mlir-expected to be judged; the verdict is passed through unchanged. |
+| mlir | fsim | experimental | packets, pass/fail from run_model.py (bit compare against golden or scalar host reference) | runs existing MLIR text only (fixtures); none of the seven benchmark models goes through MLIR on this machine<br>No per-layer metrics; uses the MLIR toolchain's own pinned simulators.<br>Accelerated kernels need --mlir-inputs and --mlir-expected to be judged; the verdict is the MLIR runner's, except that a PASS that compared no output element is not_checked. |
 | mlir | cycle | experimental | atalla-sim (the MLIR toolchain's pin) cycles, pass/fail | runs existing MLIR text only (fixtures); none of the seven benchmark models goes through MLIR on this machine<br>No per-layer metrics; uses the MLIR toolchain's own pinned simulators. |
 | mlir | rtl | experimental | RTL cycles; output check not_checked in v1 | One ad hoc run exists (outputs matched the golden by hand); there is no checker.<br>behavioural DDR model; the RTL build script sets MEM_BYTES = 1 << 22 (4 MB), the prebuilt binary itself is not inspected; Verilator in Docker |
 <!-- support-matrix-end -->
@@ -80,21 +91,30 @@ They answer different questions and both are printed, so neither is read as the 
   PyTorch reference? ELF and RTL legs: per tensor, `|actual - expected| <= atol + rtol * |expected|`
   (defaults 0.01 and 0.03). FX legs on the functional simulator: `run_graph.py`'s strict
   end-to-end gate (cos >= 0.999, rel-L2 <= 0.02, rel-max <= 0.05, packet legality).
+  Elements are counted, not only tensors: a node passes only when at least one element
+  was compared and all are inside the tolerance, and a reference tensor that holds no
+  element (or not as many as its shape says) fails its node.
   `not_checked` always carries the reason and is never a pass:
   * FX on atalla-sim: values are not read back from atalla-sim, so that leg reports cycles only.
-  * a run that compared no node (empty reference, empty accuracy report).
+  * a run that compared no element (empty reference, a reference whose tensors hold no
+    values, empty accuracy report).
+  * MLIR: the runner said PASS but its report lists no compared output element.
   * `run_graph.py --relaxed-end`: a "relaxed pass" missed the strict thresholds and is
     recorded as `fail` with that reason (the top-level `verdict` keeps `relaxed_pass`).
 * **Cross-check** (per pair of legs, **opt-in**): did two simulators that ran the *same
   program* (equal SHA-256) leave bit-identical raw DRAM regions for the *same set* of
-  tensors? No tolerance. It runs only with `--cross-check` (at run time) or
+  tensors? No tolerance. A tensor counts as compared only when both legs hold at least one
+  element of it and equally many; the record carries `elements_compared`, and a pass needs
+  every common tensor compared and at least one element. A leg whose `tensors.json` names
+  another program than the leg's own fails the pair. It runs only with `--cross-check` (at run time) or
   `verify --targets` / `--pair` (afterwards, from the stored tensors); nothing is
   cross-checked by default. The cycle gap between atalla-sim and the RTL is printed
   (delta and ratio) and never decides a verdict: the two are not expected to match.
 
 A leg can pass its output check and fail a cross-check (two simulators that differ
-by a few ulp), and the reverse. A cross-check that compares nothing is
-`not_comparable`, which is not a pass (exit 4).
+by a few ulp), and the reverse. A cross-check that cannot compare (no tensor file, no
+tensor in common, different programs) is `not_comparable`, which is not a pass (exit 4);
+tensor files that are there but hold no elements make it `fail`.
 
 | Pair | Path | What is compared | What decides the verdict |
 |---|---|---|---|
@@ -115,7 +135,7 @@ region holds unknown (`x`) bytes fails every check and every comparison.
 
 | Code | Meaning |
 |---|---|
-| 2 | usage error: unknown model, target or pair, a name that is not a plain name; nothing ran, nothing was created |
+| 2 | usage error: unknown model, target or pair, `--cross-check` with fewer than two targets, a name that is not a plain name; nothing ran, nothing was created |
 | 5 | the build or a leg failed to execute: a crash, the wall-clock limit, or a driver that exited non-zero without a fail verdict that explains it |
 | 1 | an output check or a requested cross-check has verdict `fail` |
 | 3 | a requested target is unsupported, or not available on this machine |
@@ -128,9 +148,12 @@ cross-check was requested, and the last line of every run says which (`cross-che
 `no cross-check requested`, or `cross-check requested but not performed: ...`). An output
 check that is `not_checked` does not change the exit code; the last line names those legs.
 
-`verify`: 1 when any verdict is `fail`; 4 when a requested pair is `not_comparable`, or
+`verify`: 2 for a usage error (an unknown or malformed pair, `--pair` or `--targets` on a
+single leg); 1 when any verdict is `fail`; 4 when a requested pair is `not_comparable`,
+when `--targets` finds fewer than two legs that ran, when a leg of the group failed, or
 when nothing at all was re-evaluated (only stored verdicts were shown, each marked
-"stored verdict, not re-evaluated"); 0 otherwise. `compare`: 1 when a pair differs,
+"stored verdict, not re-evaluated"); 0 otherwise. Legs of the group that were refused or
+failed are printed with their reason; a refused leg does not change the exit code. `compare`: 1 when a pair differs,
 4 with `--strict` when a pair is not comparable, 0 otherwise.
 
 Group status in `group.json`: `done` (every requested leg ran), `partial` (some were
@@ -146,12 +169,16 @@ and dirty flag of every checkout, each probe, and what is usable.
 
 * **Which cycle simulator?** `checkouts.atalla_sim`. Unset, it is the `atalla-sim`
   directory inside the atalla-inference checkout, that is the commit atalla-inference
-  pins. Cycle counts depend on that commit and on the simulator's machine config, so the
+  pins. When that directory is missing or empty, discovery falls back to an `atalla-sim`
+  checkout next to this repository, which need not be the pinned commit; `doctor` prints
+  the directory it took and its commit. Cycle counts depend on that commit and on the simulator's machine config, so the
   simulator's short SHA is printed with every cycle number and stored in
   `tools.simulator`. If you configure another atalla-sim, the leg's line carries a note
   that it is not the pinned commit.
 * **RTL**: `checkouts.rtl` must hold a testbench binary that was already built
-  (`rtl.binary`), and the Docker image `rtl.docker_image` must be present. The harness
+  (`rtl.binary`), and the Docker image `rtl.docker_image` must be present. `doctor`
+  reports a Docker probe that timed out as unknown, and any other failure with its
+  return code and first output line, not as "image missing". The harness
   never builds the RTL and never pulls an image. Each RTL leg records the binary's
   SHA-256 and modification time; the checkout's SHA is only where the binary sits, and a
   note is added when the checkout is dirty or the binary is older than its HEAD commit.
@@ -169,16 +196,30 @@ and dirty flag of every checkout, each probe, and what is usable.
     artifacts/      the built program and reference tensors       (git-ignored)
 <out-root>/<group id>__<path>-<target>/                one leg, an ordinary run directory
     summary.json    schema 1.4
-    config.json, run.log, layers.csv, ...                         (as the path's own driver writes them)
+    config.json, run.log, layers.csv, raw/ ...                    (see below for who writes them)
+    rtl.log, prog.*, rtl.dump                                     (RTL legs; git-ignored)
     tensors.json    values read back from the simulator (ELF legs) (git-ignored: large)
 ```
 
 The default out-root is `docs/baselines`, or `$ATALLA_BENCH_OUT_ROOT` when set (the
 workbench reads the same variable). `group.json` and the 1.4 part of every leg's
 `summary.json` carry no absolute path (`tools` and `provenance` are checked; file
-arguments in `group.json` are written relative to the repository or by name). A leg's
-`config.json` and `run.log` are written by the path's own driver and do contain local
-paths, as the baselines committed before the harness do; read them before committing.
+arguments in `group.json` are written relative to the repository or by name).
+`summary.json` does carry the machine's host name (`provenance.hostname`), as before 1.4.
+
+Who writes the other leg files decides what they contain:
+
+* FX legs on the functional simulator and ELF legs on `fsim` / `cycle`: `config.json`,
+  `run.log` and `raw/` come from the path's own driver (`bench/run_benchmark.py`,
+  `bench/inference`) and do contain local paths, as the baselines committed before the
+  harness do. Read them before committing. `raw/sb_runner_meta.json` and
+  `raw/kernel_manifest.json` are git-ignored under `docs/baselines` for that reason.
+* FX legs on atalla-sim and RTL legs: the harness writes `run.log` (and `rtl.log`) itself.
+  Its command lines name directories by label (`<out-root>`, `<checkouts.rtl>`,
+  `<leg dir>`, `<group>`), and the per-node atalla-sim lines are relabelled the same way.
+  Other tool output in these logs is copied as the tool printed it.
+
+`progress.jsonl` and `rtl.log` under `docs/baselines` are git-ignored as well.
 
 Model, tag and group id must be plain names (letters, digits, `_`, `.`, `-`), without
 `..` and, for model and tag, without `__` (ids are `<model>__<tag>__<stamp>`).
@@ -186,10 +227,13 @@ Model, tag and group id must be plain names (letters, digits, `_`, `.`, `-`), wi
 ## Time limits and cancelling
 
 `--limit` and `--rtl-timeout` bound a program in simulated packets / cycles.
-`--wall-timeout SECONDS` (default 7200, 0 = none) bounds the whole group in wall-clock
-time: a build, simulator or `docker run` step still running then is killed with
-everything it started (each child gets its own process group; the RTL container is
-stopped by its own name) and the leg is recorded as failed. On SIGTERM / Ctrl-C the
+`--wall-timeout SECONDS` (default 7200, 0 = none) bounds the whole group: a build,
+simulator or `docker run` step still running then is killed with everything it started
+(each child gets its own process group, the per-node atalla-sim programs and the RTL
+leg's `elf2mem.py` step included; the RTL container is stopped by its own name) and the
+leg is recorded as failed. The budget is counted on the monotonic clock, the one that
+also times the kill, so time the machine spends suspended may not count (on macOS it
+does not). On SIGTERM / Ctrl-C the
 command stops what it started and nothing else, and writes `group.json` with the
 cancelled legs. The RTL leg prints a line when its container starts and records
 `docker_wall_s` (the whole docker step) next to `verilator_wall_s` (the simulation alone).
@@ -231,10 +275,14 @@ own. The Runs table shows each leg with its path and simulator. Endpoints:
 ## Tests
 
 `python -m pytest bench/harness/tests bench/inference/tests bench/ui/test_groups.py bench/test_run_benchmark.py`
-needs no simulator, compiler or Docker (fakes and recorded tool output) and runs in CI
-(`.github/workflows/tests.yml`). They pin: this file's matrix against the code, the exit
-codes, that a pass never rests on zero or partial comparisons, the adapters' decisions
-on canned tool output, and the workbench's request validation.
+needs no simulator, compiler or Docker (fakes and recorded tool output) and is the set
+the CI job runs (`.github/workflows/tests.yml`). They pin: the Level column of this
+file's matrix against the code, the exit codes, that a requested cross-check is never
+dropped, that neither check passes on zero compared elements or on a subset of the
+tensors (tested with empty value lists and with missing tensors), the adapters'
+decisions on canned tool output, the labels inferred for pre-1.4 summaries, and the
+workbench's request validation. `bench/harness/tests/test_collectors.py` needs
+`openpyxl` and is skipped without it; the CI job installs it.
 
 ## What has been run
 
@@ -263,6 +311,40 @@ values without the raw region failed `verify` (exit 1). `verify <fx group>` exit
 stored verdicts. The workbench launched the ELF group (fsim, cycle, cross-check pass), showed a
 refused fx -> rtl request with the tool's reason, and cancelled a group during its RTL leg (the
 container was stopped, no process was left).
+
+### Rerun on 2026-12-03 after the review fixes
+
+Same machine and the same tool commits as above. The runs were made at commit `bb3a5d7`
+of this branch; the `verify` checks at `1462489`, which differs only in how `verify`
+counts the passed nodes of a leg that compared nothing.
+
+| Command | Result | Exit |
+|---|---|---|
+| `run --model basic --path elf --targets fsim,cycle --cross-check` | fsim: 16,393 dyn packets. cycle: 36,940 cycles. Output check pass 9/9 nodes on both. Cross-check fsim-cycle pass, 9/9 tensors, 9,216 halfwords compared | 0 |
+| `run --model basic --path fx --targets fsim,cycle` | fsim: 6,342 dyn packets, output check pass. cycle: 20,979 cycles summed over 10 per-node programs, output not checked (by design) | 0 |
+| `run --model basic --path elf --targets fsim,cycle,rtl --cross-check` | as on 2026-12-02: 40,823 RTL cycles, three cross-checks pass, ratio 1.105 | 0 |
+| `run --model basic --path fx --targets fsim --cross-check` | usage error: `--cross-check` needs at least two targets; nothing created | 2 |
+| `run --model basic --path elf --targets fsim,cycle --wall-timeout 3` | build killed at the limit, both legs failed | 5 |
+| `verify <elf group> --targets` | three output checks recomputed (9/9 nodes, 288 elements each), three cross-checks pass | 0 |
+| `verify <elf group> --pair bogus`, `verify <elf leg> --pair cycle-rtl` | usage error, one `error:` line | 2 |
+| `verify <fx fsim,rtl group of 2026-12-02>` | stored verdict of the fsim leg, and the line "rtl: refused as unsupported: ..." | 4 |
+| `list runs --out-root docs/baselines-inference-2026-11-29` | the three pre-1.4 ELF runs as `elf*  fsim+cycle` with the legend line and atalla-sim's SHA | 0 |
+
+On copies of the first group: setting `program_sha256` in the cycle leg's `tensors.json`
+to zeros failed the cross-check ("is of another program", exit 1). Emptying every value
+list and removing the raw regions in the reference and both legs gave output check
+`not_checked` with 0/9 nodes and 0 elements on both legs and cross-check `fail` 0/9
+(exit 1); before the fixes this printed pass 9/9 everywhere and exited 0.
+
+In the fx-cycle `run.log`, the RTL leg's `run.log` and `rtl.log`, and both `group.json`
+files of these runs, a search for the home directory found nothing.
+
+The test set of the Tests section passed (187 tests, with `openpyxl` installed).
+
+Not rerun on 2026-12-03: the `gpt2_block` and MLIR rows of the table above, the workbench
+launches, and a cancel during a leg. The SIGTERM path for the per-node atalla-sim
+programs and for `elf2mem.py` is covered by unit tests only (the child is registered and
+runs in its own session); no cancel was sent to a real run after the change.
 
 Not run here: any model other than `basic` on the RTL or on the FX -> atalla-sim combination,
 `alexnet_small`, `layernorm_smoke`, `vit_micro`, `gpt2_mlp` and `gpt2_attn` on any path through this
