@@ -235,7 +235,10 @@ def test_usage_errors_run_nothing(cfg, make_registry, tmp_path):
     assert orch.parse_targets("rtl,fsim") == ("fsim", "rtl")
     assert orch.parse_pairs(None, ("fsim", "cycle")) == []
     assert orch.parse_pairs("", ("fsim", "cycle", "rtl")) == ["fsim-cycle", "cycle-rtl", "fsim-rtl"]
-    assert orch.parse_pairs("", ("fsim",)) == []
+    # a requested cross-check that names no pair is refused, never dropped (it used to exit 0)
+    for arg, targets in (("", ("fsim",)), (True, ("rtl",)), (",", ("fsim", "cycle"))):
+        with pytest.raises(orch.UsageError, match="needs at least two of fsim,cycle,rtl"):
+            orch.parse_pairs(arg, targets)
     with pytest.raises(orch.UsageError):
         run(cfg, make_registry(), tmp_path, ("fsim",), pairs=["cycle-rtl"])
     assert not (tmp_path / "runs").exists()

@@ -365,9 +365,13 @@ def ingest(tmp_path, report, **kw):
 
 
 def test_mlir_report_for_another_elf_is_failed(tmp_path):
-    good = {"status": 0, "cycles": 1234, "passed": True, "elf_sha256": SHA_A, "sim_revision": "4" * 40}
+    good = {"status": 0, "cycles": 1234, "passed": True, "elf_sha256": SHA_A, "sim_revision": "4" * 40,
+            "outputs": [{"index": 0, "elements": 6, "host_bit_mismatches": 0, "golden_bit_mismatches": 0},
+                        {"index": 1, "elements": 4, "host_bit_mismatches": 0}]}
     res = ingest(tmp_path, good)
-    assert res.status == "ran" and res.summary["cycles"] == 1234 and res.summary["output_check"]["verdict"] == "pass"
+    oc = res.summary["output_check"]
+    assert res.status == "ran" and res.summary["cycles"] == 1234 and oc["verdict"] == "pass"
+    assert (oc["nodes_total"], oc["nodes_passed"]) == (2, 2)
     res = ingest(tmp_path, {**good, "elf_sha256": SHA_B})
     assert res.status == "failed" and res.reason == "the MLIR runner's report is for a different ELF"
     # the runner's verdict is passed through unchanged, FAIL included
@@ -379,6 +383,24 @@ def test_mlir_report_for_another_elf_is_failed(tmp_path):
     # a program that did not exit 0 has no count to report
     res = ingest(tmp_path, {**good, "status": 1})
     assert res.status == "failed" and "program status 1" in res.reason
+
+
+def test_mlir_pass_that_compared_no_output_element_is_not_checked(tmp_path):
+    """run_elf.py sets passed = (status == 0) and only narrows it per output: a plan without
+    outputs reports PASS having compared nothing. That is not a pass here."""
+    base = {"status": 0, "cycles": 1234, "passed": True, "elf_sha256": SHA_A, "sim_revision": "4" * 40}
+    for outs in ([], None, [{"index": 0, "elements": 0, "host_bit_mismatches": 0}]):
+        res = ingest(tmp_path, {**base, "outputs": outs})
+        oc = res.summary["output_check"]
+        assert res.status == "ran" and res.summary["cycles"] == 1234           # the leg ran: its cycles stand
+        assert oc["verdict"] == "not_checked" and oc["nodes_passed"] == 0
+        assert oc["reason"] == "the MLIR runner reported PASS but compared no output element"
+        assert schema.validate({**res.summary, "run_group": "g", "cross_checks": []}) == []
+    # one compared element is enough for the runner's verdict to stand, and a FAIL is never softened
+    res = ingest(tmp_path, {**base, "outputs": [{"index": 0, "elements": 1, "host_bit_mismatches": 0}]})
+    assert res.summary["output_check"]["verdict"] == "pass"
+    res = ingest(tmp_path, {**base, "passed": False, "outputs": []})
+    assert res.summary["output_check"]["verdict"] == "fail"
 
 
 def test_mlir_runner_exit_code_that_no_report_explains_fails_the_leg(tmp_path):

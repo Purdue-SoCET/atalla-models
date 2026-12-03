@@ -74,12 +74,15 @@ def test_mlir_report_ingest_from_a_synthetic_summary(tmp_path):
     runs = json.loads(p.read_text())["runs"]
     f = paths_mlir.summary_from_report(runs[0], "fsim")
     assert f == {"ran": True, "count": 9236, "passed": True, "reason": None,
-                 "detail": "output 0: host mismatches 0/6, golden mismatches 0"}
+                 "detail": "output 0: host mismatches 0/6, golden mismatches 0",
+                 "outputs_total": 1, "outputs_passed": 1, "elements_compared": 6}
     c = paths_mlir.summary_from_report(runs[1], "cycle")
     # a FAIL from run_model.py stays a FAIL: the leg ran, the verdict is passed through
     assert c["ran"] is True and c["count"] == 30499 and c["passed"] is False
     assert c["detail"] == "output 0: host mismatches 1/6"
+    assert (c["outputs_total"], c["outputs_passed"], c["elements_compared"]) == (1, 0, 6)
     x = paths_mlir.summary_from_report(runs[2], "cycle")
     assert x["ran"] is False and "status 3" in x["reason"] and x["passed"] is None
+    assert (x["outputs_total"], x["elements_compared"]) == (0, 0)
     assert paths_mlir._backend(("fsim", "cycle", "rtl")) == "both" and paths_mlir._backend(("cycle",)) == "cycle-accurate"
     assert paths_mlir._backend(("rtl",)) == "functional"       # only to obtain output.elf; never --emit-only

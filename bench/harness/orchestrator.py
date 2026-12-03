@@ -36,6 +36,7 @@ GROUP_SCHEMA = "atalla-bench-group/1"
 ORDER = ("fsim", "cycle", "rtl")
 PAIRS = ("fsim-cycle", "cycle-rtl", "fsim-rtl")
 EXIT_OK, EXIT_VERDICT, EXIT_USAGE, EXIT_UNSUPPORTED, EXIT_NOT_COMPARED, EXIT_FAILED = 0, 1, 2, 3, 4, 5
+NEEDS_TWO = "--cross-check needs at least two of fsim,cycle,rtl in --targets"
 NOT_PERFORMED = "cross-check requested but not performed"
 # model, tag and group id become directory names and are split on "__" by the tracker and the workbench
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
@@ -59,11 +60,16 @@ def parse_targets(text: str | None) -> tuple[str, ...]:
 
 def parse_pairs(arg, targets: tuple[str, ...]) -> list[str]:
     """``--cross-check`` value -> pairs. None = not requested; True/"" = every pair
-    among the requested targets; else a comma list, each naming two requested targets."""
+    among the requested targets; else a comma list, each naming two requested targets.
+    A request that names no pair is a usage error: a requested cross-check is never
+    dropped silently."""
     if arg is None or arg is False:
         return []
     if arg is True or arg == "":
-        return [p for p in PAIRS if all(t in targets for t in p.split("-"))]
+        out = [p for p in PAIRS if all(t in targets for t in p.split("-"))]
+        if not out:
+            raise UsageError(NEEDS_TWO)
+        return out
     out = []
     for p in [x.strip() for x in str(arg).split(",") if x.strip()]:
         if p not in PAIRS:
@@ -73,6 +79,8 @@ def parse_pairs(arg, targets: tuple[str, ...]) -> list[str]:
             raise UsageError(f"--cross-check {p} needs target(s) {', '.join(missing)} in --targets")
         if p not in out:
             out.append(p)
+    if not out:
+        raise UsageError(NEEDS_TWO)
     return out
 
 

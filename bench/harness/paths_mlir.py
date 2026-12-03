@@ -6,7 +6,8 @@ torch-mlir), so they are reported as unsupported on this path.
 
 ``atalla-run.sh`` builds the ELF and runs the simulators in one command, on the MLIR
 toolchain's own pinned simulators. The harness ingests the ``run_<backend>.json``
-files it writes; verdicts from ``run_model.py`` are passed through unchanged.
+files it writes; verdicts from ``run_model.py`` are passed through unchanged, except
+that a PASS which compared no output element is recorded as ``not_checked``.
 The MLIR checkout is not modified: everything is written under ``--out``.
 """
 from __future__ import annotations
@@ -20,6 +21,7 @@ from .adapters import BuildContext, BuildError, LegResult, PathAdapter, ProgramA
     register_path
 
 BUILDER = "ITaP atalla-graph (MLIR) --emit=c + tools/build_elf.py"
+NO_ELEMENT = "the MLIR runner reported PASS but compared no output element"
 BACKEND = {"fsim": "functional", "cycle": "cycle-accurate"}
 
 
@@ -130,7 +132,13 @@ def summary_from_report(rep: dict, target: str) -> dict:
         f"output {o.get('index')}: host mismatches {o.get('host_bit_mismatches')}/{o.get('elements')}"
         + (f", golden mismatches {o.get('golden_bit_mismatches')}" if o.get("golden_bit_mismatches") is not None else "")
         for o in outs) or None
+    def clean(o):
+        return not o.get("host_bit_mismatches") and not o.get("golden_bit_mismatches")
     return {"ran": ran, "count": count, "passed": passed, "detail": detail,
+            # what the verdict rests on: run_elf.py starts from "passed = status == 0" and only
+            # narrows it per output, so a report without outputs says PASS having compared nothing
+            "outputs_total": len(outs), "outputs_passed": sum(1 for o in outs if (o.get("elements") or 0) > 0 and clean(o)),
+            "elements_compared": sum(int(o.get("elements") or 0) for o in outs),
             "reason": None if ran else f"program status {rep.get('status')}, no "
             + ("packet" if target == "fsim" else "cycle") + " count in the MLIR runner's report"}
 
@@ -165,9 +173,13 @@ def ingest_leg(artifact: ProgramArtifact, spec: RunSpec, ctx: BuildContext, leg_
     if r["passed"] is None:
         check = schema.output_check("not_checked", source="MLIR tools/run_model.py",
                                     reason="the MLIR runner reported no verdict")
+    elif r["passed"] and r["elements_compared"] == 0:
+        check = schema.output_check("not_checked", source="MLIR tools/run_model.py", reason=NO_ELEMENT,
+                                    nodes_total=r["outputs_total"], nodes_passed=0)
     else:
         check = schema.output_check(
             "pass" if r["passed"] else "fail", source="MLIR tools/run_model.py (verdict passed through unchanged)",
+            nodes_total=r["outputs_total"], nodes_passed=r["outputs_passed"],
             reference="golden outputs (--expected) and the scalar host reference" if artifact.model_meta.get("has_golden")
             else "the scalar host reference of the MLIR runner (no golden file given)",
             method="bit compare of the program's outputs, as counted by run_model.py",

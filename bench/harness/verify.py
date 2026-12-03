@@ -14,16 +14,21 @@ Two different questions, kept apart:
 A leg can pass the first and fail the second (a difference of a few ulp), which is why
 both are printed.
 
+A requested cross-check is never dropped: an unknown pair, or pairs asked of a single
+leg, is a usage error (exit 2), and "every pair" of a group with fewer than two legs
+exits 4. Legs of the group that were refused or failed are listed with the reason.
+
 Exit code: 1 when any verdict is ``fail``; 4 when a requested cross-check is
-``not_comparable``, or when nothing at all was re-evaluated (only stored verdicts
-were shown); 0 otherwise.
+``not_comparable`` or could not be formed, when a leg of the group failed, or when
+nothing at all was re-evaluated (only stored verdicts were shown); 0 otherwise.
 """
 from __future__ import annotations
 
 import json
 from pathlib import Path
 
-from . import compare, tensors as T, util
+from . import compare, schema, tensors as T, util
+from .orchestrator import PAIRS, UsageError
 
 EXIT_OK, EXIT_FAIL, EXIT_NOT_CHECKED = 0, 1, 4
 
@@ -42,7 +47,7 @@ def verify_leg(leg: dict, atol=None, rtol=None) -> dict:
     s = leg["summary"]
     stored = s.get("output_check") or {}
     ref = reference_of(leg)
-    row = {"run_id": leg["run_id"], "target": s.get("target"),
+    row = {"run_id": leg["run_id"], "target": schema.infer_leg(s)[1], "elements_compared": None,
            "stored_verdict": stored.get("verdict") or s.get("verdict"), "recomputed": False}
     if leg["tensors_path"] is not None and ref is not None:
         a = atol if atol is not None else stored.get("atol") if stored.get("atol") is not None else 0.01
@@ -60,7 +65,7 @@ def verify_leg(leg: dict, atol=None, rtol=None) -> dict:
             source += "; logical values contradict the raw DRAM region for " + ", ".join(broken)
         row.update(verdict=verdict, recomputed=res["verdict"] != "not_checked" or bool(broken), source=source,
                    nodes_total=res["nodes_total"], nodes_passed=res["nodes_total"] - len(failing),
-                   failing_nodes=failing)
+                   failing_nodes=failing, elements_compared=res["elements_compared"])
     else:
         missing = "no tensors.json" if leg["tensors_path"] is None else "no reference tensors in the group"
         row.update(verdict=row["stored_verdict"] or "not_checked",
@@ -72,10 +77,13 @@ def verify_leg(leg: dict, atol=None, rtol=None) -> dict:
     return row
 
 
-def exit_code(rows: list[dict], recs: list[dict]) -> int:
+NO_PAIR = "a cross-check was requested but the group has fewer than two legs"
+
+
+def exit_code(rows: list[dict], recs: list[dict], failed_legs=(), pairs_missing: bool = False) -> int:
     if any(r["verdict"] == "fail" for r in rows) or any(c["verdict"] == "fail" for c in recs):
         return EXIT_FAIL
-    if any(c["verdict"] == "not_comparable" for c in recs):
+    if any(c["verdict"] == "not_comparable" for c in recs) or pairs_missing or failed_legs:
         return EXIT_NOT_CHECKED
     if not any(r["recomputed"] for r in rows) and not any(c["verdict"] == "pass" for c in recs):
         return EXIT_NOT_CHECKED
@@ -83,23 +91,41 @@ def exit_code(rows: list[dict], recs: list[dict]) -> int:
 
 
 def verify_dir(d: Path, all_pairs: bool = False, pairs=(), atol=None, rtol=None) -> dict:
-    """Rows, cross-check records and exit code for one leg or group directory."""
+    """Rows, cross-check records and exit code for one leg or group directory.
+
+    Raises UsageError (exit 2) for an unknown pair and for pairs asked of a single leg."""
     d = Path(d)
-    legs = compare.group_legs(d) if compare.is_group(d) else [compare.load_leg(d)]
-    if not legs:
+    pairs = list(pairs or [])
+    bad = [p for p in pairs if p not in PAIRS]
+    if bad:
+        raise UsageError(f"unknown cross-check pair(s) {', '.join(bad)}; choose from {', '.join(PAIRS)}")
+    is_group = compare.is_group(d)
+    if (pairs or all_pairs) and not is_group:
+        raise UsageError("pairs name the legs of a group; give a group id")
+    group = (util.read_json(d / "group.json") or {}) if is_group else {}
+    # legs of the group that did not run: they have no row to re-evaluate, and are never left out silently
+    not_ran = [{"target": l.get("target"), "status": l.get("status"), "reason": l.get("reason"),
+                "run_id": l.get("run_id")} for l in group.get("legs", []) if l.get("status") != "ran"]
+    failed = [l for l in not_ran if l["status"] == "failed"]
+    legs = compare.group_legs(d) if is_group else [compare.load_leg(d)]
+    if not legs and not not_ran:
         raise FileNotFoundError(f"{d.name}: no leg with a summary.json")
-    rows = [verify_leg(l, atol, rtol) for l in legs]
-    recs = []
-    if compare.is_group(d) and pairs:
-        recs = compare.cross_check_group(d.parent, util.read_json(d / "group.json"), list(pairs))
+    ran_ids = {l.get("run_id") for l in group.get("legs", []) if l.get("status") == "ran"} if is_group else None
+    rows = [verify_leg(l, atol, rtol) for l in legs if ran_ids is None or l["run_id"] in ran_ids]
+    recs, pairs_missing = [], False
+    if pairs:
+        recs = compare.cross_check_group(d.parent, group, pairs)
     elif all_pairs:
-        recs = compare.all_pairs(legs)
-    code = exit_code(rows, recs)
+        recs = compare.all_pairs([l for l in legs if l["run_id"] in ran_ids])
+        pairs_missing = not recs
+    code = exit_code(rows, recs, failed, pairs_missing)
     note = None
     if code == EXIT_NOT_CHECKED:
         note = ("a requested cross-check compared nothing" if any(c["verdict"] == "not_comparable" for c in recs)
+                else NO_PAIR if pairs_missing
+                else "a leg of the group failed: " + ", ".join(str(l["target"]) for l in failed) if failed
                 else "nothing was re-evaluated: only stored verdicts are shown")
-    return {"legs": rows, "cross_checks": recs, "exit_code": code, "note": note}
+    return {"legs": rows, "not_ran": not_ran, "cross_checks": recs, "exit_code": code, "note": note}
 
 
 def main_verify(run: str, out_root: Path, all_pairs: bool = False, pairs=(), atol=None, rtol=None,
@@ -111,10 +137,15 @@ def main_verify(run: str, out_root: Path, all_pairs: bool = False, pairs=(), ato
     print("output checks (tolerance vs the PyTorch reference):")
     for r in data["legs"]:
         nodes = f" {r['nodes_passed']}/{r['nodes_total']} nodes" if r["nodes_total"] is not None else ""
+        if r.get("elements_compared") is not None:
+            nodes += f", {r['elements_compared']:,} elements compared"
         line = f"  {r['run_id']}: {r['verdict']}{nodes}  [{r['source']}]"
         if r["failing_nodes"]:
             line += "  failing: " + ", ".join(r["failing_nodes"])
         print(line)
+    for l in data["not_ran"]:
+        what = "refused as unsupported" if l["status"] == "unsupported" else str(l["status"])
+        print(f"  {l['target']}: {what}: {l['reason']}")
     if data["cross_checks"]:
         print(compare.render_cross_checks(data["cross_checks"]))
     if data["note"]:

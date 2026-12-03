@@ -148,3 +148,34 @@ def test_a_file_whose_logical_values_contradict_its_raw_region_is_detected():
     assert T.inconsistent_nodes(edited) == ["a"]
     no_raw = T.tensor_file("s", "flat-bf16", "leg", [{k: v for k, v in t.items() if k != "dram_bf16"}])
     assert T.inconsistent_nodes(no_raw) == []          # nothing to contradict
+
+
+def test_an_output_check_pass_never_rests_on_zero_compared_elements():
+    one, two = T.float_to_bits(1.0), T.float_to_bits(2.0)
+
+    def tfile(values, shapes=None):
+        return T.tensor_file("s", "flat-bf16", "t", [
+            {"node": n, "operation": "op", "address": 0, "shape": (shapes or {}).get(n, [len(v)]), "bf16": list(v)}
+            for n, v in values.items()])
+
+    actual = tfile({"a": [one, two], "b": [one]})
+    res = T.check_against_reference(actual, tfile({"a": [one, two], "b": [one]}), 0.01, 0.03)
+    assert res["verdict"] == "pass" and res["elements_compared"] == 3
+    assert [r["elements_compared"] for r in res["per_node"]] == [2, 1]
+    # a reference whose every list is empty compares nothing: not_checked, with the reason, never 2/2
+    res = T.check_against_reference(tfile({"a": [], "b": []}), tfile({"a": [], "b": []}), 0.01, 0.03)
+    assert res["verdict"] == "not_checked" and res["elements_compared"] == 0 and res["nodes_passed"] == 0
+    assert res["nodes_total"] == 2 and "no element was compared" in res["reason"]
+    assert all(r["passed"] is False for r in res["per_node"])
+    res = T.check_against_reference(actual, tfile({"a": [], "b": []}), 0.01, 0.03)
+    assert res["verdict"] == "not_checked"
+    # one empty reference tensor among good ones: that node fails, the check is a fail
+    res = T.check_against_reference(actual, tfile({"a": [one, two], "b": []}), 0.01, 0.03)
+    assert res["verdict"] == "fail" and res["failing_nodes"] == ["b"] and res["elements_compared"] == 2
+    assert "b (the reference holds no element)" in res["reason"]
+    # a reference that holds fewer elements than its shape says is not trusted for that node
+    res = T.check_against_reference(tfile({"a": [one]}), tfile({"a": [one]}, shapes={"a": [2, 2]}), 0.01, 0.03)
+    assert res["verdict"] == "not_checked" and "its shape says 4" in res["per_node"][0]["reason"]
+    # the leg's list is empty while the reference is not: a fail, as any size difference is
+    res = T.check_against_reference(tfile({"a": [], "b": [one]}), tfile({"a": [one, two], "b": [one]}), 0.01, 0.03)
+    assert res["verdict"] == "fail" and res["failing_nodes"] == ["a"] and res["elements_compared"] == 1

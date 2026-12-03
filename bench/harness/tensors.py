@@ -284,46 +284,87 @@ def inconsistent_nodes(data: dict) -> list[str]:
     return layout_disagreements(data)
 
 
+def shape_elements(shape) -> int:
+    n = 1
+    for v in shape or ():
+        n *= int(v)
+    return n
+
+
 def check_against_reference(actual: dict, reference: dict, atol: float, rtol: float) -> dict:
     """Per-node tolerance check of a leg's tensors against expected values.
 
     Returns ``{verdict, reason, nodes_total, nodes_passed, failing_nodes, final_cosine,
-    per_node}``. A node missing from ``actual``, of a different size, or with unknown
-    (``x``) bytes in its region fails. A reference that lists no tensor gives verdict
-    ``not_checked``: nothing was compared, so nothing passed."""
+    elements_compared, per_node}``. Elements are counted: a node passes only when at
+    least one element was compared and every one is inside the tolerance. A node fails
+    when it is missing from ``actual``, of a different size, has unknown (``x``) bytes
+    in its region, or when its reference holds no element or not as many as its shape
+    says. When no element at all was compared and the cause is the reference (it lists
+    no tensor, or none of its tensors holds an element), the verdict is ``not_checked``:
+    nothing was compared, so nothing passed and nothing failed."""
+    blank = {"nodes_total": 0, "nodes_passed": 0, "failing_nodes": [], "final_cosine": None,
+             "elements_compared": 0, "per_node": []}
     if not reference["tensors"]:
-        return {"verdict": "not_checked", "reason": "the reference lists no tensor", "nodes_total": 0,
-                "nodes_passed": 0, "failing_nodes": [], "final_cosine": None, "per_node": []}
+        return {"verdict": "not_checked", "reason": "the reference lists no tensor", **blank}
     by_node = {t["node"]: t for t in actual["tensors"]}
-    per_node, failing = [], []
+    per_node, failing, bad_reference = [], [], []
+    compared = 0
     for ref in reference["tensors"]:
         got = by_node.get(ref["node"])
-        if got is None or len(got["bf16"]) != len(ref["bf16"]):
-            bad, worst = len(ref["bf16"]), None
+        want = ref.get("bf16") or []
+        n, worst, why = 0, None, None
+        if not want:
+            bad, why = 0, "the reference holds no element"
+            bad_reference.append(ref["node"])
+        elif ref.get("shape") is not None and len(want) != shape_elements(ref["shape"]):
+            bad, why = len(want), f"the reference holds {len(want)} element(s), its shape says {shape_elements(ref['shape'])}"
+            bad_reference.append(ref["node"])
+        elif got is None:
+            bad, why = len(want), "not in the leg's tensors"
+        elif len(got.get("bf16") or []) != len(want):
+            bad, why = len(want), f"{len(got.get('bf16') or [])} element(s), the reference has {len(want)}"
         elif got.get("unknown_bytes"):
-            bad, worst = len(ref["bf16"]), None      # undriven memory is not a value
+            bad, why = len(want), "unknown 'x' bytes in the region"      # undriven memory is not a value
         else:
-            bad, worst = 0, 0.0
-            for a, e in zip(got["bf16"], ref["bf16"]):
+            bad, worst, n = 0, 0.0, len(want)
+            for a, e in zip(got["bf16"], want):
                 if not within_tolerance(a, e, atol, rtol):
                     bad += 1
                 fa, fe = bits_to_float(a), bits_to_float(e)
                 if not (math.isnan(fa) or math.isnan(fe) or math.isinf(fa) or math.isinf(fe)):
                     worst = max(worst, abs(fa - fe))
-        per_node.append({"node": ref["node"], "passed": bad == 0, "elements_outside": bad, "max_abs": worst})
-        if bad:
+        compared += n
+        passed = n > 0 and bad == 0
+        per_node.append({"node": ref["node"], "passed": passed, "elements_compared": n, "elements_outside": bad,
+                         "max_abs": worst, "reason": why})
+        if not passed:
             failing.append(ref["node"])
+    if compared == 0 and len(bad_reference) == len(reference["tensors"]):
+        return {"verdict": "not_checked", **blank, "nodes_total": len(per_node), "failing_nodes": [],
+                "per_node": per_node,
+                "reason": "no element was compared: no reference tensor holds usable values ("
+                          + ", ".join(bad_reference[:6]) + (" ..." if len(bad_reference) > 6 else "") + ")"}
     final = reference.get("output") or (reference["tensors"][-1]["node"] if reference["tensors"] else None)
     cos = None
     if final in by_node:
-        ref_final = next(t for t in reference["tensors"] if t["node"] == final)
-        cos = cosine(by_node[final]["bf16"], ref_final["bf16"])
+        ref_final = next((t for t in reference["tensors"] if t["node"] == final), None)
+        if ref_final is not None:
+            cos = cosine(by_node[final].get("bf16") or [], ref_final.get("bf16") or [])
     x = {n: c for n, c in unknown_bytes(actual).items() if n in failing}
     reason = None
     if failing:
-        reason = "outside tolerance: " + ", ".join(failing)
+        outside = [r["node"] for r in per_node if not r["passed"] and r["reason"] is None]
+        other = [f"{r['node']} ({r['reason']})" for r in per_node if not r["passed"] and r["reason"] is not None
+                 and not r["reason"].startswith("unknown 'x'")]
+        xs = [r["node"] for r in per_node if not r["passed"] and (r["reason"] or "").startswith("unknown 'x'")]
+        parts = []
+        if outside or xs:
+            parts.append("outside tolerance: " + ", ".join(outside + xs))
+        if other:
+            parts.append("not compared: " + ", ".join(other))
+        reason = "; ".join(parts)
         if x:
             reason += " (unknown 'x' bytes in the dump: " + ", ".join(f"{n} {c}" for n, c in x.items()) + ")"
     return {"verdict": "pass" if not failing else "fail", "reason": reason, "nodes_total": len(per_node),
             "nodes_passed": len(per_node) - len(failing), "failing_nodes": failing, "final_cosine": cos,
-            "per_node": per_node}
+            "elements_compared": compared, "per_node": per_node}

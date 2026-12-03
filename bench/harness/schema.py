@@ -65,6 +65,29 @@ def scope_per_node(n) -> str:
             "host hand-off between nodes")
 
 
+def infer_leg(summary: dict) -> tuple[str, str, bool]:
+    """``(path, target, inferred)`` of a run summary.
+
+    Schema 1.4 records both. An older summary does not: they are inferred from its
+    writer, and ``inferred`` is True so a reader can mark the label. The ELF ingest
+    (``bench/inference``) is the only writer of ``inference_stack``, and one stand-alone
+    run of it covers both simulators (``fsim+cycle``) when it has packets and cycles;
+    everything else older than 1.4 came from ``bench/run_benchmark.py``: FX on the
+    functional simulator. This is the one place that rule lives (``list``, ``compare``
+    and the workbench use it)."""
+    version = str(summary.get("schema_version") or "").split(".")
+    try:
+        v14 = (int(version[0]), int(version[1])) >= (1, 4)
+    except (ValueError, IndexError):
+        v14 = False
+    if v14 and summary.get("path"):
+        return summary["path"], summary.get("target"), False
+    if "inference_stack" not in summary:
+        return "fx", "fsim", True
+    has_cycles, has_packets = summary.get("cycles") is not None, summary.get("dyn_packets") is not None
+    return "elf", LEGACY_TARGET if has_cycles and has_packets else "cycle" if has_cycles else "fsim", True
+
+
 def git_block(info: dict | None, **extra) -> dict | None:
     """``{sha, short_sha, branch, dirty}`` plus ``extra``; never a filesystem path."""
     if not info or not info.get("sha"):

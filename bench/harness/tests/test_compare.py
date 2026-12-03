@@ -265,3 +265,133 @@ def test_an_empty_reference_is_not_a_pass_in_verify(tmp_path):
     row = data["legs"][0]
     assert row["verdict"] == "not_checked" and row["recomputed"] is False and row["nodes_total"] == 0
     assert "the reference lists no tensor" in row["source"] and data["exit_code"] == 4
+
+
+def test_a_cross_check_pass_never_rests_on_zero_compared_elements(tmp_path):
+    """Tensors are not the unit: a file whose value lists are empty compares nothing."""
+    full = tensors({"x": [1, 2], "y": [3]})
+    v = compare.compare_tensors(full, full)
+    assert v["equal"] is True and v["elements_compared"] == 7 and v["not_compared"] == []   # raw regions: 4 + 3
+    assert (v["tensors_common"], v["tensors_compared"], v["tensors_equal"]) == (2, 2, 2)
+    # every list emptied on both sides, raw regions removed: 2 tensors "in common", no element
+    empty = tensors({"x": [], "y": []}, dram=False)
+    v = compare.compare_tensors(empty, empty)
+    assert v["equal"] is False and v["elements_compared"] == 0
+    assert (v["tensors_common"], v["tensors_compared"], v["tensors_equal"]) == (2, 0, 0)
+    assert [n["node"] for n in v["not_compared"]] == ["x", "y"] and "no element" in v["not_compared"][0]["reason"]
+    a = leg(tmp_path, "c", "cycle", cycles=1, tfile=empty)
+    b = leg(tmp_path, "r", "rtl", cycles=2, tfile=empty)
+    rec = compare.cross_check(a, b, "cycle-rtl")
+    assert rec["verdict"] == "fail" and "no element was compared" in rec["reason"] and "not compared: x" in rec["reason"]
+    assert "0/2" in compare.render_cross_checks([rec])
+    # one empty tensor among good ones is enough to deny the pass, and so is a length difference
+    part = tensors({"x": [1, 2], "y": []}, dram=False)
+    v = compare.compare_tensors(part, part)
+    assert v["equal"] is False and v["elements_compared"] == 2 and [n["node"] for n in v["not_compared"]] == ["y"]
+    v = compare.compare_tensors(tensors({"x": [1, 2]}, dram=False), tensors({"x": [1, 2, 3]}, dram=False))
+    assert v["equal"] is False and "lengths differ (2 vs 3" in v["not_compared"][0]["reason"]
+    assert v["first_mismatch"] is None
+
+
+def test_a_tensor_file_of_another_program_fails_the_cross_check(tmp_path):
+    good = tensors({"x": [1, 2]})
+    other = tensors({"x": [1, 2]}, sha="0" * 64)               # equal values, read from another program
+    a = leg(tmp_path, "f", "fsim", tfile=good)
+    b = leg(tmp_path, "c", "cycle", cycles=5, tfile=other)
+    rec = compare.cross_check(a, b, "fsim-cycle")
+    assert rec["verdict"] == "fail" and rec["values"] is None and rec["program_equal"] is True
+    assert rec["reason"] == "tensors.json of c is of another program"
+    # a file that names no program is compared as before
+    unnamed = tensors({"x": [1, 2]}, sha=None)
+    c = leg(tmp_path, "c2", "cycle", cycles=5, tfile=unnamed)
+    assert compare.cross_check(a, c, "fsim-cycle")["verdict"] == "pass"
+
+
+def test_verify_never_drops_a_requested_cross_check(tmp_path, capsys):
+    import pytest
+    from bench import atalla_bench
+    from bench.harness import verify
+    one = T.float_to_bits(1.0)
+    ref = tensors({"x": [one]}, dram=False)
+    a = leg(tmp_path, "s__elf-fsim", "fsim", tfile=tensors({"x": [one]}), group="s")
+    write_group(tmp_path, "s", [("fsim", a["run_id"])], reference=ref)
+    # pairs asked of a single leg: a usage error, not an output check that exits 0
+    for kw in ({"pairs": ["fsim-cycle"]}, {"all_pairs": True}):
+        with pytest.raises(orch.UsageError, match="pairs name the legs of a group"):
+            verify.verify_dir(tmp_path / "s__elf-fsim", **kw)
+    assert verify.verify_dir(tmp_path / "s__elf-fsim")["exit_code"] == 0       # without pairs a leg is fine
+    # a malformed pair is a usage error wherever it enters, never a ValueError
+    for bad in ("bogus", "fsim-cycle-rtl", "cycle-fsim", ""):
+        with pytest.raises(orch.UsageError, match="unknown cross-check pair"):
+            verify.verify_dir(tmp_path / "s", pairs=[bad])
+    # every pair of a group with one leg: nothing can be formed -> exit 4 with the note
+    data = verify.verify_dir(tmp_path / "s", all_pairs=True)
+    assert data["exit_code"] == 4 and data["cross_checks"] == [] and data["note"] == verify.NO_PAIR
+    assert data["legs"][0]["verdict"] == "pass" and data["legs"][0]["recomputed"] is True
+    # a named pair whose other leg is not in the group: not_comparable, exit 4
+    data = verify.verify_dir(tmp_path / "s", pairs=["fsim-cycle"])
+    assert data["exit_code"] == 4 and data["cross_checks"][0]["verdict"] == "not_comparable"
+    # the command line: exit 2 and one "error:" line, no traceback
+    capsys.readouterr()
+    base = ["--config", "/dev/null", "verify", "--out-root", str(tmp_path)]
+    for argv in (["s", "--pair", "bogus"], ["s", "--pair", "fsim-cycle-rtl"], ["s__elf-fsim", "--pair", "fsim-cycle"],
+                 ["s__elf-fsim", "--targets"]):
+        assert atalla_bench.main(base + argv) == 2
+        io = capsys.readouterr()
+        assert io.err.startswith("error: ") and "Traceback" not in io.err and io.out == ""
+    assert atalla_bench.main(base + ["s", "--targets"]) == 4
+    assert "exit code 4: " + verify.NO_PAIR in capsys.readouterr().out
+
+
+def test_run_with_a_cross_check_and_one_target_is_a_usage_error(tmp_path, capsys):
+    from bench import atalla_bench
+    root = tmp_path / "runs"
+    for extra in (["--cross-check"], ["--cross-check", ","]):
+        code = atalla_bench.main(["--config", "/dev/null", "run", "--model", "basic", "--path", "fx", "--targets", "fsim",
+                                  "--out-root", str(root), *extra])
+        assert code == 2 and "--cross-check needs at least two of fsim,cycle,rtl" in capsys.readouterr().err
+    assert not root.exists()                                    # nothing ran, nothing was created
+
+
+def test_verify_lists_the_legs_that_did_not_run_and_exits_4_on_a_failed_one(tmp_path, capsys):
+    from bench.harness import verify
+    one = T.float_to_bits(1.0)
+    ref = tensors({"x": [one]}, dram=False)
+    a = leg(tmp_path, "p__elf-fsim", "fsim", tfile=tensors({"x": [one]}), group="p")
+    write_group(tmp_path, "p", [("fsim", a["run_id"])], reference=ref)
+    g = json.loads((tmp_path / "p" / "group.json").read_text())
+    refused = {"target": "rtl", "run_id": None, "status": "unsupported", "reason": "no RTL for this path"}
+    g["legs"].append(refused)
+    util.write_json(tmp_path / "p" / "group.json", g)
+    data = verify.verify_dir(tmp_path / "p")
+    assert data["exit_code"] == 0 and [l["target"] for l in data["not_ran"]] == ["rtl"]    # a refusal is not a failure
+    assert verify.main_verify("p", tmp_path) == 0
+    assert "  rtl: refused as unsupported: no RTL for this path" in capsys.readouterr().out
+    # a leg that failed has a summary.json too; it is listed, not re-evaluated, and the exit code is 4
+    c = leg(tmp_path, "p__elf-cycle", "cycle", cycles=3, status="failed", tfile=tensors({"x": [one]}), group="p")
+    g["legs"].append({"target": "cycle", "run_id": c["run_id"], "status": "failed", "reason": "boom"})
+    util.write_json(tmp_path / "p" / "group.json", g)
+    data = verify.verify_dir(tmp_path / "p")
+    assert [r["run_id"] for r in data["legs"]] == ["p__elf-fsim"] and data["legs"][0]["verdict"] == "pass"
+    assert data["exit_code"] == 4 and data["note"] == "a leg of the group failed: cycle"
+    assert verify.main_verify("p", tmp_path) == 4
+    out = capsys.readouterr().out
+    assert "  cycle: failed: boom" in out and "  rtl: refused as unsupported" in out and "exit code 4" in out
+    # a failing verdict still outranks it
+    util.write_json(tmp_path / "p__elf-fsim" / "tensors.json", tensors({"x": [T.float_to_bits(5.0)]}))
+    assert verify.verify_dir(tmp_path / "p")["exit_code"] == 1
+
+
+def test_verify_of_a_group_with_emptied_value_lists_is_not_a_pass(tmp_path):
+    """The reviewer's case: every bf16 list emptied and the raw regions removed, in the
+    reference and in two legs. It used to print pass 2/2 everywhere and exit 0."""
+    from bench.harness import verify
+    empty = tensors({"x": [], "y": []}, dram=False)
+    a = leg(tmp_path, "e__elf-fsim", "fsim", tfile=empty, group="e")
+    b = leg(tmp_path, "e__elf-cycle", "cycle", cycles=4, tfile=empty, group="e")
+    write_group(tmp_path, "e", [("fsim", a["run_id"]), ("cycle", b["run_id"])], reference=empty)
+    data = verify.verify_dir(tmp_path / "e", pairs=["fsim-cycle"])
+    assert [r["verdict"] for r in data["legs"]] == ["not_checked", "not_checked"]
+    assert all(r["recomputed"] is False and r["elements_compared"] == 0 for r in data["legs"])
+    assert data["cross_checks"][0]["verdict"] == "fail" and data["exit_code"] == 1
+    assert verify.verify_dir(tmp_path / "e")["exit_code"] == 4          # output checks alone: nothing was checked

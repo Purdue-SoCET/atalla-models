@@ -20,8 +20,9 @@ never replaced by another simulator.
 Exit codes of ``run`` (first match wins): 2 usage error, 5 the build or a leg failed
 to execute, 1 an output check or a requested cross-check failed, 3 a requested target
 is unsupported or unavailable, 4 a requested cross-check compared nothing, 0 otherwise.
-``verify``: 1 a check failed, 4 nothing was (or a requested pair could not be)
-re-evaluated, 0 otherwise. ``compare``: 1 a pair differs, 4 with --strict when a pair
+``verify``: 2 usage error (unknown pair, pairs on a single leg), 1 a check failed,
+4 nothing was (or a requested pair could not be) re-evaluated or a leg of the group
+failed, 0 otherwise. ``compare``: 1 a pair differs, 4 with --strict when a pair
 is not comparable, 0 otherwise.
 """
 from __future__ import annotations
@@ -71,8 +72,9 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--limit", type=int, default=20_000_000, help="cycle / packet limit per program")
     r.add_argument("--rtl-timeout", type=int, default=20_000_000, help="RTL testbench +timeout (cycles)")
     r.add_argument("--wall-timeout", type=float, default=7200.0, metavar="SECONDS",
-                   help="wall-clock budget of the whole group (build and every leg); a command still "
-                        "running then is killed and its leg is failed. 0 = no limit (default 7200)")
+                   help="time budget of the whole group (build and every leg); a command still "
+                        "running then is killed and its leg is failed. Counted on the monotonic clock: "
+                        "time the machine spends suspended may not count. 0 = no limit (default 7200)")
     g = r.add_mutually_exclusive_group()
     g.add_argument("--strict", dest="strict", action="store_const", const=True, default=None,
                    help="fx: pass --strict-end to run_graph.py")
@@ -190,6 +192,10 @@ def cmd_compare(a, cfg) -> int:
 
 def cmd_verify(a, cfg) -> int:
     from bench.harness import verify
+    bad = [p for p in a.pair if p not in orchestrator.PAIRS]
+    if bad:
+        raise orchestrator.UsageError(f"unknown cross-check pair(s) {', '.join(bad)}; choose from "
+                                      f"{', '.join(orchestrator.PAIRS)}")
     return verify.main_verify(a.run, Path(a.out_root), all_pairs=a.targets, pairs=a.pair,
                               atol=a.atol, rtol=a.rtol, as_json=a.json)
 

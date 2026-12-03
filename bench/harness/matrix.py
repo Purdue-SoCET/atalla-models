@@ -80,7 +80,7 @@ STATIC: dict[tuple[str, str], dict] = {
             "through MLIR on this machine",
             "No per-layer metrics; uses the MLIR toolchain's own pinned simulators.",
             "Accelerated kernels need --mlir-inputs and --mlir-expected to be judged; the verdict "
-            "is passed through unchanged.",
+            "is the MLIR runner's, except that a PASS that compared no output element is not_checked.",
         ),
     },
     ("mlir", "cycle"): {
