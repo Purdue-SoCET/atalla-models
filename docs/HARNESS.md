@@ -275,8 +275,8 @@ own. The Runs table shows each leg with its path and simulator. Endpoints:
 ## Tests
 
 `python -m pytest bench/harness/tests bench/inference/tests bench/ui/test_groups.py bench/test_run_benchmark.py`
-needs no simulator, compiler or Docker (fakes and recorded tool output) and is the set
-the CI job runs (`.github/workflows/tests.yml`). They pin: the Level column of this
+needs no simulator, compiler or Docker (fakes and recorded tool output). The CI job
+(`.github/workflows/tests.yml`) runs it together with two `atalla-graph/tests` files. They pin: the Level column of this
 file's matrix against the code, the exit codes, that a requested cross-check is never
 dropped, that neither check passes on zero compared elements or on a subset of the
 tensors (tested with empty value lists and with missing tensors), the adapters'
@@ -339,7 +339,7 @@ list and removing the raw regions in the reference and both legs gave output che
 In the fx-cycle `run.log`, the RTL leg's `run.log` and `rtl.log`, and both `group.json`
 files of these runs, a search for the home directory found nothing.
 
-The test set of the Tests section passed (187 tests, with `openpyxl` installed).
+The CI test set plus `bench/test_run_benchmark.py` passed (187 tests, with `openpyxl` installed).
 
 Not rerun on 2026-12-03: the `gpt2_block` and MLIR rows of the table above, the workbench
 launches, and a cancel during a leg. The SIGTERM path for the per-node atalla-sim

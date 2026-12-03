@@ -79,7 +79,7 @@ def verify_leg(leg: dict, atol=None, rtol=None) -> dict:
     return row
 
 
-NO_PAIR = "a cross-check was requested but the group has fewer than two legs"
+NO_PAIR = "a cross-check was requested but fewer than two legs of the group ran"
 
 
 def exit_code(rows: list[dict], recs: list[dict], failed_legs=(), pairs_missing: bool = False) -> int:
