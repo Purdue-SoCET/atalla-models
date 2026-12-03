@@ -393,5 +393,6 @@ def test_verify_of_a_group_with_emptied_value_lists_is_not_a_pass(tmp_path):
     data = verify.verify_dir(tmp_path / "e", pairs=["fsim-cycle"])
     assert [r["verdict"] for r in data["legs"]] == ["not_checked", "not_checked"]
     assert all(r["recomputed"] is False and r["elements_compared"] == 0 for r in data["legs"])
+    assert [(r["nodes_passed"], r["nodes_total"]) for r in data["legs"]] == [(0, 2), (0, 2)]     # never "2/2"
     assert data["cross_checks"][0]["verdict"] == "fail" and data["exit_code"] == 1
     assert verify.verify_dir(tmp_path / "e")["exit_code"] == 4          # output checks alone: nothing was checked

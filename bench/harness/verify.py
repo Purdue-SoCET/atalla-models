@@ -59,12 +59,14 @@ def verify_leg(leg: dict, atol=None, rtol=None) -> dict:
         source = f"recomputed from tensors.json against {ref.name} (tolerance vs PyTorch: atol {a}, rtol {r})"
         if res["verdict"] == "not_checked":
             source += f"; nothing compared: {res['reason']}"
+        passed = res["nodes_passed"]              # 0 when nothing was compared, whatever the node count
         if broken:
             verdict = "fail"
+            passed -= sum(1 for n in broken if n not in failing and n not in res["failing_nodes"])
             failing += [n for n in broken if n not in failing]
             source += "; logical values contradict the raw DRAM region for " + ", ".join(broken)
         row.update(verdict=verdict, recomputed=res["verdict"] != "not_checked" or bool(broken), source=source,
-                   nodes_total=res["nodes_total"], nodes_passed=res["nodes_total"] - len(failing),
+                   nodes_total=res["nodes_total"], nodes_passed=max(0, passed),
                    failing_nodes=failing, elements_compared=res["elements_compared"])
     else:
         missing = "no tensors.json" if leg["tensors_path"] is None else "no reference tensors in the group"
