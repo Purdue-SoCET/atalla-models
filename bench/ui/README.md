@@ -6,8 +6,8 @@ FastAPI server (`bench/ui/server.py`), run manager (`bench/ui/runs.py`) and trac
 ## Start
 
 ```bash
-cd /Users/robert.zhang/Documents/GitHub/atalla-models-rz
-PY=/Users/robert.zhang/.venvs/atalla/bin/python
+cd <this repository>
+PY=python                                     # an interpreter with torch and fastapi
 $PY -m uvicorn bench.ui.server:app --host 127.0.0.1 --port 8765
 # or
 $PY bench/ui/server.py --port 8765            # --host 0.0.0.0 to expose on the LAN, --reload for dev

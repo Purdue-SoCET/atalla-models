@@ -22,7 +22,7 @@ open http://127.0.0.1:8765/?mock=1      # force mock data even when the API is u
 Without the server (pure static):
 
 ```
-/Users/robert.zhang/.venvs/atalla/bin/python -m http.server 8777 --directory bench/ui/static
+python -m http.server 8777 --directory bench/ui/static
 open http://127.0.0.1:8777/index.html?mock=1
 ```
 

@@ -481,6 +481,8 @@ class GroupManager:
             raise RunError(400, "pairs name the legs of a group; give a group id")
         try:
             data = verify.verify_dir(d, all_pairs=bool(all_pairs), pairs=pairs, atol=atol, rtol=rtol)
+        except orchestrator.UsageError as e:
+            raise RunError(400, str(e))
         except FileNotFoundError as e:
             raise RunError(404, str(e))
         return _no_home({"id": gid, **data})

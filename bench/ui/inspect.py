@@ -6,7 +6,7 @@ the backend ``run_validate`` would use, via the ONE decision function
 ``graph.overrides.resolve_backend``. No emulator, no compiler: < 3 s for gpt2_block.
 
 CLI:
-    /Users/robert.zhang/.venvs/atalla/bin/python bench/ui/inspect.py --model gpt2_block --json out.json
+    $PY bench/ui/inspect.py --model gpt2_block --json out.json
     ... --overrides ov.json --scale 0.01 --seed 42
 
 Import note: this file is named ``inspect.py``; import it by path

@@ -31,6 +31,11 @@ from pathlib import Path
 from typing import Iterator, Optional
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from bench.harness import schema as harness_schema  # noqa: E402  (stdlib only)
+
 GRAPH_DIR = REPO_ROOT / "atalla-graph"
 RUN_GRAPH = GRAPH_DIR / "run_graph.py"
 # Where runs and groups live. $ATALLA_BENCH_OUT_ROOT (also honoured by bench/atalla_bench.py as its
@@ -38,7 +43,8 @@ RUN_GRAPH = GRAPH_DIR / "run_graph.py"
 BASELINES = Path(os.environ["ATALLA_BENCH_OUT_ROOT"]).expanduser().resolve() \
     if os.environ.get("ATALLA_BENCH_OUT_ROOT") else REPO_ROOT / "docs" / "baselines"
 HARNESS = REPO_ROOT / "bench" / "run_benchmark.py"
-DEFAULT_PYTHON = os.environ.get("ATALLA_PYTHON", "/Users/robert.zhang/.venvs/atalla/bin/python")
+# $ATALLA_PYTHON, else the interpreter the workbench itself runs in
+DEFAULT_PYTHON = os.environ.get("ATALLA_PYTHON") or sys.executable
 if not Path(DEFAULT_PYTHON).exists():
     DEFAULT_PYTHON = sys.executable
 
@@ -104,16 +110,10 @@ def summary_status(summary: dict) -> str:
 def leg_facts(s: dict) -> dict:
     """Which path and simulator a run row is about, and what its checks say.
 
-    For a pre-1.4 summary the path and target are not recorded; they are inferred from
-    the writer (`inference_stack` is only written by the ELF ingest) and flagged."""
-    if schema_at_least(s, 1, 4) and s.get("path"):
-        path, target, inferred = s.get("path"), s.get("target"), False
-    else:
-        elf = "inference_stack" in s
-        path = "elf" if elf else "fx"
-        target = ("fsim+cycle" if s.get("cycles") is not None and s.get("dyn_packets") is not None
-                  else "cycle" if s.get("cycles") is not None else "fsim") if elf else "fsim"
-        inferred = True
+    For a pre-1.4 summary the path and target are not recorded; they are inferred by
+    the harness (bench/harness/schema.py infer_leg, the rule `list` and `compare` use)
+    and flagged."""
+    path, target, inferred = harness_schema.infer_leg(s)
     oc = s.get("output_check") or {}
     tools = s.get("tools") or {}
     tm = s.get("target_metrics") or {}

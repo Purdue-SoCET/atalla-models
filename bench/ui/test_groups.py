@@ -249,7 +249,7 @@ def test_a_real_launch_of_a_refused_combination_shows_the_tools_reason(tmp_path)
     gid = out["group_id"]
     assert out["status"] == "running" and gid.startswith("basic__ui-test__") and out["cross_check"] == []
     assert "atalla_bench.py run --model basic --path fx --targets rtl" in out["command"]
-    assert str(tmp_path) not in out["command"] or True          # the out-root is the caller's own tmp dir
+    assert str(Path.home()) not in out["command"]               # shown to a browser: no home directory
     events = list(gm.events(gid, poll_s=0.05, max_wait_s=120))
     assert [e["event"] for e in events][0] == "start" and events[-1]["event"] == "done"
     assert events[-1]["group_status"] == "refused" and events[-1]["exit_code"] == 3

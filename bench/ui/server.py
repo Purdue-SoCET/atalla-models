@@ -9,9 +9,9 @@ Two launch surfaces, one job at a time across both:
                     command line prints from.
 
 Start:
-    cd /Users/robert.zhang/Documents/GitHub/atalla-models-rz
-    /Users/robert.zhang/.venvs/atalla/bin/python -m uvicorn bench.ui.server:app --port 8765
-    # or: /Users/robert.zhang/.venvs/atalla/bin/python bench/ui/server.py [--port 8765] [--host 127.0.0.1]
+    cd <this repository>
+    $PY -m uvicorn bench.ui.server:app --port 8765          # $PY: an interpreter with torch and fastapi
+    # or: $PY bench/ui/server.py [--port 8765] [--host 127.0.0.1]
 
 Serves bench/ui/static at / and /static (placeholder page if index.html is missing).
 """
@@ -486,7 +486,8 @@ def api_group_verify(group_id: str, req: Optional[VerifyRequest] = None):
 
 @app.get("/api/health")
 def api_health():
-    return {"ok": True, "repo": str(REPO_ROOT), "busy": MANAGER.is_busy(),
+    # the page can be opened from another machine: the path is shown without the home directory
+    return {"ok": True, "repo": _groups._no_home(str(REPO_ROOT)), "busy": MANAGER.is_busy(),
             "inspect_available": (REPO_ROOT / "bench" / "ui" / "inspect.py").exists(),
             "static_index": (STATIC_DIR / "index.html").exists()}
 

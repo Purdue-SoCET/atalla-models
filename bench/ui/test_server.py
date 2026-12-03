@@ -1,6 +1,6 @@
 """pytest for bench/ui/server.py against the existing docs/baselines runs (no emulator run).
 
-    /Users/robert.zhang/.venvs/atalla/bin/python -m pytest bench/ui/test_server.py -q
+    $PY -m pytest bench/ui/test_server.py -q
 """
 from __future__ import annotations
 
@@ -29,6 +29,9 @@ def _existing_runs() -> list[str]:
 def test_health():
     r = client.get("/api/health")
     assert r.status_code == 200 and r.json()["ok"] is True
+    # the page can be opened from another machine: no home directory in the repository path
+    from pathlib import Path
+    assert str(Path.home()) not in r.json()["repo"]
 
 
 def test_models():
