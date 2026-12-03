@@ -22,7 +22,7 @@ open http://127.0.0.1:8765/?mock=1      # force mock data even when the API is u
 Without the server (pure static):
 
 ```
-/Users/robert.zhang/.venvs/atalla/bin/python -m http.server 8777 --directory bench/ui/static
+python -m http.server 8777 --directory bench/ui/static
 open http://127.0.0.1:8777/index.html?mock=1
 ```
 
@@ -35,6 +35,9 @@ open http://127.0.0.1:8777/index.html?mock=1
 a network error (the rail pill switches from "live API" to "mock data" and a toast says so).
 The UI code path is identical in both modes: `mockApi` exposes the same methods as the real client
 (`models, graph, kernels, kernel, createRun, runs, run, events, log, artifact, cancel, exportRun`).
+The harness methods (`harnessMatrix, harnessDoctor, groups, group, createGroup, groupEvents, groupLog, cancelGroup,
+verifyGroup`) are not mocked: in mock mode the Harness view says it needs the live API, because an invented support
+matrix would be the wrong thing to show.
 The mock run streams `start → node_start/node_done × 29 → done` with `setTimeout`, using the real
 per-node numbers from `docs/baselines/gpt2_block__chained__20261104-1459/layers.csv`.
 
@@ -44,7 +47,9 @@ per-node numbers from `docs/baselines/gpt2_block__chained__20261104-1459/layers.
 |---|---|
 | `#/workbench` | model/seed/scale/options/strict/tag controls; `POST /api/graph` call graph (Mermaid `flowchart TD`, colour = backend, parameters hidden by default, "Show parameters" toggle, drag to pan / wheel or +−/fit to zoom, "Copy Mermaid" + "View source"); counts bar; override chips; right column = selected node (op/target/shape/dtype/phase, kernel + source link → modal from `GET /api/kernels/{name}`, tile params, dram_addr, reason) + override controls (auto/emulator/numpy/skip + variant); "Apply overrides" re-POSTs the graph |
 | `#/run/<id>` | opened automatically after `POST /api/runs`; SSE feed from `/events` (newest on top), progress header, live cosine line + dynamic-packet bar charts; on `done` → summary tiles, "Export to tracker" (`POST /export`, shows paths), "Open log" (`/log` modal), click a feed card → artifact modal (`/artifact?kind=c|s|in`) |
-| `#/runs` | sortable/filterable table of `GET /api/runs`; pick two with the switches → `#/compare/<a>/<b>` (grouped bars for bytes, dyn packets, FLOPs, retired instrs + overlaid per-layer cosine) |
+| `#/harness` | the unified command `bench/atalla_bench.py` (docs/HARNESS.md): form for model, path (fx / elf / mlir), simulators (fsim / cycle / rtl, each with the tool's level, availability and reason from `GET /api/harness/matrix`) and opt-in cross-check pairs, with the command it will run; the support matrix of the chosen model; the table of groups (`GET /api/groups`); right column = `GET /api/harness/doctor` (usable combinations, checkout commits, missing tools) and the exit-code legend. "Run group" → `POST /api/groups` |
+| `#/group/<id>` | one group: status (`done` / `partial` / `refused` / `failed`), the command's summary line, one row per requested simulator (ran / failed / unsupported with the reason, output check, headline number with the simulator commit; click → the leg's `#/run/<id>`), the cross-checks requested at run time, and "Verify from stored results" (`POST /api/groups/{id}/verify`, cross-checking only the pairs picked). Live groups follow `/api/groups/{id}/events` and can be cancelled |
+| `#/runs` | each row carries its path and simulator (`fx fsim`, `elf rtl`, ...; a `*` marks a value inferred for a pre-1.4 summary), the output-check verdict and cycles; sortable/filterable table of `GET /api/runs`; pick two with the switches → `#/compare/<a>/<b>` (grouped bars for bytes, dyn packets, FLOPs, retired instrs + overlaid per-layer cosine) |
 | `#/kernels[/<name>]` | `GET /api/kernels` list; click → source viewer with line numbers |
 | `#/metrics` | static copy of the 10 headline metric definitions from `docs/benchmark_metrics.md` |
 

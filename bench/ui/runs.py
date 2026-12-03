@@ -1,5 +1,10 @@
 """Run manager for the benchmark workbench (API contract section D, POST /api/runs).
 
+This module is the single-run surface (FX path on the functional simulator, with the
+call-graph overrides). Any path onto any simulator goes through the unified harness:
+bench/ui/groups.py launches `bench/atalla_bench.py` and each leg it writes shows up
+here as an ordinary run row carrying its path and target.
+
 One run at a time. A run is `bench/run_benchmark.py` launched as a subprocess in its
 own process group with cwd = repo root; the run dir is precomputed
 (`<model>__<tag>__<YYYYMMDD-HHMM>` under docs/baselines, same scheme as run_benchmark.py)
@@ -26,11 +31,20 @@ from pathlib import Path
 from typing import Iterator, Optional
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from bench.harness import schema as harness_schema  # noqa: E402  (stdlib only)
+
 GRAPH_DIR = REPO_ROOT / "atalla-graph"
 RUN_GRAPH = GRAPH_DIR / "run_graph.py"
-BASELINES = REPO_ROOT / "docs" / "baselines"
+# Where runs and groups live. $ATALLA_BENCH_OUT_ROOT (also honoured by bench/atalla_bench.py as its
+# default --out-root) points the workbench and the command at the same other directory.
+BASELINES = Path(os.environ["ATALLA_BENCH_OUT_ROOT"]).expanduser().resolve() \
+    if os.environ.get("ATALLA_BENCH_OUT_ROOT") else REPO_ROOT / "docs" / "baselines"
 HARNESS = REPO_ROOT / "bench" / "run_benchmark.py"
-DEFAULT_PYTHON = os.environ.get("ATALLA_PYTHON", "/Users/robert.zhang/.venvs/atalla/bin/python")
+# $ATALLA_PYTHON, else the interpreter the workbench itself runs in
+DEFAULT_PYTHON = os.environ.get("ATALLA_PYTHON") or sys.executable
 if not Path(DEFAULT_PYTHON).exists():
     DEFAULT_PYTHON = sys.executable
 
@@ -69,6 +83,57 @@ def run_dir_for(run_id: str) -> Path:
     if not valid_run_id(run_id):
         raise RunError(400, f"invalid run id {run_id!r}")
     return BASELINES / run_id
+
+
+def schema_at_least(summary: dict, major: int, minor: int) -> bool:
+    m = re.match(r"^(\d+)\.(\d+)", str(summary.get("schema_version") or ""))
+    return bool(m) and (int(m.group(1)), int(m.group(2))) >= (major, minor)
+
+
+def summary_status(summary: dict) -> str:
+    """`done` / `error` of a finished run from its summary.json.
+
+    Schema >= 1.4 says whether the leg ran (`leg_status`): a leg that ran is `done`
+    even when it has no cosine (atalla-sim on FX programs, MLIR legs), unless its
+    driver exited non-zero (a failed strict gate), which stays `error` as before.
+    Older summaries have no `leg_status`; the old rule (exit code 0 and a final
+    cosine) applies to them."""
+    if schema_at_least(summary, 1, 4) and summary.get("leg_status"):
+        if summary["leg_status"] != "ran":
+            return "error"
+        return "done" if summary.get("run_returncode") in (0, None) else "error"
+    if summary.get("run_returncode") not in (0, None) or summary.get("final_cosine") is None:
+        return "error"
+    return "done"
+
+
+def leg_facts(s: dict) -> dict:
+    """Which path and simulator a run row is about, and what its checks say.
+
+    For a pre-1.4 summary the path and target are not recorded; they are inferred by
+    the harness (bench/harness/schema.py infer_leg, the rule `list` and `compare` use)
+    and flagged."""
+    path, target, inferred = harness_schema.infer_leg(s)
+    oc = s.get("output_check") or {}
+    tools = s.get("tools") or {}
+    tm = s.get("target_metrics") or {}
+    sim = tools.get("simulator") or {}
+    rtl = tools.get("rtl") or {}
+    return {
+        "path": path, "target": target, "path_inferred": inferred,
+        "run_group": s.get("run_group"),
+        "leg_status": s.get("leg_status"), "leg_status_reason": s.get("leg_status_reason"),
+        "output_verdict": oc.get("verdict") or s.get("verdict"),
+        "output_reason": oc.get("reason"),
+        "nodes_passed": oc.get("nodes_passed"), "nodes_total": oc.get("nodes_total"),
+        "cycles": s.get("cycles"),
+        "rtl_cycles": (tm.get("rtl") or {}).get("cycles"),
+        "simulator_sha": sim.get("short_sha"), "simulator_name": sim.get("name"),
+        "rtl_sha": rtl.get("short_sha"), "rtl_verilator": rtl.get("verilator"),
+        "opt_level": s.get("opt_level"),
+        "program_sha256": (s.get("program") or {}).get("sha256"),
+        "schema_version": s.get("schema_version"),
+    }
 
 
 def _read_json(path: Path) -> Optional[dict]:
@@ -131,8 +196,7 @@ class LiveRun:
                 self.returncode = rc
                 self.finished_at = time.time()
                 summary = _read_json(self.run_dir / "summary.json")
-                ok = (rc == 0 and summary is not None and summary.get("final_cosine") is not None
-                      and summary.get("run_returncode") in (0, None))
+                ok = rc == 0 and summary is not None and summary_status(summary) == "done"
                 if any(e.get("event") == "error" for e in read_progress(self.run_dir)):
                     ok = False
                 self.status = "done" if ok and not self.cancelled else "error"
@@ -146,6 +210,22 @@ class RunManager:
         self._lock = threading.Lock()
         self.live: dict[str, LiveRun] = {}
         self.current: Optional[LiveRun] = None
+        # other launchers sharing the machine (the group manager): each returns the id of what
+        # it is running, or None. One job at a time across both.
+        self.busy_hooks: list = []
+
+    def run_dir(self, run_id: str) -> Path:
+        """The run's directory under this manager's baselines root (id checked first)."""
+        if not valid_run_id(run_id):
+            raise RunError(400, f"invalid run id {run_id!r}")
+        return self.baselines / run_id
+
+    def other_job(self) -> Optional[str]:
+        for hook in self.busy_hooks:
+            who = hook()
+            if who:
+                return who
+        return None
 
     # ------------------------------------------------------------------ launch
     def start(self, model: str, scale: Optional[float] = None, seed: Optional[int] = 42,
@@ -153,6 +233,8 @@ class RunManager:
         with self._lock:
             if self.current is not None and self.current.poll() == "running":
                 raise RunError(409, f"run {self.current.run_id} is still running")
+            if self.other_job():
+                raise RunError(409, f"group {self.other_job()} is still running")
             if not model or not re.match(r"^[a-z0-9_]+$", model):
                 raise RunError(400, f"invalid model {model!r}")
             tag = TAG_RE.sub("-", (tag or "ui").strip()).strip("-") or "ui"
@@ -225,13 +307,11 @@ class RunManager:
         lr = self.live.get(run_id)
         if lr is not None:
             return lr.poll()
-        run_dir = run_dir_for(run_id)
+        run_dir = self.run_dir(run_id)
         summary = _read_json(run_dir / "summary.json")
         if summary is None:
             return "error" if run_dir.exists() else "missing"
-        if summary.get("run_returncode") not in (0, None) or summary.get("final_cosine") is None:
-            return "error"
-        return "done"
+        return summary_status(summary)
 
     def wait_finished(self, run_id: str, timeout_s: float = 20.0) -> str:
         """Block until a live run's process has exited (or timeout); returns its status."""
@@ -244,7 +324,7 @@ class RunManager:
         return lr.poll()
 
     def is_busy(self) -> bool:
-        return self.current is not None and self.current.poll() == "running"
+        return (self.current is not None and self.current.poll() == "running") or bool(self.other_job())
 
     def list_runs(self) -> list[dict]:
         rows: dict[str, dict] = {}
@@ -301,10 +381,12 @@ class RunManager:
             "flops": s.get("flops"),
             "elapsed_s": s.get("elapsed_s_wall"),
             "flags": s.get("flags"),
+            # which graph-compilation path and simulator this row is (schema 1.4; inferred before)
+            **leg_facts(s),
         }
 
     def detail(self, run_id: str) -> dict:
-        run_dir = run_dir_for(run_id)
+        run_dir = self.run_dir(run_id)
         if not run_dir.exists():
             raise RunError(404, f"run {run_id} not found")
         lr = self.live.get(run_id)
@@ -328,7 +410,7 @@ class RunManager:
         """Synthesised done/error event when the run finished without emitting one."""
         if status == "running" or any(e.get("event") in ("done", "error") for e in progress):
             return []
-        run_dir = run_dir_for(run_id)
+        run_dir = self.run_dir(run_id)
         summary = _read_json(run_dir / "summary.json") or {}
         now = time.time()
         if status == "done":
@@ -341,6 +423,8 @@ class RunManager:
             msg = "cancelled"
         else:
             log = run_dir / "run.log"
+            if not log.exists():
+                log = run_dir / "launcher.log"      # e.g. run_benchmark.py refused to start (exit 2)
             if log.exists():
                 tail = [l for l in log.read_text(errors="replace").splitlines() if l.strip()][-8:]
                 if tail:
@@ -354,7 +438,7 @@ class RunManager:
 
     def events(self, run_id: str, poll_s: float = 0.2, max_wait_s: float = 3600.0) -> Iterator[dict]:
         """Replay progress.jsonl then tail it until done/error or the process exits."""
-        run_dir = run_dir_for(run_id)
+        run_dir = self.run_dir(run_id)
         if not run_dir.exists():
             raise RunError(404, f"run {run_id} not found")
         lr = self.live.get(run_id)
@@ -446,7 +530,7 @@ class RunManager:
 
     # ------------------------------------------------------------------ artifacts
     def artifact(self, run_id: str, node: str, kind: str) -> dict:
-        run_dir = run_dir_for(run_id)
+        run_dir = self.run_dir(run_id)
         if kind not in ("c", "s", "in"):
             raise RunError(400, f"kind must be c|s|in, got {kind!r}")
         if not node or not re.match(r"^[A-Za-z0-9_.-]+$", node):
@@ -463,7 +547,7 @@ class RunManager:
         raise RunError(404, f"no {node}.{kind} under {out_dir.relative_to(REPO_ROOT)}")
 
     def list_artifacts(self, run_id: str) -> dict:
-        run_dir = run_dir_for(run_id)
+        run_dir = self.run_dir(run_id)
         out_dir = run_dir / "out"
         nodes: dict[str, list[str]] = {}
         if out_dir.exists():

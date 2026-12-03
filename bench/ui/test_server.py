@@ -1,9 +1,10 @@
 """pytest for bench/ui/server.py against the existing docs/baselines runs (no emulator run).
 
-    /Users/robert.zhang/.venvs/atalla/bin/python -m pytest bench/ui/test_server.py -q
+    $PY -m pytest bench/ui/test_server.py -q
 """
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -28,6 +29,9 @@ def _existing_runs() -> list[str]:
 def test_health():
     r = client.get("/api/health")
     assert r.status_code == 200 and r.json()["ok"] is True
+    # the page can be opened from another machine: no home directory in the repository path
+    from pathlib import Path
+    assert str(Path.home()) not in r.json()["repo"]
 
 
 def test_models():
@@ -174,3 +178,47 @@ def test_graph_endpoint_shape():
 def test_index_and_static():
     r = client.get("/")
     assert r.status_code == 200 and "text/html" in r.headers["content-type"]
+
+
+# --------------------------------------------------------------------------- #
+# unified harness endpoints (contract section F). Read-only here: nothing is launched
+# that could run, and nothing is written under docs/baselines. The group manager's own
+# logic is tested without fastapi in bench/ui/test_groups.py.
+# --------------------------------------------------------------------------- #
+def test_harness_matrix_and_doctor():
+    r = client.get("/api/harness/matrix", params={"model": "basic"})
+    assert r.status_code == 200
+    m = r.json()
+    rows = {(x["path"], x["target"]): x for x in m["rows"]}
+    assert len(rows) == 9 and rows[("fx", "rtl")]["level"] == "unsupported" and rows[("fx", "rtl")]["reason"]
+    assert all(x["level"] == "unsupported" for k, x in rows.items() if k[0] == "mlir")   # no MLIR text for basic
+    assert m["paths"] == ["fx", "elf", "mlir"] and m["pairs"] == ["fsim-cycle", "cycle-rtl", "fsim-rtl"]
+    assert client.get("/api/harness/matrix", params={"model": "nosuch"}).status_code == 400
+    assert client.get("/api/harness/matrix", params={"path": "fpga"}).status_code == 400
+    d = client.get("/api/harness/doctor").json()
+    assert {"values", "checkouts", "probes", "usable", "notes"} <= set(d)
+    assert str(Path.home()) not in json.dumps(d)
+
+
+def test_groups_list_and_request_validation():
+    r = client.get("/api/groups")
+    assert r.status_code == 200 and isinstance(r.json(), list)
+    for body, why in [({"model": "basic", "path": "fpga"}, "unknown path"),
+                      ({"model": "nosuch", "path": "fx"}, "unknown model"),
+                      ({"model": "basic", "path": "fx", "targets": ["gpu"]}, "unknown target"),
+                      ({"model": "basic", "path": "elf", "targets": ["fsim"], "cross_check": ["cycle-rtl"]}, "needs target")]:
+        r = client.post("/api/groups", json=body)
+        assert r.status_code == 400 and why in r.json()["error"], (body, r.text)
+    assert client.post("/api/groups", json={"path": "fx"}).status_code == 422      # model is required
+    assert client.get("/api/groups/nope__x__20260101-0000").status_code == 404
+    assert client.get("/api/groups/nope__x__20260101-0000/events").status_code == 404
+    assert client.post("/api/groups/nope__x__20260101-0000/cancel").status_code == 404
+    assert client.post("/api/groups/nope__x__20260101-0000/verify", json={}).status_code == 404
+    assert client.get("/api/harness/compare", params={"runs": "../x"}).status_code == 400
+    assert client.get("/api/runs/busy").json()["group_id"] is None
+
+
+def test_run_rows_carry_path_and_target():
+    rows = client.get("/api/runs").json()
+    assert rows and all({"path", "target", "path_inferred", "output_verdict", "cycles", "rtl_cycles"} <= set(r) for r in rows)
+    assert all(r["path"] in ("fx", "elf", "mlir") for r in rows)

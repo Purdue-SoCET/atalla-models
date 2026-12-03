@@ -371,12 +371,9 @@ class FunctionalCapture:
 # --------------------------------------------------------------------------- #
 # per-layer accuracy (same procedure as atalla-inference verify_model.verify)
 # --------------------------------------------------------------------------- #
-def compare_layers(graph, x, out_dir: Path, memory, atol, rtol, read_tensor):
-    import numpy as np
+def expected_values(graph, x) -> dict:
+    """PyTorch bfloat16 output of every node of the traced graph, as float32 arrays."""
     import torch
-    from scripts.generate_schedule import _detect_scaled_args
-    from validation_metrics import compare_cosine_max_mean
-    folded = _detect_scaled_args(graph)
     expected = {}
 
     class Capture(torch.fx.Interpreter):
@@ -388,10 +385,18 @@ def compare_layers(graph, x, out_dir: Path, memory, atol, rtol, read_tensor):
 
     with torch.no_grad():
         Capture(graph).run(x.bfloat16())
+    return expected
+
+
+def checked_bindings(graph, out_dir: Path):
+    """(binding, tensor_manifest entry) of every node whose DRAM output is compared:
+    the kernel_manifest bindings that are not folded into a consumer and are stored
+    in the tile layout. Needs only the build directory, no simulator."""
+    from scripts.generate_schedule import _detect_scaled_args
+    folded = _detect_scaled_args(graph)
     tensors = json.loads((out_dir / "tensor_manifest.json").read_text())
     manifest = json.loads((out_dir / "kernel_manifest.json").read_text())
     nodes = {n.name: n for n in graph.graph.nodes}
-    results, actuals = [], {}
     for binding in manifest["bindings"]:
         name = binding["node"]
         if nodes[name] in folded:
@@ -399,6 +404,17 @@ def compare_layers(graph, x, out_dir: Path, memory, atol, rtol, read_tensor):
         info = tensors[name]
         if info["storage_layout"] != 0:
             continue
+        yield binding, info
+
+
+def compare_layers(graph, x, out_dir: Path, memory, atol, rtol, read_tensor):
+    import numpy as np
+    from validation_metrics import compare_cosine_max_mean
+    checked = list(checked_bindings(graph, out_dir))
+    expected = expected_values(graph, x)
+    results, actuals = [], {}
+    for binding, info in checked:
+        name = binding["node"]
         actual = read_tensor(memory, info)
         reference = expected[name]
         cosine, max_error, mean_error = compare_cosine_max_mean(actual, reference)
@@ -413,6 +429,71 @@ def compare_layers(graph, x, out_dir: Path, memory, atol, rtol, read_tensor):
             elems=int(actual.size), finite=bool(np.isfinite(actual).all())))
         actuals[name] = actual
     return results, actuals
+
+
+# --------------------------------------------------------------------------- #
+# tensor files (--dump-tensors): format "atalla-tensors/1", see bench/harness/tensors.py
+# --------------------------------------------------------------------------- #
+TENSOR_FORMAT = "atalla-tensors/1"
+TILE, TILE_BYTES = 32, 2048          # one 32x32 tile of bf16 halfwords
+
+
+def bf16_bits(array) -> list:
+    """bf16 bit patterns (the top 16 bits of each float32) in logical C order."""
+    import numpy as np
+    return (np.ascontiguousarray(array, dtype=np.float32).view(np.uint32) >> 16).ravel().tolist()
+
+
+def tile_region_bytes(shape) -> int:
+    """DRAM bytes a tensor occupies in atalla-inference's tile layout (verify_model.read_tensor)."""
+    logical = tuple(int(v) for v in shape)
+    full = (1, logical[0]) if len(logical) == 1 else logical
+    height, width = full[-2:]
+    planes = 1
+    for v in full[:-2]:
+        planes *= v
+    return planes * -(-height // TILE) * -(-width // TILE) * TILE_BYTES
+
+
+def read_dram_halfwords(memory, address: int, nbytes: int) -> list:
+    """Raw little-endian halfwords of DRAM [address, address + nbytes), in storage order
+    (same two memory interfaces as atalla-inference verify_model.read_tensor)."""
+    import numpy as np
+    if hasattr(memory, "dram"):
+        raw = memory.dram.read(address, nbytes)
+    else:
+        raw = b"".join(int(memory.read_data(a)).to_bytes(4, "little")
+                       for a in range(address, address + nbytes, 4))
+    return np.frombuffer(bytes(raw[:nbytes]), dtype="<u2").tolist()
+
+
+def tensor_file(program_sha256, source: str, tensors: list) -> dict:
+    return {"format": TENSOR_FORMAT, "program_sha256": program_sha256, "layout": "tile32-bf16",
+            "source": source, "output": tensors[-1]["node"] if tensors else None, "tensors": tensors}
+
+
+def reference_tensors(graph, x, out_dir: Path) -> list:
+    """Expected PyTorch bf16 value, DRAM address and shape of every checked node.
+    Needs the build directory (tensor_manifest.json, kernel_manifest.json) only."""
+    checked = list(checked_bindings(graph, out_dir))
+    expected = expected_values(graph, x)
+    return [{"node": b["node"], "operation": b["operation"], "address": int(info["address"]),
+             "shape": [int(v) for v in info["shape"]], "bf16": bf16_bits(expected[b["node"]])}
+            for b, info in checked]
+
+
+def actual_tensors(graph, out_dir: Path, memory, actuals: dict) -> list:
+    """What a simulator left in DRAM for every checked node: logical bf16 values and
+    the raw halfwords of the tensor's DRAM region (``dram_bf16``, layout independent)."""
+    out = []
+    for b, info in checked_bindings(graph, out_dir):
+        if b["node"] not in actuals:
+            continue
+        out.append({"node": b["node"], "operation": b["operation"], "address": int(info["address"]),
+                    "shape": [int(v) for v in info["shape"]], "bf16": bf16_bits(actuals[b["node"]]),
+                    "dram_bf16": read_dram_halfwords(memory, int(info["address"]),
+                                                     tile_region_bytes(info["shape"]))})
+    return out
 
 
 def sha256(path: Path) -> str:
@@ -450,7 +531,8 @@ def main(argv=None) -> int:
     ap_.add_argument("--inference-root", type=Path, required=True)
     ap_.add_argument("--sim-root", type=Path, required=True)
     ap_.add_argument("--functional-root", type=Path, required=True)
-    ap_.add_argument("--model", choices=("basic", "alexnet_small"), default=None)
+    ap_.add_argument("--model", default=None,
+                     help="a name from the atalla-inference checkout's MODEL_NAMES (checked after import)")
     ap_.add_argument("--weights", type=Path, default=None, help="trained checkpoint (uses inference.py)")
     ap_.add_argument("--image", type=Path, default=None)
     ap_.add_argument("--scale", type=float, default=0.01)
@@ -458,7 +540,12 @@ def main(argv=None) -> int:
     ap_.add_argument("--atol", type=float, default=0.01)
     ap_.add_argument("--rtol", type=float, default=0.03)
     ap_.add_argument("--limit", type=int, default=20_000_000)
-    ap_.add_argument("--backends", default="cycle-accurate,functional")
+    ap_.add_argument("--backends", default="cycle-accurate,functional",
+                     help="comma list of cycle-accurate, functional; or `none` to build only")
+    ap_.add_argument("--dump-tensors", action="store_true",
+                     help="write raw/sb_reference_tensors.json (PyTorch bf16 expected values with DRAM "
+                          "address and shape) and raw/sb_tensors.<backend>.json (what each simulator "
+                          "left in DRAM), format atalla-tensors/1")
     ap_.add_argument("--work-dir", type=Path, required=True, help="build directory (ELF, objects, sim dumps)")
     ap_.add_argument("--raw-dir", type=Path, required=True, help="small artifacts to ingest")
     a = ap_.parse_args(argv)
@@ -467,6 +554,14 @@ def main(argv=None) -> int:
     if a.weights is not None and a.image is None:
         ap_.error("--weights needs --image")
     backends = [b for b in a.backends.split(",") if b]
+    if backends == ["none"]:
+        backends = []
+    unknown = [b for b in backends if b not in ("cycle-accurate", "functional")]
+    if unknown:
+        ap_.error("unknown backend(s) %s: choose from cycle-accurate, functional, or `none` alone"
+                  % ", ".join(unknown))
+    if not backends and a.model is None:
+        ap_.error("--backends none (build only) needs --model")
     inf_root, sim_root, fn_root = (p.resolve() for p in (a.inference_root, a.sim_root, a.functional_root))
     work, raw = a.work_dir.resolve(), a.raw_dir.resolve()
     work.mkdir(parents=True, exist_ok=True)
@@ -480,6 +575,10 @@ def main(argv=None) -> int:
     import verify_model
     import ppci
     from scheduler.elf import load_elf
+    if a.model is not None and a.model not in build_model.MODEL_NAMES:
+        print("unknown model %r: this atalla-inference checkout lists %s"
+              % (a.model, ", ".join(build_model.MODEL_NAMES)), file=sys.stderr)
+        return 2
 
     meta: dict = {
         "versions": {"python": _platform.python_version(), "python_exe": sys.executable,
@@ -609,6 +708,14 @@ def main(argv=None) -> int:
         if (out_dir / name).is_file():
             shutil.copyfile(out_dir / name, raw / name)
     dump(raw / "sb_schedule_calls.json", calls)
+    if a.dump_tensors:
+        try:
+            ref = reference_tensors(graph, x, out_dir)
+            (raw / "sb_reference_tensors.json").write_text(json.dumps(tensor_file(
+                meta.get("elf_sha256"), "PyTorch bfloat16 activations of the traced graph (torch.fx "
+                "Interpreter), atalla-inference build %s seed %s" % (a.model or "checkpoint", a.seed), ref)) + "\n")
+        except Exception:  # noqa: BLE001
+            meta["errors"].append("reference tensors: " + traceback.format_exc())
     attribution = {"method": "kernel call in flight, from issued/fetched packet addresses; "
                              "see bench/inference/sb_stack_runner.py"}
     actual = {}
@@ -620,8 +727,15 @@ def main(argv=None) -> int:
             meta["errors"].append("compare " + backend + ": " + traceback.format_exc())
             continue
         reports[backend] = dict(backend=backend, atol=a.atol, rtol=a.rtol,
-                                passed=all(r["passed"] for r in res), results=res,
+                                passed=bool(res) and all(r["passed"] for r in res), results=res,
                                 elf_sha256=sha256(build_dirs[backend] / "output.elf"))
+        if a.dump_tensors:
+            try:
+                (raw / f"sb_tensors.{backend}.json").write_text(json.dumps(tensor_file(
+                    reports[backend]["elf_sha256"], "DRAM after the run on the %s simulator" % backend,
+                    actual_tensors(graph, build_dirs[backend], memory, actual[backend]))) + "\n")
+            except Exception:  # noqa: BLE001
+                meta["errors"].append("tensor dump " + backend + ": " + traceback.format_exc())
 
     if "cycle-accurate" in memories:
         plat = memories["cycle-accurate"]

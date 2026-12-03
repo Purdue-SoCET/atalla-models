@@ -200,6 +200,13 @@ def load_runs(baselines: Path) -> list[dict]:
                 pass
         summ.setdefault("run_id", sp.parent.name)
         runs.append({"summary": summ, "config": cfg, "dir": sp.parent})
+    # The workbook is FX on the functional simulator. Legs of bench/atalla_bench.py on another
+    # path or simulator (schema 1.4 `path` / `target`) have no final cosine or packet columns.
+    kept = [r for r in runs if r["summary"].get("path") in (None, "fx")
+            and r["summary"].get("target") in (None, "fsim")]
+    if len(kept) != len(runs):
+        print(f"skipped {len(runs) - len(kept)} non-FX/fsim legs")
+    runs = kept
     runs.sort(key=lambda r: r["summary"].get("timestamp_utc") or "")
     return runs
 

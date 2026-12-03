@@ -6,6 +6,10 @@
 #   bench/workbench.sh --local      # bind 127.0.0.1 only
 #   bench/workbench.sh --reload     # dev mode, restarts on code changes
 #
+# The Harness view is bench/atalla_bench.py with a form: any model through any path (fx, elf, mlir)
+# onto any simulators (fsim, cycle, rtl), cross-checks only when picked (docs/HARNESS.md).
+# ATALLA_BENCH_OUT_ROOT=<dir> makes the workbench and the command use a directory other than docs/baselines.
+#
 # Python: $ATALLA_PYTHON, else $VIRTUAL_ENV, else ~/.venvs/atalla, else python3.
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"

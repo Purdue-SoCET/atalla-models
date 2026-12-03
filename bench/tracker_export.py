@@ -85,15 +85,38 @@ def load_run(run_dir: Path) -> dict:
     return s
 
 
+def is_fx_fsim(summary: dict) -> bool:
+    """The workbook describes FX runs on the functional simulator only. A summary of
+    schema 1.4 says where it came from (`path`, `target`); legs of the unified harness
+    on another path or simulator (cycle, RTL) have no final cosine or packet columns and
+    are left out. A summary without those keys is an older FX/functional-sim run."""
+    return summary.get("path") in (None, "fx") and summary.get("target") in (None, "fsim")
+
+
 def list_run_dirs(baselines: Path = BASELINES) -> list[Path]:
-    """All run dirs with a summary.json, oldest first (stable for sheet order)."""
-    dirs = [p for p in sorted(baselines.iterdir()) if (p / "summary.json").exists()] if baselines.exists() else []
+    """Run dirs with an FX / functional-sim summary.json, oldest first (stable for sheet order)."""
+    dirs, skipped = [], 0
+    for p in (sorted(baselines.iterdir()) if baselines.exists() else []):
+        sp = p / "summary.json"
+        if not sp.exists():
+            continue
+        try:
+            ok = is_fx_fsim(json.loads(sp.read_text()))
+        except ValueError:
+            ok = False
+        if ok:
+            dirs.append(p)
+        else:
+            skipped += 1
+    if skipped:
+        print(f"skipped {skipped} non-FX/fsim legs")
+    list_run_dirs.last_skipped = skipped  # type: ignore[attr-defined]
     dirs.sort(key=lambda p: (_stamp_of(p.name), p.name))
     return dirs
 
 
 def _stamp_of(run_id: str) -> str:
-    m = re.search(r"(\d{8}-\d{4})$", run_id)
+    m = re.search(r"(\d{8}-\d{4})(?:__[a-z]+-[a-z]+)?$", run_id)   # optional __<path>-<target> leg suffix
     return m.group(1) if m else ""
 
 
@@ -516,6 +539,9 @@ def export_run(run_dir: Path | str, out_path: Path | str | None = None) -> Path:
     """Standalone workbook with one 'Run - <tag>' sheet for this run."""
     run_dir = Path(run_dir)
     s = load_run(run_dir)
+    if not is_fx_fsim(s):
+        raise ValueError(f"{run_dir.name} is a {s.get('path')}/{s.get('target')} leg; the run workbook "
+                         "covers FX runs on the functional simulator only")
     wb = _load_template()
     src = wb[RUN_SHEET_SOURCE]
     ws = wb.copy_worksheet(src)
@@ -536,9 +562,11 @@ def rebuild_tracker(run_dirs: list[Path | str] | None = None, out_path: Path | s
     runs = []
     for d in dirs:
         try:
-            runs.append(load_run(d))
+            run = load_run(d)
         except FileNotFoundError:
             continue
+        if is_fx_fsim(run):
+            runs.append(run)
     runs.sort(key=lambda s: (_stamp_of(s.get("run_id", "")), s.get("run_id", "")))
     wb = _load_template()
     src = wb[RUN_SHEET_SOURCE]

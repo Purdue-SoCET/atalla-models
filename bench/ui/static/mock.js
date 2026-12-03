@@ -392,6 +392,7 @@ function startMockRun(id, body) {
   return run;
 }
 
+const NO_HARNESS = 'The harness view needs the live API (start bench/workbench.sh); mock mode has no harness data.';
 export const mockApi = {
   name: 'mock',
   async models() { await delay(120); return MODELS; },
@@ -437,4 +438,15 @@ export const mockApi = {
   },
   async cancel(id) { const r = live[id]; if (r) { r.status = 'error'; emit(r, { event: 'error', message: 'cancelled from the UI' }); } return { ok: true }; },
   async exportRun(id) { await delay(600); return { run_xlsx: `output/runs/${id}.xlsx`, tracker_xlsx: 'output/Atalla_Benchmarking_Tracker.xlsx' }; },
+  // The harness view shows what bench/atalla_bench.py reports on this machine (support matrix, doctor,
+  // groups). There is no mock of that: inventing a support matrix would be exactly the wrong thing to show.
+  async harnessMatrix() { throw new Error(NO_HARNESS); },
+  async harnessDoctor() { throw new Error(NO_HARNESS); },
+  async groups() { throw new Error(NO_HARNESS); },
+  async group() { throw new Error(NO_HARNESS); },
+  async createGroup() { throw new Error(NO_HARNESS); },
+  groupEvents() { return () => {}; },
+  async groupLog() { throw new Error(NO_HARNESS); },
+  async cancelGroup() { throw new Error(NO_HARNESS); },
+  async verifyGroup() { throw new Error(NO_HARNESS); },
 };
