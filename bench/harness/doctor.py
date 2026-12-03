@@ -75,6 +75,16 @@ def _mods(cfg, group, key, mods, hint) -> Probe:
                  None if ok else hint, key)
 
 
+def _probe_failure(what: str, rc: int, output: str, unknown: str, failed: str) -> str:
+    """What a failed probe command does and does not show. A timeout (rc 124 from the
+    runner) proves nothing either way, so it is not reported as a fact about the thing
+    probed; any other code is reported with the code and the first line of the output."""
+    if rc == 124:
+        return f"`{what}` timed out after 10 s ({unknown})"
+    first = next((l.strip() for l in (output or "").splitlines() if l.strip()), "no output")
+    return f"{failed} (rc {rc}): {first[:160]}"
+
+
 # --------------------------------------------------------------------------- #
 def probe_fx(cfg) -> list[Probe]:
     def run():
@@ -163,16 +173,21 @@ def probe_rtl(cfg) -> list[Probe]:
                              "install Docker (the RTL target is Docker only in v1)"))
         else:
             out.append(Probe(g, "docker CLI", OK, "found"))
-            rc, _ = cfg.runner(["docker", "info"], timeout=10.0)
+            rc, text = cfg.runner(["docker", "info"], timeout=10.0)
             out.append(Probe(g, "docker daemon", OK if rc == 0 else MISSING,
-                             "running" if rc == 0 else f"`docker info` returned {rc}",
-                             None if rc == 0 else "start Docker"))
+                             "running" if rc == 0 else
+                             _probe_failure("docker info", rc, text, "not known whether the daemon is running",
+                                            "the daemon did not answer"),
+                             None if rc == 0 else "start Docker, or run doctor again if it is running"))
             if rc == 0:
-                rc2, _ = cfg.runner(["docker", "image", "inspect", image], timeout=10.0)
+                rc2, text2 = cfg.runner(["docker", "image", "inspect", image], timeout=10.0)
                 out.append(Probe(g, f"docker image {image}", OK if rc2 == 0 else MISSING,
-                                 "present" if rc2 == 0 else "not present locally",
-                                 None if rc2 == 0 else f"docker pull {image} (the harness never pulls)",
-                                 "rtl.docker_image"))
+                                 "present" if rc2 == 0 else
+                                 _probe_failure("docker image inspect", rc2, text2,
+                                                "not known whether the image is present",
+                                                "not found or inspect failed"),
+                                 None if rc2 == 0 else f"docker pull {image} if it is missing (the harness "
+                                 "never pulls); `docker images` shows what is there", "rtl.docker_image"))
         if root is not None:
             script = root / "tb" / "unit" / "memory" / "axi_adapters" / "run_system_verilator.sh"
             try:

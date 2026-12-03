@@ -41,4 +41,8 @@ docs/baselines/*/prog.ranges
 docs/baselines/*/prog.syms
 docs/baselines/*/tensors.json
 docs/baselines/*/raw/sb_tensors.*.json
+docs/baselines/*/rtl.log
+docs/baselines/*/raw/sb_runner_meta.json
+docs/baselines/*/raw/kernel_manifest.json
+docs/baselines/*/progress.jsonl
 out/harness-smoke/

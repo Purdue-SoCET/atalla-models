@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import re
-import subprocess
 import time
 from pathlib import Path
 
@@ -77,35 +76,40 @@ class CycleTarget(TargetAdapter):
         t0 = time.time()
         per_program, failed = [], []
         timed_out = False
-        with open(leg_dir / "run.log", "w") as log:
-            for prog in artifact.programs:
-                cmd = self._fx_command(cfg, prog["file"], spec.limit)
-                log.write("$ ATALLA_SIM_ROOT=<checkouts.atalla_sim> " + util.quote(cmd) + "\n")
-                log.flush()
-                p0 = time.time()
-                if timed_out:                   # the group's wall-clock budget is spent: do not start more
-                    out, rc = "not run: the wall-clock limit of the group was reached", util.RC_TIMEOUT
-                else:
-                    try:
-                        r = subprocess.run(cmd, capture_output=True, text=True, env=env, cwd=str(cfg.repo_root),
-                                           timeout=ctx.time_left())
-                        out, rc = (r.stdout or "") + (r.stderr or ""), r.returncode
-                    except subprocess.TimeoutExpired:
-                        out, rc, timed_out = ctx.deadline.message(), util.RC_TIMEOUT, True
-                    except OSError as e:
-                        out, rc = str(e), 127
-                log.write(out + ("\n" if not out.endswith("\n") else ""))
-                cycles = parse_cycles(out) if rc == 0 else None
-                row = {"name": prog["name"], "op": prog.get("op"), "sha256": prog["sha256"],
-                       "cycles": cycles, "status": "ran" if cycles is not None else "failed",
-                       "message": None if cycles is not None else failure_message(out),
-                       "limit": spec.limit, "returncode": rc, "host_s": round(time.time() - p0, 3)}
-                per_program.append(row)
-                if cycles is None:
-                    failed.append(row)          # keep going: the record lists every program
-                if ctx.progress:
-                    ctx.progress({"event": "program_done", "target": "cycle", "name": prog["name"],
-                                  "cycles": cycles, "status": row["status"]})
+        log = leg_dir / "run.log"
+        log.write_text("")
+        # run.log is not git-ignored: the command lines in it, and the simulator's lines that
+        # repeat an argument, carry no local path
+        labels = {leg_dir.parent: "<out-root>", leg_dir.parent.resolve(): "<out-root>",
+                  sim: "<checkouts.atalla_sim>"}
+        out_labels = {**labels, cfg.repo_root: "<repo>"}
+        for prog in artifact.programs:
+            cmd = self._fx_command(cfg, prog["file"], spec.limit)
+            shown = "ATALLA_SIM_ROOT=<checkouts.atalla_sim> " + util.portable_command(cmd, (cfg.repo_root,), labels)
+            p0 = time.time()
+            if timed_out:                   # the group's wall-clock budget is spent: do not start more
+                out, rc = "not run: the wall-clock limit of the group was reached", util.RC_TIMEOUT
+                with open(log, "a") as f:
+                    f.write("$ " + shown + "\n" + out + "\n")
+            else:
+                # its own session and registered as the active child, like every other step: a
+                # cancel or the wall-clock limit stops the simulator together with what it started
+                rc, out = util.run_captured(cmd, log, cwd=cfg.repo_root, env=env, timeout=ctx.time_left(),
+                                            on_start=lambda p: ctx.active.__setitem__("proc", p), shown=shown,
+                                            labels=out_labels)
+                if rc == util.RC_TIMEOUT:
+                    out, timed_out = ctx.deadline.message(), True
+            cycles = parse_cycles(out) if rc == 0 else None
+            row = {"name": prog["name"], "op": prog.get("op"), "sha256": prog["sha256"],
+                   "cycles": cycles, "status": "ran" if cycles is not None else "failed",
+                   "message": None if cycles is not None else failure_message(out),
+                   "limit": spec.limit, "returncode": rc, "host_s": round(time.time() - p0, 3)}
+            per_program.append(row)
+            if cycles is None:
+                failed.append(row)          # keep going: the record lists every program
+            if ctx.progress:
+                ctx.progress({"event": "program_done", "target": "cycle", "name": prog["name"],
+                              "cycles": cycles, "status": row["status"]})
         missing = artifact.model_meta.get("missing_images") or []
         total = sum(r["cycles"] for r in per_program) if per_program and not failed and not missing else None
         sim_info = util.git_info(sim)

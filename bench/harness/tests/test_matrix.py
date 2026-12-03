@@ -130,3 +130,26 @@ def test_size_arguments_are_refused_on_the_elf_path(tmp_path):
     assert adapters.combined_support("fx", "fsim", spec, cfg).level == "unsupported"
     spec = adapters.RunSpec(model="gpt2_block", path="fx", targets=("fsim",), tokens=64, blocks=2)
     assert adapters.combined_support("fx", "fsim", spec, cfg).usable
+
+
+def test_a_docker_probe_that_proves_nothing_is_not_reported_as_a_fact(tmp_path):
+    """A timeout or a daemon hiccup of `docker image inspect` used to read "not present locally"."""
+    from bench.harness import doctor
+
+    def rtl_probes(answers):
+        cfg = fake_tree(tmp_path / str(len(list(tmp_path.iterdir()))))
+        cfg.runner = lambda cmd, timeout=30.0, env=None, cwd=None: answers.get(" ".join(map(str, cmd[1:3])), (0, ""))
+        return {p.name: p for p in doctor.probe_rtl(cfg)}
+
+    image = next(n for n in rtl_probes({}) if n.startswith("docker image "))
+    assert rtl_probes({})[image].status == doctor.OK
+    p = rtl_probes({"image inspect": (124, "")})[image]
+    assert p.status != doctor.OK and "timed out after 10 s (not known whether the image is present)" in p.detail
+    assert "not present" not in p.detail
+    p = rtl_probes({"image inspect": (1, "\nError response from daemon: No such image: x\nmore\n")})[image]
+    assert p.detail == "not found or inspect failed (rc 1): Error response from daemon: No such image: x"
+    assert "if it is missing" in p.hint
+    d = rtl_probes({"info": (124, "")})
+    assert image not in d and "not known whether the daemon is running" in d["docker daemon"].detail
+    d = rtl_probes({"info": (1, "Cannot connect to the Docker daemon")})
+    assert d["docker daemon"].detail == "the daemon did not answer (rc 1): Cannot connect to the Docker daemon"

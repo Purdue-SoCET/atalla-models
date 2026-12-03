@@ -105,15 +105,17 @@ def kill_group(proc, sig=signal.SIGKILL) -> None:
         pass
 
 
-def run_logged(cmd, log_path, *, cwd=None, env=None, timeout=None, on_start=None) -> int:
+def run_logged(cmd, log_path, *, cwd=None, env=None, timeout=None, on_start=None, shown=None) -> int:
     """Run ``cmd`` appending its command line and output to ``log_path``; returns rc.
 
     The child gets its own session, so a timeout or a cancel can stop it together
-    with whatever it started. ``timeout`` is wall-clock seconds; when it expires the
+    with whatever it started. ``timeout`` is in seconds; when it expires the
     whole group is killed and the return code is :data:`RC_TIMEOUT` (124).
-    ``on_start(proc)`` lets the caller remember the process (e.g. to stop it)."""
+    ``on_start(proc)`` lets the caller remember the process (e.g. to stop it).
+    ``shown`` is the command line written to the log instead of the real one (a
+    portable form, for logs that are not git-ignored)."""
     with open(log_path, "ab") as lf:
-        lf.write(("$ " + quote(cmd) + "\n").encode())
+        lf.write(("$ " + (shown if shown is not None else quote(cmd)) + "\n").encode())
         lf.flush()
         try:
             proc = subprocess.Popen([str(c) for c in cmd], cwd=str(cwd) if cwd else None, env=env,
@@ -132,18 +134,47 @@ def run_logged(cmd, log_path, *, cwd=None, env=None, timeout=None, on_start=None
             return RC_TIMEOUT
 
 
+def run_captured(cmd, log_path, *, labels=None, **kw) -> tuple[int, str]:
+    """:func:`run_logged`, also returning what the command wrote (stdout and stderr,
+    read back from the log). The command gets its own session and ``on_start`` like
+    every other harness child, so a cancel or the wall-clock limit stops it.
+    ``labels`` (``{directory: text}``, see :func:`relabel`) are applied to the output
+    as well, in the log and in the returned text, for a tool that prints its arguments."""
+    log_path = Path(log_path)
+    try:
+        before = log_path.stat().st_size
+    except OSError:
+        before = 0
+    rc = run_logged(cmd, log_path, **kw)
+    with open(log_path, "rb+") as f:
+        f.seek(before)
+        text = f.read().decode(errors="replace")
+        if labels:
+            clean = relabel([text], labels)[0]
+            if clean != text:
+                f.seek(before)
+                f.truncate()
+                f.write(clean.encode())
+                text = clean
+    return rc, text.split("\n", 1)[1] if "\n" in text else ""      # drop the "$ command" line
+
+
 class Deadline:
-    """A wall-clock budget shared by the commands of one group."""
+    """A time budget shared by the commands of one group.
+
+    Counted on the monotonic clock, the one ``Popen.wait(timeout=...)`` uses to kill a
+    command, so the budget and the kill agree. Time the machine spends suspended may
+    not count on that clock (it does not on macOS)."""
 
     def __init__(self, seconds: float | None):
         self.seconds = seconds
-        self.t0 = time.time()
+        self.t0 = time.monotonic()
 
     def left(self) -> float | None:
         """Seconds left (at least 1, so a command started late still gets a kill), or None = no limit."""
         if not self.seconds:
             return None
-        return max(1.0, self.seconds - (time.time() - self.t0))
+        return max(1.0, self.seconds - (time.monotonic() - self.t0))
 
     def message(self) -> str:
         return f"killed after the {self.seconds:g} s wall-clock limit of the group (--wall-timeout)"
@@ -164,11 +195,25 @@ def portable_path(value, bases=()) -> str:
     return p.name
 
 
-def portable_command(argv, bases=()) -> str:
-    """A command line with every absolute path argument (bare or ``--flag=/abs``) made portable."""
+def relabel(argv, labels) -> list[str]:
+    """``argv`` as strings, with each directory of ``labels`` (``{directory: text}``)
+    replaced by its text wherever it occurs, longest directory first. For arguments
+    that hold a path inside other text (``-v /abs/dir:/mount``)."""
+    subs = sorted(((str(k), v) for k, v in (labels or {}).items() if k), key=lambda kv: -len(kv[0]))
     out = []
     for a in argv:
         a = str(a)
+        for path, label in subs:
+            a = a.replace(path, label)
+        out.append(a)
+    return out
+
+
+def portable_command(argv, bases=(), labels=None) -> str:
+    """A command line with every absolute path argument (bare or ``--flag=/abs``) made
+    portable; ``labels`` are applied first (see :func:`relabel`)."""
+    out = []
+    for a in relabel(argv, labels):
         head, eq, tail = a.partition("=")
         if a.startswith(("/", "~")):
             a = portable_path(a, bases)

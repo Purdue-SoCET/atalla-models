@@ -127,9 +127,9 @@ def test_run_logged_kills_the_whole_process_group_at_the_limit(tmp_path):
     child = tmp_path / "child.py"
     child.write_text("import subprocess, sys, time\n"
                      "subprocess.Popen([sys.executable, sys.argv[1], sys.argv[2]])\ntime.sleep(30)\n")
-    t0 = time.time()
+    t0 = time.monotonic()          # the clock the kill uses: wall time jumps when the machine suspends
     rc = util.run_logged([sys.executable, child, grandchild, marker], tmp_path / "log", timeout=1.0)
-    assert rc == util.RC_TIMEOUT and time.time() - t0 < 10
+    assert rc == util.RC_TIMEOUT and time.monotonic() - t0 < 10
     assert "killed after 1 s" in (tmp_path / "log").read_text()
     time.sleep(3.5)
     assert not marker.exists()                      # the grandchild went with its parent
@@ -290,3 +290,41 @@ def test_leg_line_wording():
     assert orch.leg_line(leg, None) == "rtl   unsupported: why"
     leg = {"target": "cycle", "status": "failed", "reason": "boom", "run_id": "x"}
     assert orch.leg_line(leg, None) == "cycle failed: boom"
+
+
+def test_the_group_budget_is_counted_on_the_monotonic_clock(monkeypatch):
+    """Popen.wait(timeout) kills on the monotonic clock; a budget on time.time() would
+    disagree with it across a suspend (wall time jumps, monotonic time does not)."""
+    d = util.Deadline(100)
+    real = util.time.time
+    monkeypatch.setattr(util.time, "time", lambda: real() + 5000)      # the wall clock jumps ahead
+    assert 99 < d.left() <= 100
+    mono = util.time.monotonic
+    monkeypatch.setattr(util.time, "monotonic", lambda: mono() + 60)
+    assert 39 < d.left() <= 40
+
+
+def test_run_captured_returns_the_output_and_logs_the_portable_command(tmp_path):
+    import sys
+    log = tmp_path / "log"
+    log.write_text("earlier line\n")
+    seen = []
+    rc, out = util.run_captured([sys.executable, "-c", "import sys; print('to out'); print('to err', file=sys.stderr)"],
+                                log, on_start=seen.append, shown="python -c <code>")
+    assert rc == 0 and "to out" in out and "to err" in out and "earlier line" not in out and "$" not in out
+    assert log.read_text().startswith("earlier line\n$ python -c <code>\n")
+    assert len(seen) == 1 and os.getpgid(os.getpid()) != seen[0].pid       # its own session, and registered
+    # a tool that prints its argument: the labels are applied to its output too, in the log and in the text
+    rc, out = util.run_captured([sys.executable, "-c", "import sys; print(sys.argv[1] + ': 42 cycles')",
+                                 str(tmp_path / "runs" / "leg" / "a.in")], log, shown="tool a.in",
+                                labels={tmp_path / "runs": "<out-root>"})
+    assert rc == 0 and out == "<out-root>/leg/a.in: 42 cycles\n"
+    assert log.read_text().endswith("$ tool a.in\n<out-root>/leg/a.in: 42 cycles\n") and str(tmp_path) not in log.read_text()
+    cmd = util.portable_command(["/opt/py/bin/python", "/srv/u/rtl/tb/elf2mem.py", "/srv/u/runs/g__elf-rtl/prog",
+                                 "--out=/srv/u/runs/g/x"],
+                                (), {"/srv/u/rtl": "<checkouts.rtl>", "/srv/u/runs/g__elf-rtl": "<leg dir>",
+                                     "/srv/u/runs/g": "<group>"})
+    assert "/srv/u" not in cmd and "<checkouts.rtl>/tb/elf2mem.py" in cmd and "<leg dir>/prog" in cmd
+    assert "--out=<group>/x" in cmd and cmd.startswith("python ")
+    assert util.relabel(["-v", "/srv/u/rtl:/rtl:ro", "/rtl/bin +memfile=/out/p"], {"/srv/u/rtl": "<checkouts.rtl>"}) \
+        == ["-v", "<checkouts.rtl>:/rtl:ro", "/rtl/bin +memfile=/out/p"]

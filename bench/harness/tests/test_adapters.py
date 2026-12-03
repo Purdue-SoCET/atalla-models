@@ -267,19 +267,18 @@ def run_fx_cycle(tmp_path, monkeypatch, outputs, wall=None, **art):
     cfg = make_cfg(tmp_path, atalla_sim=sim)
     ctx = make_ctx(cfg, tmp_path, wall=wall)
     calls = []
-    real_run = subprocess.run
 
-    def fake_run(cmd, **kw):
-        if "run_in_image.py" not in str(cmd[1]):            # git provenance calls go to the real thing
-            return real_run(cmd, **kw)
+    def fake_run(cmd, log, **kw):
         name = Path(cmd[2]).stem
         calls.append((name, kw.get("timeout")))
+        seen.append({"shown": kw.get("shown"), "on_start": kw.get("on_start"), "log": Path(log)})
         out = outputs[name]
         if out == "timeout":
-            raise subprocess.TimeoutExpired(cmd, kw.get("timeout"))
-        return subprocess.CompletedProcess(cmd, out[0], stdout=out[1], stderr="")
+            return util.RC_TIMEOUT, ""
+        return out
 
-    monkeypatch.setattr(targets_cycle.subprocess, "run", fake_run)
+    seen = run_fx_cycle.seen = []
+    monkeypatch.setattr(util, "run_captured", fake_run)
     spec = RunSpec(model="basic", path="fx", targets=("cycle",))
     res = targets_cycle.CycleTarget()._run_fx(fx_artifact(tmp_path, **art), spec, ctx, ctx.leg_dir("cycle"))
     return res, calls
@@ -293,6 +292,32 @@ def test_fx_cycle_sums_the_programs_and_never_checks_values(tmp_path, monkeypatc
     assert s["target_metrics"]["cycle"]["programs_run"] == 2 and s["target_metrics"]["cycle"]["programs_failed"] == 0
     assert s["output_check"]["verdict"] == "not_checked" and "not read back from atalla-sim" in s["output_check"]["reason"]
     assert schema.validate({**s, "run_group": "g", "cross_checks": []}) == []
+    # each per-node program is registered for cancellation and logged without a local path
+    for call in run_fx_cycle.seen:
+        assert callable(call["on_start"]) and call["log"].name == "run.log"
+        assert str(tmp_path) not in call["shown"] and str(Path.home()) not in call["shown"]
+        assert call["shown"].startswith("ATALLA_SIM_ROOT=<checkouts.atalla_sim> ") and "run_in_image.py" in call["shown"]
+
+
+def test_fx_cycle_programs_really_run_in_their_own_session_and_are_registered(tmp_path):
+    """No fake here: a tiny real program stands in for run_in_image.py."""
+    import sys
+    sim = tmp_path / "atalla-sim"
+    sim.mkdir()
+    cfg = make_cfg(tmp_path, atalla_sim=sim)
+    (cfg.repo_root / "cycle_sim").mkdir()
+    (cfg.repo_root / "cycle_sim" / "run_in_image.py").write_text(
+        "import os, sys\nprint(f'{sys.argv[1]}: 42 cycles (0.0 s)')\nprint('sid', os.getsid(0) == os.getpid())\n")
+    cfg.values["python.cycle"] = sys.executable
+    ctx = make_ctx(cfg, tmp_path)
+    ctx.env = dict(__import__("os").environ)
+    res = targets_cycle.CycleTarget()._run_fx(fx_artifact(tmp_path), RunSpec(model="basic", path="fx", targets=("cycle",)),
+                                              ctx, ctx.leg_dir("cycle"))
+    assert res.status == "ran" and res.summary["cycles"] == 84
+    assert ctx.active["proc"].poll() == 0                        # the child was registered, and has ended
+    text = (ctx.leg_dir("cycle") / "run.log").read_text()
+    assert text.count("sid True") == 2 and str(tmp_path) not in text.replace(str(tmp_path / "matmul.in"), "").replace(
+        str(tmp_path / "relu.in"), "")                          # only the program's own output names a path
 
 
 def test_fx_cycle_with_one_failing_node_is_failed_and_has_no_total(tmp_path, monkeypatch):

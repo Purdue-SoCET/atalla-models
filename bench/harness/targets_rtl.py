@@ -133,9 +133,14 @@ class RtlTarget(TargetAdapter):
         timed_out_wall = False
         elf = artifact.files["elf"]
 
-        rc = util.run_logged([cfg.get("python.default"), rtl / "tb" / "elf" / "elf2mem.py", elf, "-o", leg_dir / "prog"],
-                             log, cwd=leg_dir, env={**ctx.env, "PYTHONDONTWRITEBYTECODE": "1"},
-                             timeout=ctx.time_left())
+        # run.log and rtl.log are written here, not by a driver: their command lines carry no local path
+        labels = {rtl: "<checkouts.rtl>", cfg.get("checkouts.rtl"): "<checkouts.rtl>", leg_dir: "<leg dir>",
+                  ctx.group_dir.resolve(): "<group>", ctx.group_dir: "<group>"}
+        # "-o prog" is relative to the leg directory (the cwd), so elf2mem's "wrote ..." line names no local path
+        cmd = [cfg.get("python.default"), rtl / "tb" / "elf" / "elf2mem.py", elf, "-o", "prog"]
+        rc = util.run_logged(cmd, log, cwd=leg_dir, env={**ctx.env, "PYTHONDONTWRITEBYTECODE": "1"},
+                             timeout=ctx.time_left(), on_start=lambda p: ctx.active.__setitem__("proc", p),
+                             shown=util.portable_command(cmd, (cfg.repo_root,), labels))
         ranges_file = leg_dir / "prog.ranges"
         if rc == util.RC_TIMEOUT:
             reason, timed_out_wall = "elf2mem.py was " + ctx.deadline.message(), True
@@ -160,7 +165,8 @@ class RtlTarget(TargetAdapter):
                 d0 = time.time()
                 try:
                     rc = util.run_logged(cmd, leg_dir / "rtl.log", timeout=left,
-                                         on_start=lambda p: ctx.active.__setitem__("proc", p))
+                                         on_start=lambda p: ctx.active.__setitem__("proc", p),
+                                         shown=util.quote(util.relabel(cmd, labels)))
                     if rc == util.RC_TIMEOUT:
                         # killing the docker client does not stop the container: stop ours, by its name
                         timed_out_wall = True
