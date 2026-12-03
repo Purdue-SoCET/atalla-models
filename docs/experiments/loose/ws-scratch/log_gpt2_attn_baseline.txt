@@ -1,0 +1,2 @@
+run_dir: /Users/robertzhang/Documents/GitHub/aihw/poster-exp/weight-stationary/runs/gpt2_attn__sched-baseline__20261117-0124
+returncode=0 elapsed=14.0s strict_pass=None final_cosine=0.999998627282549 coverage E/N/P=15/0/5 sched_pkts=2785 dyn_pkts=25630 retired=32873 bytes L/W=78208/30720 flops=448208.0

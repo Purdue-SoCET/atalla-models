@@ -1,0 +1,239 @@
+{
+ "method": "kernel call in flight, from issued/fetched packet addresses; see bench/inference/sb_stack_runner.py",
+ "cycle_accurate": {
+  "valid": true,
+  "reason": null,
+  "entered": [
+   "matmul_kernel",
+   "add_kernel",
+   "layernorm_kernel"
+  ],
+  "layers": [
+   {
+    "cycles": 6218,
+    "buckets": {
+     "frontend:refill": 2590,
+     "stall:hazard:sdma": 1419,
+     "frontend:icache": 956,
+     "issue": 648,
+     "stall:hazard:scalar_load": 158,
+     "stall:hazard:scalar_alu": 154,
+     "stall:regfile": 154,
+     "stall:hazard:branch": 137,
+     "stall:hazard:scalar_muldiv": 2
+    },
+    "busy": {
+     "dram_channel": 1783,
+     "gsau": 1248,
+     "array": 1024,
+     "sdma0": 779,
+     "sdma1": 658,
+     "vlsu0": 512,
+     "lsu": 280,
+     "dcache": 271,
+     "vlsu1": 256,
+     "lanes": 64,
+     "ex2": 32,
+     "ex4": 28
+    },
+    "functions": {
+     "matmul_kernel": 6202,
+     "run_graph": 14,
+     "layernorm_kernel": 2
+    },
+    "mix": {
+     "branch": 168,
+     "scalar_alu": 213,
+     "scalar_store": 11,
+     "scalar_load": 33,
+     "scalar_muldiv": 14,
+     "sdma_load": 3,
+     "vreg_load": 96,
+     "weight_load": 32,
+     "convert": 32,
+     "gemm": 32,
+     "vector_lane": 32,
+     "vreg_store": 32,
+     "sdma_store": 1
+    },
+    "packets": 648,
+    "slots_filled": 699,
+    "flushes": 91,
+    "icache_fills": 88,
+    "icache_wait_cycles": 459,
+    "mac_ops": 32768,
+    "lane_ops": 32,
+    "dram_bytes": 14256,
+    "index": 0,
+    "entered_function": "matmul_kernel"
+   },
+   {
+    "cycles": 3326,
+    "buckets": {
+     "frontend:refill": 887,
+     "stall:hazard:sdma": 772,
+     "issue": 596,
+     "frontend:icache": 583,
+     "stall:hazard:scalar_alu": 155,
+     "stall:hazard:scalar_load": 85,
+     "stall:hazard:scalar_muldiv": 73,
+     "stall:regfile": 70,
+     "stall:hazard:branch": 70,
+     "stall:hazard:vector_lane": 31,
+     "stall:ex4": 3,
+     "stall:ex1": 1
+    },
+    "busy": {
+     "dram_channel": 1020,
+     "sdma0": 456,
+     "sdma1": 384,
+     "vlsu0": 256,
+     "vlsu1": 256,
+     "lsu": 169,
+     "dcache": 163,
+     "ex2": 130,
+     "lanes": 128,
+     "ex4": 26
+    },
+    "functions": {
+     "add_kernel": 3323,
+     "run_graph": 3
+    },
+    "mix": {
+     "branch": 126,
+     "scalar_alu": 232,
+     "scalar_store": 7,
+     "scalar_load": 36,
+     "scalar_muldiv": 14,
+     "sdma_load": 2,
+     "vreg_load": 64,
+     "convert": 64,
+     "vector_lane": 64,
+     "vreg_store": 32,
+     "sdma_store": 1
+    },
+    "packets": 596,
+    "slots_filled": 642,
+    "flushes": 84,
+    "icache_fills": 56,
+    "icache_wait_cycles": 291,
+    "mac_ops": 0,
+    "lane_ops": 64,
+    "dram_bytes": 8168,
+    "index": 1,
+    "entered_function": "add_kernel"
+   },
+   {
+    "cycles": 2434,
+    "buckets": {
+     "frontend:icache": 1200,
+     "stall:hazard:sdma": 665,
+     "issue": 221,
+     "frontend:refill": 145,
+     "stall:hazard:scalar_load": 91,
+     "stall:hazard:scalar_alu": 52,
+     "stall:regfile": 44,
+     "stall:hazard:branch": 8,
+     "stall:hazard:scalar_muldiv": 8
+    },
+    "busy": {
+     "dram_channel": 1411,
+     "sdma0": 650,
+     "lsu": 200,
+     "dcache": 187,
+     "ex2": 111,
+     "lanes": 90,
+     "ex4": 34,
+     "sdma2": 15,
+     "sdma3": 12,
+     "vlsu2": 8,
+     "vlsu3": 8,
+     "vlsu0": 8,
+     "ex3": 2
+    },
+    "functions": {
+     "layernorm_kernel": 2405,
+     "run_graph": 27,
+     "(boot stub)": 2
+    },
+    "mix": {
+     "branch": 45,
+     "scalar_alu": 94,
+     "scalar_store": 9,
+     "scalar_load": 42,
+     "scalar_muldiv": 18,
+     "sdma_load": 3,
+     "vreg_load": 3,
+     "convert": 12,
+     "vector_lane": 12,
+     "vreg_store": 1,
+     "sdma_store": 1,
+     "scalar_bf16": 5,
+     "vector_reduce": 2,
+     "move": 1
+    },
+    "packets": 221,
+    "slots_filled": 248,
+    "flushes": 28,
+    "icache_fills": 108,
+    "icache_wait_cycles": 549,
+    "mac_ops": 0,
+    "lane_ops": 14,
+    "dram_bytes": 11280,
+    "index": 2,
+    "entered_function": "layernorm_kernel"
+   }
+  ],
+  "glue": {
+   "cycles": 562,
+   "buckets": {
+    "frontend:icache": 276,
+    "stall:hazard:sdma": 198,
+    "issue": 53,
+    "frontend:refill": 19,
+    "stall:hazard:scalar_alu": 13,
+    "stall:regfile": 2,
+    "stall:hazard:branch": 1
+   },
+   "busy": {
+    "dram_channel": 444,
+    "sdma0": 264,
+    "dcache": 221,
+    "lsu": 189
+   },
+   "functions": {
+    "run_graph": 499,
+    "add_kernel": 28,
+    "matmul_kernel": 20,
+    "(boot stub)": 12,
+    "layernorm_kernel": 3
+   },
+   "mix": {
+    "branch": 12,
+    "scalar_alu": 35,
+    "scalar_store": 4,
+    "scalar_load": 12,
+    "halt": 1
+   },
+   "packets": 53,
+   "slots_filled": 64,
+   "flushes": 9,
+   "icache_fills": 26,
+   "icache_wait_cycles": 143,
+   "mac_ops": 0,
+   "lane_ops": 0,
+   "dram_bytes": 3736
+  },
+  "halt_drain": {
+   "cycles": 128,
+   "buckets": {
+    "halt:drain": 128
+   },
+   "busy": {
+    "dram_channel": 22,
+    "dcache": 124
+   }
+  },
+  "total_cycles": 12668
+ }
+}

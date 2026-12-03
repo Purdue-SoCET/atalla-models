@@ -1,0 +1,9 @@
+assembly written to prog.s
+program image written to prog.in
+graph_schedule.c: no halt after 5000000 cycles (pc 0x675c, asm line 5545)
+at cycle 5000000, fetch pc 0x675c (asm line 5545)
+decode 2 holds the packet at 0x6734 (asm line 5537): add.s x10, x11, x10
+  waiting on x10, which an op in flight still has to write
+busy registers: scalar x10; vector -; mask -
+blocks holding work:
+  Divide / sqrt (EX2)    a divide, mod, rcp or sqrt

@@ -381,7 +381,7 @@ def main() -> None:
     if args.list_graph_convs or args.graph_node:
         torch.manual_seed(42)
         np.random.seed(42)
-        model, example_input = load_model(args.model, args.scale)
+        model, example_input, *_ = load_model(args.model, args.scale)
         gm = build_graph(model, example_input, verbose=args.verbose)
         if args.list_graph_convs:
             rows = list_graph_conv_nodes(gm)

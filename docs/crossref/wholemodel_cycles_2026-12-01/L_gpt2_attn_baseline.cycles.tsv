@@ -1,0 +1,15 @@
+add	5521
+add_1	5521
+add_2	5521
+add_3	5521
+add_4	5521
+add_5	5521
+layer_norm	33734
+matmul	10684
+matmul_1	10684
+matmul_2	10684
+matmul_3	10684
+matmul_4	10684
+matmul_5	10684
+mul	5663
+softmax	13917

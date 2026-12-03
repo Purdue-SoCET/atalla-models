@@ -1,0 +1,498 @@
+{
+  "backend": "validation-kernels",
+  "inputs": {
+    "x": {
+      "node": "x",
+      "source_node": "x",
+      "result_path": [],
+      "address": 4096,
+      "shape": [
+        1,
+        3,
+        32,
+        32
+      ],
+      "dtype": "bfloat16"
+    }
+  },
+  "kernels": [
+    {
+      "node": "conv2d",
+      "operation": "conv",
+      "function": "kernel_conv2d",
+      "functions": [
+        "kernel_conv2d"
+      ],
+      "source": "gemm.py",
+      "config_address": 10428,
+      "output": {
+        "node": "conv2d",
+        "source_node": "conv2d",
+        "result_path": [],
+        "address": 94400,
+        "shape": [
+          1,
+          1,
+          32,
+          32
+        ],
+        "dtype": "bfloat16"
+      }
+    },
+    {
+      "node": "relu",
+      "operation": "relu",
+      "function": "kernel_relu",
+      "functions": [
+        "kernel_relu"
+      ],
+      "source": "relu.py",
+      "config_address": 96508,
+      "output": {
+        "node": "relu",
+        "source_node": "relu",
+        "result_path": [],
+        "address": 108736,
+        "shape": [
+          1,
+          1,
+          32,
+          32
+        ],
+        "dtype": "bfloat16"
+      }
+    },
+    {
+      "node": "pool",
+      "operation": "maxpool",
+      "function": "kernel_pool",
+      "functions": [
+        "kernel_pool"
+      ],
+      "source": "maxpool.py",
+      "config_address": 110844,
+      "output": {
+        "node": "pool",
+        "source_node": "pool",
+        "result_path": [],
+        "address": 124096,
+        "shape": [
+          1,
+          1,
+          16,
+          16
+        ],
+        "dtype": "bfloat16"
+      }
+    },
+    {
+      "node": "conv2d_1",
+      "operation": "conv",
+      "function": "kernel_conv2d_1",
+      "functions": [
+        "kernel_conv2d_1"
+      ],
+      "source": "gemm.py",
+      "config_address": 124796,
+      "output": {
+        "node": "conv2d_1",
+        "source_node": "conv2d_1",
+        "result_path": [],
+        "address": 158080,
+        "shape": [
+          1,
+          1,
+          16,
+          16
+        ],
+        "dtype": "bfloat16"
+      }
+    },
+    {
+      "node": "relu_1",
+      "operation": "relu",
+      "function": "kernel_relu_1",
+      "functions": [
+        "kernel_relu_1"
+      ],
+      "source": "relu.py",
+      "config_address": 158652,
+      "output": {
+        "node": "relu_1",
+        "source_node": "relu_1",
+        "result_path": [],
+        "address": 170880,
+        "shape": [
+          1,
+          1,
+          16,
+          16
+        ],
+        "dtype": "bfloat16"
+      }
+    },
+    {
+      "node": "pool_1",
+      "operation": "maxpool",
+      "function": "kernel_pool_1",
+      "functions": [
+        "kernel_pool_1"
+      ],
+      "source": "maxpool.py",
+      "config_address": 171452,
+      "output": {
+        "node": "pool_1",
+        "source_node": "pool_1",
+        "result_path": [],
+        "address": 183936,
+        "shape": [
+          1,
+          1,
+          8,
+          8
+        ],
+        "dtype": "bfloat16"
+      }
+    },
+    {
+      "node": "conv2d_2",
+      "operation": "conv",
+      "function": "kernel_conv2d_2",
+      "functions": [
+        "kernel_conv2d_2"
+      ],
+      "source": "gemm.py",
+      "config_address": 184252,
+      "output": {
+        "node": "conv2d_2",
+        "source_node": "conv2d_2",
+        "result_path": [],
+        "address": 205120,
+        "shape": [
+          1,
+          3,
+          8,
+          8
+        ],
+        "dtype": "bfloat16"
+      }
+    },
+    {
+      "node": "relu_2",
+      "operation": "relu",
+      "function": "kernel_relu_2",
+      "functions": [
+        "kernel_relu_2"
+      ],
+      "source": "relu.py",
+      "config_address": 205564,
+      "output": {
+        "node": "relu_2",
+        "source_node": "relu_2",
+        "result_path": [],
+        "address": 217792,
+        "shape": [
+          1,
+          3,
+          8,
+          8
+        ],
+        "dtype": "bfloat16"
+      }
+    },
+    {
+      "node": "conv2d_3",
+      "operation": "conv",
+      "function": "kernel_conv2d_3",
+      "functions": [
+        "kernel_conv2d_3"
+      ],
+      "source": "gemm.py",
+      "config_address": 218428,
+      "output": {
+        "node": "conv2d_3",
+        "source_node": "conv2d_3",
+        "result_path": [],
+        "address": 239168,
+        "shape": [
+          1,
+          2,
+          8,
+          8
+        ],
+        "dtype": "bfloat16"
+      }
+    },
+    {
+      "node": "relu_3",
+      "operation": "relu",
+      "function": "kernel_relu_3",
+      "functions": [
+        "kernel_relu_3"
+      ],
+      "source": "relu.py",
+      "config_address": 239484,
+      "output": {
+        "node": "relu_3",
+        "source_node": "relu_3",
+        "result_path": [],
+        "address": 251712,
+        "shape": [
+          1,
+          2,
+          8,
+          8
+        ],
+        "dtype": "bfloat16"
+      }
+    },
+    {
+      "node": "conv2d_4",
+      "operation": "conv",
+      "function": "kernel_conv2d_4",
+      "functions": [
+        "kernel_conv2d_4"
+      ],
+      "source": "gemm.py",
+      "config_address": 252220,
+      "output": {
+        "node": "conv2d_4",
+        "source_node": "conv2d_4",
+        "result_path": [],
+        "address": 272960,
+        "shape": [
+          1,
+          2,
+          8,
+          8
+        ],
+        "dtype": "bfloat16"
+      }
+    },
+    {
+      "node": "relu_4",
+      "operation": "relu",
+      "function": "kernel_relu_4",
+      "functions": [
+        "kernel_relu_4"
+      ],
+      "source": "relu.py",
+      "config_address": 273276,
+      "output": {
+        "node": "relu_4",
+        "source_node": "relu_4",
+        "result_path": [],
+        "address": 285504,
+        "shape": [
+          1,
+          2,
+          8,
+          8
+        ],
+        "dtype": "bfloat16"
+      }
+    },
+    {
+      "node": "pool_2",
+      "operation": "maxpool",
+      "function": "kernel_pool_2",
+      "functions": [
+        "kernel_pool_2"
+      ],
+      "source": "maxpool.py",
+      "config_address": 285820,
+      "output": {
+        "node": "pool_2",
+        "source_node": "pool_2",
+        "result_path": [],
+        "address": 298176,
+        "shape": [
+          1,
+          2,
+          4,
+          4
+        ],
+        "dtype": "bfloat16"
+      }
+    },
+    {
+      "node": "matmul",
+      "operation": "matmul",
+      "function": "kernel_matmul",
+      "functions": [
+        "kernel_matmul"
+      ],
+      "source": "gemm.py",
+      "config_address": 303420,
+      "output": {
+        "node": "matmul",
+        "source_node": "matmul",
+        "result_path": [],
+        "address": 311808,
+        "shape": [
+          1,
+          40
+        ],
+        "dtype": "bfloat16"
+      }
+    },
+    {
+      "node": "add",
+      "operation": "add",
+      "function": "kernel_add",
+      "functions": [
+        "kernel_add"
+      ],
+      "source": "add.py",
+      "config_address": 312124,
+      "output": {
+        "node": "add",
+        "source_node": "add",
+        "result_path": [],
+        "address": 332544,
+        "shape": [
+          1,
+          40
+        ],
+        "dtype": "bfloat16"
+      }
+    },
+    {
+      "node": "relu_5",
+      "operation": "relu",
+      "function": "kernel_relu_5",
+      "functions": [
+        "kernel_relu_5"
+      ],
+      "source": "relu.py",
+      "config_address": 332732,
+      "output": {
+        "node": "relu_5",
+        "source_node": "relu_5",
+        "result_path": [],
+        "address": 344960,
+        "shape": [
+          1,
+          40
+        ],
+        "dtype": "bfloat16"
+      }
+    },
+    {
+      "node": "matmul_1",
+      "operation": "matmul",
+      "function": "kernel_matmul_1",
+      "functions": [
+        "kernel_matmul_1"
+      ],
+      "source": "gemm.py",
+      "config_address": 351548,
+      "output": {
+        "node": "matmul_1",
+        "source_node": "matmul_1",
+        "result_path": [],
+        "address": 364096,
+        "shape": [
+          1,
+          40
+        ],
+        "dtype": "bfloat16"
+      }
+    },
+    {
+      "node": "add_1",
+      "operation": "add",
+      "function": "kernel_add_1",
+      "functions": [
+        "kernel_add_1"
+      ],
+      "source": "add.py",
+      "config_address": 364412,
+      "output": {
+        "node": "add_1",
+        "source_node": "add_1",
+        "result_path": [],
+        "address": 384832,
+        "shape": [
+          1,
+          40
+        ],
+        "dtype": "bfloat16"
+      }
+    },
+    {
+      "node": "relu_6",
+      "operation": "relu",
+      "function": "kernel_relu_6",
+      "functions": [
+        "kernel_relu_6"
+      ],
+      "source": "relu.py",
+      "config_address": 385020,
+      "output": {
+        "node": "relu_6",
+        "source_node": "relu_6",
+        "result_path": [],
+        "address": 397248,
+        "shape": [
+          1,
+          40
+        ],
+        "dtype": "bfloat16"
+      }
+    },
+    {
+      "node": "matmul_2",
+      "operation": "matmul",
+      "function": "kernel_matmul_2",
+      "functions": [
+        "kernel_matmul_2"
+      ],
+      "source": "gemm.py",
+      "config_address": 399100,
+      "output": {
+        "node": "matmul_2",
+        "source_node": "matmul_2",
+        "result_path": [],
+        "address": 404544,
+        "shape": [
+          1,
+          10
+        ],
+        "dtype": "bfloat16"
+      }
+    },
+    {
+      "node": "add_2",
+      "operation": "add",
+      "function": "kernel_add_2",
+      "functions": [
+        "kernel_add_2"
+      ],
+      "source": "add.py",
+      "config_address": 404796,
+      "output": {
+        "node": "add_2",
+        "source_node": "add_2",
+        "result_path": [],
+        "address": 425216,
+        "shape": [
+          1,
+          10
+        ],
+        "dtype": "bfloat16"
+      }
+    }
+  ],
+  "outputs": {
+    "node": "add_2",
+    "source_node": "add_2",
+    "result_path": [],
+    "address": 425216,
+    "shape": [
+      1,
+      10
+    ],
+    "dtype": "bfloat16"
+  }
+}

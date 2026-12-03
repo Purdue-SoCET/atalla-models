@@ -1,0 +1,67 @@
+{
+ "kernel": "gemm_tiled_pipelined_unrolled",
+ "source": "atalla-sim/third_party/aihw-ppci-compiler/test_validation_kernels/gemm_tiled_pipelined_unrolled.c",
+ "source_sha256": "185dfd452919c081be70169e1f819d94b10978ad5a212c5246454b6a07591dc5",
+ "compile_flags": "atalla_cc --machine atalla -O 2 -p -S",
+ "asm_sha256": "6fca329ddf54961b3ac81ae4ef9ddfe65522ed493439a4a211a12169501f0c76",
+ "image_sha256": "31b97f706ed23243d70d574ddf4e4abb88eec1d6712e6d6337dd3a6ca4aa5822",
+ "seeded_dram_words": 106,
+ "atalla_sim_default": {
+  "machine": "atalla-0x01: MEISSA, 16 lanes, 16 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-row scratchpad order",
+  "cycles": 5467,
+  "packets_issued": 631,
+  "ops_issued": 680,
+  "cycle_breakdown": {
+   "frontend:refill": 2228,
+   "frontend:icache": 1612,
+   "issue": 631,
+   "stall:hazard:sdma": 428,
+   "stall:hazard:scalar_alu": 213,
+   "halt:drain": 118,
+   "stall:regfile": 108,
+   "stall:hazard:scalar_muldiv": 64,
+   "stall:ex4": 41,
+   "stall:hazard:scalar_load": 14,
+   "stall:hazard:branch": 10
+  },
+  "dram_bytes": 9536,
+  "packet_rule_violations": 0,
+  "dependency_findings": 0
+ },
+ "numpy_reference": {
+  "result": "PASS",
+  "message": "matches the numpy reference",
+  "known_compiler_bug": null
+ },
+ "dram_final_nonzero_words": 107,
+ "dram_final_sha256": "21aba01adc894245f7abd0b24acf5dfc68b4ef6c8ac46da3a1ad01364856d6f4",
+ "functional_sim": {
+  "packets_executed": 2939,
+  "packets_executed_non_nop": 631,
+  "instructions_executed": 680,
+  "packets_static_total": 427,
+  "bytes_moved": 768.0,
+  "final_state_differences_vs_atalla_sim": 0,
+  "first_differences": []
+ },
+ "atalla_sim_rtl_like": {
+  "machine": "atalla-0x01-rtl-like: MEISSA, 16 lanes, 8 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-pad scratchpad order",
+  "cycles": 5467,
+  "packets_issued": 631,
+  "cycle_breakdown": {
+   "frontend:refill": 2228,
+   "frontend:icache": 1612,
+   "issue": 631,
+   "stall:hazard:sdma": 428,
+   "stall:hazard:scalar_alu": 213,
+   "halt:drain": 118,
+   "stall:regfile": 108,
+   "stall:hazard:scalar_muldiv": 64,
+   "stall:ex4": 41,
+   "stall:hazard:scalar_load": 14,
+   "stall:hazard:branch": 10
+  },
+  "dram_final_sha256": "21aba01adc894245f7abd0b24acf5dfc68b4ef6c8ac46da3a1ad01364856d6f4",
+  "dram_equals_default": true
+ }
+}

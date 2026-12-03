@@ -1,0 +1,105 @@
+$ /Users/robertzhang/.pyenv/versions/3.11.6/bin/python /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest/bench/inference/sb_stack_runner.py --inference-root /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/stack/atalla-inference --sim-root /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/stack/atalla-sim --functional-root /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/stack/atalla-functional-sim --seed 42 --atol 0.01 --rtol 0.03 --limit 20000000 --backends cycle-accurate,functional --work-dir /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/alexnet_small__scale0.01__20261129-1634 --raw-dir /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest/docs/baselines-inference-2026-11-29/alexnet_small__scale0.01__20261129-1634/raw --model alexnet_small --scale 0.01
+Schedule: 686 lines, 22 kernel calls -> /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/alexnet_small__scale0.01__20261129-1634/build/graph_schedule.c
+  if (conv_kernel((GlobalTile *)&tensor_x_ref, (GlobalTile *)&tensor_conv1_weight_ref, (GlobalTile *)&
+  if (relu_kernel((GlobalTile *)&tensor_conv2d_ref, (GlobalTile *)&tensor_relu_ref, NULL) != 0) return
+  if (maxpool_kernel((GlobalTile *)&tensor_relu_ref, (GlobalTile *)&tensor_pool_ref, 2, 2, 2, 2, 0, 0,
+  if (conv_kernel((GlobalTile *)&tensor_pool_ref, (GlobalTile *)&tensor_conv2_weight_ref, (GlobalTile 
+  if (relu_kernel((GlobalTile *)&tensor_conv2d_1_ref, (GlobalTile *)&tensor_relu_1_ref, NULL) != 0) re
+  if (maxpool_kernel((GlobalTile *)&tensor_relu_1_ref, (GlobalTile *)&tensor_pool_1_ref, 2, 2, 2, 2, 0
+  if (conv_kernel((GlobalTile *)&tensor_pool_1_ref, (GlobalTile *)&tensor_conv3_weight_ref, (GlobalTil
+  if (relu_kernel((GlobalTile *)&tensor_conv2d_2_ref, (GlobalTile *)&tensor_relu_2_ref, NULL) != 0) re
+  ... (14 more)
+Kernel source bindings: 22; 
+Kernel capability report: /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/alexnet_small__scale0.01__20261129-1634/build/kernel_manifest.json: Schedule emitted; run build_model.py to compile and link its ELF.
+<class 'ppci.arch.atalla.arch.AtallaArch'>
+Linked /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/alexnet_small__scale0.01__20261129-1634/build/output.elf (418048 bytes); DRAM payload 333824 bytes at 0x80000
+Schedule: 686 lines, 22 kernel calls -> /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/alexnet_small__scale0.01__20261129-1634/build/graph_schedule.c
+  if (conv_kernel((GlobalTile *)&tensor_x_ref, (GlobalTile *)&tensor_conv1_weight_ref, (GlobalTile *)&
+  if (relu_kernel((GlobalTile *)&tensor_conv2d_ref, (GlobalTile *)&tensor_relu_ref, NULL) != 0) return
+  if (maxpool_kernel((GlobalTile *)&tensor_relu_ref, (GlobalTile *)&tensor_pool_ref, 2, 2, 2, 2, 0, 0,
+  if (conv_kernel((GlobalTile *)&tensor_pool_ref, (GlobalTile *)&tensor_conv2_weight_ref, (GlobalTile 
+  if (relu_kernel((GlobalTile *)&tensor_conv2d_1_ref, (GlobalTile *)&tensor_relu_1_ref, NULL) != 0) re
+  if (maxpool_kernel((GlobalTile *)&tensor_relu_1_ref, (GlobalTile *)&tensor_pool_1_ref, 2, 2, 2, 2, 0
+  if (conv_kernel((GlobalTile *)&tensor_pool_1_ref, (GlobalTile *)&tensor_conv3_weight_ref, (GlobalTil
+  if (relu_kernel((GlobalTile *)&tensor_conv2d_2_ref, (GlobalTile *)&tensor_relu_2_ref, NULL) != 0) re
+  ... (14 more)
+Kernel source bindings: 22; 
+Kernel capability report: /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/alexnet_small__scale0.01__20261129-1634/build/kernel_manifest.json: Schedule emitted; run build_model.py to compile and link its ELF.
+Linked /Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/alexnet_small__scale0.01__20261129-1634/build/output.elf (418048 bytes); DRAM payload 333824 bytes at 0x80000
+Simulated 100,000 cycles (31.7s): atalla_stage_row_block6+100
+Simulated 200,000 cycles (63.5s): atalla_stage_row_block11+40
+Simulated 300,000 cycles (90.5s): atalla_stage_row_block12+60
+Simulated 400,000 cycles (110.5s): atalla_stage_row_block10+60
+Simulated 500,000 cycles (132.4s): atalla_stage_row_block7+120
+Simulated 600,000 cycles (150.9s): atalla_stage_row_block5+100
+Simulated 700,000 cycles (170.2s): atalla_stage_row_block6+60
+Simulated 800,000 cycles (188.0s): atalla_compute_tile_block14+60
+Simulated 900,000 cycles (204.9s): atalla_extract_row_block16+40
+Simulated 1,000,000 cycles (221.3s): atalla_extract_row_block3+20
+Simulated 1,100,000 cycles (238.4s): atalla_extract_row_block2
+Simulated 1,200,000 cycles (256.1s): atalla_extract_row_block61
+Simulated 1,300,000 cycles (274.1s): atalla_stage_row_block7+120
+Simulated 1,400,000 cycles (292.2s): atalla_stage_row_block5+120
+Simulated 1,500,000 cycles (310.3s): conv_kernel_block52+40
+Simulated 1,600,000 cycles (338.6s): atalla_stage_row_epilog
+Simulated 1,700,000 cycles (364.7s): atalla_stage_row_block9+100
+Simulated 1,800,000 cycles (401.7s): atalla_stage_row_block7+120
+Simulated 1,900,000 cycles (437.0s): atalla_stage_row_block3+60
+Simulated 2,000,000 cycles (467.4s): atalla_stage_row_block10+20
+Simulated 2,100,000 cycles (496.5s): atalla_extract_row_block12+20
+Simulated 2,200,000 cycles (524.3s): conv_kernel_block72+60
+Simulated 2,300,000 cycles (550.9s): atalla_extract_row_block46
+Simulated 2,400,000 cycles (597.4s): atalla_extract_row_block44
+Simulated 2,500,000 cycles (717.6s): atalla_stage_row_block2+20
+Simulated 2,600,000 cycles (838.3s): atalla_stage_row_block6+180
+Simulated 2,700,000 cycles (962.1s): atalla_stage_row_block11
+Simulated 2,800,000 cycles (1083.0s): atalla_stage_row_block9+100
+Simulated 2,900,000 cycles (1170.1s): atalla_stage_row_block9+140
+Simulated 3,000,000 cycles (1245.7s): maxpool_kernel_block31+40
+Simulated 3,100,000 cycles (1323.4s): maxpool_kernel_block34+760
+Simulated 3,200,000 cycles (1392.5s): maxpool_kernel_block37+120
+Simulated 3,300,000 cycles (1464.0s): maxpool_kernel_block34+260
+Simulated 3,400,000 cycles (1537.3s): conv_kernel_block71+280
+Simulated 3,500,000 cycles (1612.8s): atalla_stage_row+100
+Simulated 3,600,000 cycles (1697.1s): atalla_stage_row_block11+20
+Simulated 3,700,000 cycles (1781.9s): atalla_stage_row_block9+180
+Simulated 3,800,000 cycles (1849.3s): atalla_extract_row_block57
+Simulated 3,900,000 cycles (1913.4s): atalla_stage_row_block6+120
+Simulated 4,000,000 cycles (1968.9s): maxpool_kernel_block29+40
+Simulated 4,100,000 cycles (2025.2s): atalla_stage_row_block8
+Simulated 4,200,000 cycles (2083.0s): atalla_stage_row_block8+100
+Simulated 4,300,000 cycles (2140.7s): atalla_stage_row_block2+20
+Simulated 4,400,000 cycles (2195.3s): atalla_stage_row_block1+80
+Simulated 4,500,000 cycles (2253.1s): atalla_stage_row_block6+120
+Simulated 4,600,000 cycles (2304.7s): atalla_stage_row_block4+20
+Simulated 4,700,000 cycles (2352.6s): flatten_kernel_block18+20
+PASS conv2d: cos 0.999996; max abs 0.0078125; mean abs 0.000602357
+PASS relu: cos 0.999996; max abs 0.0078125; mean abs 0.000253238
+PASS pool: cos 0.999996; max abs 0.0078125; mean abs 0.000635147
+PASS conv2d_1: cos 0.999993; max abs 0.00390625; mean abs 0.000865906
+PASS relu_1: cos 0.999994; max abs 0.00390625; mean abs 0.000807494
+PASS pool_1: cos 0.999995; max abs 0.00390625; mean abs 0.00112915
+PASS conv2d_2: cos 0.999987; max abs 0.00390625; mean abs 0.000841141
+PASS relu_2: cos 0.999987; max abs 0.00390625; mean abs 0.000494957
+PASS conv2d_3: cos 0.999994; max abs 0.00195312; mean abs 0.000482649
+PASS relu_3: cos 0.999837; max abs 0.00134277; mean abs 5.07832e-05
+PASS conv2d_4: cos 0.999999; max abs 0.000976562; mean abs 8.7738e-05
+PASS relu_4: cos 0.999999; max abs 0.000976562; mean abs 8.7738e-05
+PASS pool_2: cos 0.999999; max abs 0.000976562; mean abs 9.91821e-05
+PASS flatten: cos 0.999999; max abs 0.000976562; mean abs 9.91821e-05
+PASS matmul: cos 0.999996; max abs 0.000976562; mean abs 0.000114441
+PASS add: cos 0.999998; max abs 0.000976562; mean abs 0.000112915
+PASS relu_5: cos 0.999996; max abs 0.000976562; mean abs 7.93457e-05
+PASS matmul_1: cos 0.999994; max abs 0.000488281; mean abs 0.000140381
+PASS add_1: cos 0.999997; max abs 0.000976562; mean abs 0.000120544
+PASS relu_6: cos 0.999998; max abs 0.000976562; mean abs 3.8147e-05
+PASS matmul_2: cos 0.999994; max abs 0.000488281; mean abs 0.000140381
+PASS add_2: cos 0.999999; max abs 0.000488281; mean abs 4.88281e-05
+alexnet_small: PASS; 4,772,253 cycles; status 0
+cycles: 4772253
+functional_packets: 1749271
+elf_sha256: 1d56f6d49edecb880f2b8b8dae023d57e2118bf43193f18fd98c577aaedd0a92
+layer attribution cycle_accurate: valid=True 
+layer attribution functional: valid=True 
+cycle-accurate: PASS 22/22 layers
+functional: PASS 22/22 layers

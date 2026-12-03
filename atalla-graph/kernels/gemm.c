@@ -17,12 +17,28 @@ void load_weight_tile(int sp_w, int w_addr, int sdma_ctl_w) {
         vector_store(zrow, sp_w, wn, 31, 1);
         wn = wn + 1;
     }
-    int wi = 0;
-    while (wi < tile_sz) {
+    /* Push the tile's rows last-to-first (wi = tile_sz-1 .. 0).
+     *
+     * Changed when main was merged into atalla-linalg-kernels: this loop was written
+     * first-to-last (wi = 0 .. tile_sz-1).  The functional simulator main pins,
+     * d3bff9d, contains 30d9f2c (functional_sim PR #3), from which every lw.vi
+     * inserts at systolic column 0 and shifts the older columns right and nothing
+     * resets the buffer.  Column j therefore holds weight row j only if row
+     * tile_sz-1 is pushed first.  With the original order on d3bff9d the five
+     * test_gemm_runtime_shapes cases in atalla-graph/tests/test_runtime_kernels.py
+     * return wrong values; with this order they are exact.  On a functional_sim
+     * older than 30d9f2c the original order is the correct one and this loop must
+     * be reverted (unlike gemm.py, this file has no ATALLA_GEMM_LWVI_ORDER switch).
+     *
+     * Same order and count-down idiom as the generated kernel in gemm.py.  Do not
+     * write `while (wi >= 0)`: it never exits on d3bff9d
+     * (docs/experiments/signed_branch_countdown_repro.md). */
+    int wi = tile_sz;
+    while (wi > 0) {
+        wi = wi - 1;
         vec wvec = vector_load(sp_w, wi, 31, 1);
         vec clean_w = vec_op_masked("+", wvec, zrow, k_mask, zrow);
         load_weights(clean_w);
-        wi = wi + 1;
     }
 }
 

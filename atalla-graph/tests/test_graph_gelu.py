@@ -13,6 +13,10 @@ from codegen.c_emitter import emit_gelu, compile_and_assemble, render_in_file
 from graph.tile_planner import TileConfig
 from run_graph import _run_emulator, _read_bf16
 
+# Written for the standalone runtime-configured kernels (ATALLA_KERNEL_SOURCE=runtime);
+# see conftest.py.
+pytestmark = pytest.mark.usefixtures("runtime_kernels")
+
 
 @pytest.mark.parametrize('approximate', ['none', 'tanh'])
 @pytest.mark.parametrize('shape', [(), (0,), (1,), (7,), (33,), (3, 353)])

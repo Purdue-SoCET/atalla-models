@@ -1,0 +1,40 @@
+{"path": "alexnet_small__compact-packetizer__20261129-2333", "images": 21, "rows": 3814, "violating_rows": 0, "per_rule": {}, "examples": []}
+{"path": "alexnet_small__legacy-packetizer__20261129-2331", "images": 21, "rows": 3629, "violating_rows": 237, "per_rule": {"EX1 one instruction per packet": 237}, "examples": ["add.in pc 0x28: EX1 takes one instruction a packet: lui.s, addi.s, addi.s", "add.in pc 0x78: EX1 takes one instruction a packet: addi.s, addi.s", "add_1.in pc 0x28: EX1 takes one instruction a packet: lui.s, addi.s, addi.s"]}
+{"path": "alexnet_small__scale0.01-chained__20261129-2321", "images": 21, "rows": 6167, "violating_rows": 0, "per_rule": {}, "examples": []}
+{"path": "alexnet_small__sched-auto__20261129-2330", "images": 21, "rows": 6656, "violating_rows": 0, "per_rule": {}, "examples": []}
+{"path": "alexnet_small__sched-baseline__20261129-2325", "images": 21, "rows": 6167, "violating_rows": 0, "per_rule": {}, "examples": []}
+{"path": "alexnet_small__sched-double_buffer__20261129-2327", "images": 21, "rows": 6661, "violating_rows": 0, "per_rule": {}, "examples": []}
+{"path": "alexnet_small__sched-weight_stationary__20261129-2328", "images": 21, "rows": 6653, "violating_rows": 0, "per_rule": {}, "examples": []}
+{"path": "basic__compact-packetizer__20261129-2333", "images": 10, "rows": 1600, "violating_rows": 0, "per_rule": {}, "examples": []}
+{"path": "basic__legacy-packetizer__20261129-2331", "images": 10, "rows": 1531, "violating_rows": 95, "per_rule": {"EX1 one instruction per packet": 95}, "examples": ["add.in pc 0x28: EX1 takes one instruction a packet: lui.s, addi.s, addi.s", "add.in pc 0x78: EX1 takes one instruction a packet: addi.s, addi.s", "add_1.in pc 0x28: EX1 takes one instruction a packet: lui.s, addi.s, addi.s"]}
+{"path": "basic__sched-auto__20261129-2329", "images": 10, "rows": 2574, "violating_rows": 0, "per_rule": {}, "examples": []}
+{"path": "basic__sched-baseline__20261129-2325", "images": 10, "rows": 2535, "violating_rows": 0, "per_rule": {}, "examples": []}
+{"path": "basic__sched-double_buffer__20261129-2326", "images": 10, "rows": 2574, "violating_rows": 0, "per_rule": {}, "examples": []}
+{"path": "basic__sched-weight_stationary__20261129-2328", "images": 10, "rows": 2571, "violating_rows": 0, "per_rule": {}, "examples": []}
+{"path": "basic__strict-chained__20261129-2320", "images": 10, "rows": 2535, "violating_rows": 0, "per_rule": {}, "examples": []}
+{"path": "gpt2_attn__chained__20261129-2323", "images": 15, "rows": 4605, "violating_rows": 0, "per_rule": {}, "examples": []}
+{"path": "gpt2_attn__compact-packetizer__20261129-2334", "images": 15, "rows": 2785, "violating_rows": 0, "per_rule": {}, "examples": []}
+{"path": "gpt2_attn__legacy-packetizer__20261129-2332", "images": 15, "rows": 2685, "violating_rows": 163, "per_rule": {"EX1 one instruction per packet": 163}, "examples": ["add.in pc 0x28: EX1 takes one instruction a packet: lui.s, addi.s, addi.s", "add.in pc 0x78: EX1 takes one instruction a packet: addi.s, addi.s", "add_1.in pc 0x28: EX1 takes one instruction a packet: lui.s, addi.s, addi.s"]}
+{"path": "gpt2_attn__sched-auto__20261129-2330", "images": 15, "rows": 4683, "violating_rows": 0, "per_rule": {}, "examples": []}
+{"path": "gpt2_attn__sched-baseline__20261129-2326", "images": 15, "rows": 4605, "violating_rows": 0, "per_rule": {}, "examples": []}
+{"path": "gpt2_attn__sched-double_buffer__20261129-2327", "images": 15, "rows": 4683, "violating_rows": 0, "per_rule": {}, "examples": []}
+{"path": "gpt2_attn__sched-weight_stationary__20261129-2329", "images": 15, "rows": 4677, "violating_rows": 0, "per_rule": {}, "examples": []}
+{"path": "gpt2_block__chained__20261129-2324", "images": 21, "rows": 6524, "violating_rows": 0, "per_rule": {}, "examples": []}
+{"path": "gpt2_block__compact-packetizer__20261129-2335", "images": 21, "rows": 3915, "violating_rows": 0, "per_rule": {}, "examples": []}
+{"path": "gpt2_block__gelu-emulator-chained__20261129-2324", "images": 22, "rows": 7214, "violating_rows": 0, "per_rule": {}, "examples": []}
+{"path": "gpt2_block__legacy-packetizer__20261129-2333", "images": 21, "rows": 3780, "violating_rows": 231, "per_rule": {"EX1 one instruction per packet": 231}, "examples": ["add.in pc 0x28: EX1 takes one instruction a packet: lui.s, addi.s, addi.s", "add.in pc 0x78: EX1 takes one instruction a packet: addi.s, addi.s", "add_1.in pc 0x28: EX1 takes one instruction a packet: lui.s, addi.s, addi.s"]}
+{"path": "gpt2_block__sched-auto__20261129-2330", "images": 21, "rows": 6628, "violating_rows": 0, "per_rule": {}, "examples": []}
+{"path": "gpt2_block__sched-baseline__20261129-2326", "images": 21, "rows": 6524, "violating_rows": 0, "per_rule": {}, "examples": []}
+{"path": "gpt2_block__sched-double_buffer__20261129-2327", "images": 21, "rows": 6628, "violating_rows": 0, "per_rule": {}, "examples": []}
+{"path": "gpt2_block__sched-weight_stationary__20261129-2329", "images": 21, "rows": 6620, "violating_rows": 0, "per_rule": {}, "examples": []}
+{"path": "gpt2_mlp__chained__20261129-2323", "images": 6, "rows": 1919, "violating_rows": 0, "per_rule": {}, "examples": []}
+{"path": "gpt2_mlp__compact-packetizer__20261129-2334", "images": 6, "rows": 1130, "violating_rows": 0, "per_rule": {}, "examples": []}
+{"path": "gpt2_mlp__gelu-emulator-chained__20261129-2323", "images": 7, "rows": 2609, "violating_rows": 0, "per_rule": {}, "examples": []}
+{"path": "gpt2_mlp__legacy-packetizer__20261129-2332", "images": 6, "rows": 1095, "violating_rows": 68, "per_rule": {"EX1 one instruction per packet": 68}, "examples": ["add.in pc 0x28: EX1 takes one instruction a packet: lui.s, addi.s, addi.s", "add.in pc 0x78: EX1 takes one instruction a packet: addi.s, addi.s", "add_1.in pc 0x28: EX1 takes one instruction a packet: lui.s, addi.s, addi.s"]}
+{"path": "layernorm_smoke__compact-packetizer__20261129-2333", "images": 3, "rows": 641, "violating_rows": 0, "per_rule": {}, "examples": []}
+{"path": "layernorm_smoke__legacy-packetizer__20261129-2331", "images": 3, "rows": 622, "violating_rows": 41, "per_rule": {"EX1 one instruction per packet": 41}, "examples": ["add.in pc 0x28: EX1 takes one instruction a packet: lui.s, addi.s, addi.s", "add.in pc 0x78: EX1 takes one instruction a packet: addi.s, addi.s", "layer_norm.in pc 0x28: EX1 takes one instruction a packet: lui.s, addi.s, addi.s"]}
+{"path": "layernorm_smoke__strict-chained__20261129-2320", "images": 3, "rows": 1153, "violating_rows": 0, "per_rule": {}, "examples": []}
+{"path": "vit_micro__compact-packetizer__20261129-2334", "images": 19, "rows": 3513, "violating_rows": 0, "per_rule": {}, "examples": []}
+{"path": "vit_micro__default-sdpa-chained__20261129-2321", "images": 19, "rows": 5810, "violating_rows": 0, "per_rule": {}, "examples": []}
+{"path": "vit_micro__flash-trial-chained__20261129-2322", "images": 20, "rows": 6523, "violating_rows": 0, "per_rule": {}, "examples": []}
+{"path": "vit_micro__legacy-packetizer__20261129-2332", "images": 19, "rows": 3405, "violating_rows": 205, "per_rule": {"EX1 one instruction per packet": 205}, "examples": ["add.in pc 0x28: EX1 takes one instruction a packet: lui.s, addi.s, addi.s", "add.in pc 0x78: EX1 takes one instruction a packet: addi.s, addi.s", "add_1.in pc 0x28: EX1 takes one instruction a packet: lui.s, addi.s, addi.s"]}

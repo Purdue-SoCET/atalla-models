@@ -1,0 +1,49 @@
+{
+  "recorded_utc": "2026-09-13T21:18:14.800246+00:00",
+  "python": "/Users/robertzhang/.pyenv/versions/3.11.6/bin/python3",
+  "repos": {
+    "atalla-models": {
+      "path": "/Users/robertzhang/Documents/GitHub/aihw/atalla-models",
+      "commit": "28d1421be70c1387fa0c778192da6f3f15a0ba2f",
+      "status": "M .DS_Store\n m functional_sim\n?? docs/"
+    },
+    "compiler-submodule": {
+      "path": "/Users/robertzhang/Documents/GitHub/aihw/atalla-models/aihw-ppci-compiler",
+      "commit": "fda4960406fe17ca2a2379be20ea875462b321d2",
+      "status": ""
+    },
+    "functional-sim-submodule": {
+      "path": "/Users/robertzhang/Documents/GitHub/aihw/atalla-models/functional_sim",
+      "commit": "ef513d0b50d32e119802e7be78d3df95f5e1a0fa",
+      "status": "M .DS_Store"
+    },
+    "sibling-compiler": {
+      "path": "/Users/robertzhang/Documents/GitHub/aihw/aihw-ppci-compiler",
+      "commit": "75e3f7e4f36ca6b169dd8ea98b6426e476f82cdb",
+      "status": "M test_validation_kernals/add.c\n M test_validation_kernals/conv_baseline.c\n M test_validation_kernals/conv_pipelined.c\n M test_validation_kernals/conv_pipelined_unrolled.c\n M test_validation_kernals/gemm_tiled_baseline.c\n M test_validation_kernals/gemm_tiled_pipelined.c\n M test_validation_kernals/gemm_tiled_pipelined_unrolled.c\n M test_validation_kernals/layernorm.c\n M test_validation_kernals/maxpool.c\n M test_validation_kernals/maxpool_2x2.c\n M test_validation_kernals/relu.c\n M test_validation_kernals/run_kernel_validation.py\n M test_validation_kernals/softmax.c\n?? .DS_Store\n?? test_validation_kernals/attention_n16.c\n?? test_validation_kernals/flash_attention_n32_d32.c\n?? test_validation_kernals/gemm_32_tiled_baseline.c\n?? test_validation_kernals/gemm_32_tiled_pipelined.c"
+    },
+    "sibling-graph": {
+      "path": "/Users/robertzhang/Documents/GitHub/aihw/atalla-graph",
+      "commit": "b9fa280dbbbae78ad77dd7235ae60c3fe3daaaad",
+      "status": ""
+    },
+    "timing-sim": {
+      "path": "/Users/robertzhang/Documents/GitHub/aihw/atalla-sim",
+      "commit": "aa8beb8e5acdbfb5079df0bc373adf5f605349e3",
+      "status": ""
+    }
+  },
+  "environment_overrides": {
+    "ATALLA_COMPILER_PATH": "unset",
+    "ATALLA_SDPA_FLASH": "unset",
+    "ATALLA_STRIP_NOP_PACKET_ROWS": "unset",
+    "ATALLA_REJECT_ALL_NOP_PACKET_ROWS": "unset"
+  },
+  "command": "python atalla-graph/run_graph.py --model basic --mode validate --strict-end --out-dir <artifact-dir> --metrics-json <evidence-dir>/basic-metrics.json",
+  "result": "exit 0; strict chained PASS; 10 emulated, 0 reference-compute fallbacks, 1 passthrough",
+  "historical_commits": {
+    "405e81d": "405e81d8ea7e9141c015136560ae1458f7a5acbb\nRobert Zhang\n2026-03-31T20:34:42-04:00\nunified entry w/ vihaan's graph scheduler and kernel backend, updated fx capture, tile planner, cleaned up files",
+    "0c48e37": "0c48e372c1b8199685ed448c0914303bdec0c868\nRobert Zhang\n2026-03-31T04:33:39-04:00\nadd atalla-graph/kernels/ package, remove old C stubs",
+    "92c4adc": "92c4adc24d60d260de107e690391394a82e9166b\nRobert Zhang\n2026-03-28T03:25:21-04:00\nInitial commit: PyTorch-to-Atalla end-to-end pipeline"
+  }
+}

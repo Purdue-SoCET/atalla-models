@@ -1,0 +1,63 @@
+{
+ "kernel": "maxpool",
+ "source": "atalla-sim/third_party/aihw-ppci-compiler/test_validation_kernels/maxpool.c",
+ "source_sha256": "ebdc731e3e2a1f4f233fc231e2dedefe3fb9d355618c43bf0de5e64fa4885ae7",
+ "compile_flags": "atalla_cc --machine atalla -O 2 -p -S",
+ "asm_sha256": "ca458cff4be0c39abc2263fef0d0e160b405c07e88fde215b5a5950fd97e7a6f",
+ "image_sha256": "22c6fc773122d27190e792e98e09604f87b4137091e25a374d61e26f512ba38d",
+ "seeded_dram_words": 50,
+ "atalla_sim_default": {
+  "machine": "atalla-0x01: MEISSA, 16 lanes, 16 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-row scratchpad order",
+  "cycles": 722,
+  "packets_issued": 85,
+  "ops_issued": 93,
+  "cycle_breakdown": {
+   "frontend:icache": 309,
+   "halt:drain": 114,
+   "frontend:refill": 100,
+   "issue": 85,
+   "stall:hazard:sdma": 58,
+   "stall:hazard:scalar_alu": 27,
+   "stall:hazard:branch": 16,
+   "stall:regfile": 7,
+   "stall:hazard:scalar_muldiv": 6
+  },
+  "dram_bytes": 2176,
+  "packet_rule_violations": 0,
+  "dependency_findings": 0
+ },
+ "numpy_reference": {
+  "result": "PASS",
+  "message": "matches the numpy reference",
+  "known_compiler_bug": null
+ },
+ "dram_final_nonzero_words": 51,
+ "dram_final_sha256": "ea317e330824d2f25c0ca1762cee6623be1e833c5f2bd883183590a5f15d203a",
+ "functional_sim": {
+  "packets_executed": 190,
+  "packets_executed_non_nop": 85,
+  "instructions_executed": 93,
+  "packets_static_total": 89,
+  "bytes_moved": 192.0,
+  "final_state_differences_vs_atalla_sim": 0,
+  "first_differences": []
+ },
+ "atalla_sim_rtl_like": {
+  "machine": "atalla-0x01-rtl-like: MEISSA, 16 lanes, 8 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-pad scratchpad order",
+  "cycles": 722,
+  "packets_issued": 85,
+  "cycle_breakdown": {
+   "frontend:icache": 309,
+   "halt:drain": 114,
+   "frontend:refill": 100,
+   "issue": 85,
+   "stall:hazard:sdma": 58,
+   "stall:hazard:scalar_alu": 27,
+   "stall:hazard:branch": 16,
+   "stall:regfile": 7,
+   "stall:hazard:scalar_muldiv": 6
+  },
+  "dram_final_sha256": "ea317e330824d2f25c0ca1762cee6623be1e833c5f2bd883183590a5f15d203a",
+  "dram_equals_default": true
+ }
+}

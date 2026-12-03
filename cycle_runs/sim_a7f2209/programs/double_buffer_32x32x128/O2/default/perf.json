@@ -1,0 +1,241 @@
+{
+ "cycles": 18269,
+ "cycle_breakdown": {
+  "frontend:refill": 9388,
+  "stall:hazard:sdma": 3605,
+  "issue": 2265,
+  "frontend:icache": 849,
+  "stall:hazard:scalar_alu": 717,
+  "stall:hazard:scalar_load": 647,
+  "stall:hazard:branch": 516,
+  "stall:regfile": 147,
+  "halt:drain": 128,
+  "stall:ex1": 6,
+  "stall:ex4": 1
+ },
+ "issue": {
+  "packets": 2265,
+  "packets_per_cycle": 0.12398051343806447,
+  "ops": 2339,
+  "ops_per_cycle": 0.1280310909190432,
+  "slot_utilization": 0.25816777041942607,
+  "flushes": 35,
+  "packets_fetched": 11676
+ },
+ "instruction_mix": {
+  "scalar_alu": 673,
+  "branch": 433,
+  "vreg_load": 384,
+  "scalar_load": 163,
+  "weight_load": 128,
+  "convert": 128,
+  "gemm": 128,
+  "vector_lane": 128,
+  "vreg_store": 128,
+  "scalar_store": 26,
+  "scalar_muldiv": 9,
+  "sdma_load": 9,
+  "sdma_store": 1,
+  "halt": 1
+ },
+ "unit_busy": {
+  "gsau": {
+   "cycles": 4992,
+   "fraction": 0.2732497673654825
+  },
+  "array": {
+   "cycles": 4096,
+   "fraction": 0.2242049373255241
+  },
+  "dram_channel": {
+   "cycles": 3240,
+   "fraction": 0.1773496086266353
+  },
+  "sdma1": {
+   "cycles": 3125,
+   "fraction": 0.17105479227106027
+  },
+  "vlsu1": {
+   "cycles": 2048,
+   "fraction": 0.11210246866276205
+  },
+  "vlsu0": {
+   "cycles": 1024,
+   "fraction": 0.056051234331381025
+  },
+  "dcache": {
+   "cycles": 721,
+   "fraction": 0.03946576167277902
+  },
+  "sdma0": {
+   "cycles": 658,
+   "fraction": 0.03601729706059445
+  },
+  "lsu": {
+   "cycles": 566,
+   "fraction": 0.030981443976134435
+  },
+  "lanes": {
+   "cycles": 256,
+   "fraction": 0.014012808582845256
+  },
+  "ex2": {
+   "cycles": 128,
+   "fraction": 0.007006404291422628
+  },
+  "ex4": {
+   "cycles": 18,
+   "fraction": 0.0009852756034813071
+  }
+ },
+ "memory": {
+  "dram_bursts": 3240,
+  "dram_bytes": 25920,
+  "dram_bytes_per_cycle": 1.4187968690130823,
+  "dram_peak_bytes_per_cycle": 8,
+  "dram_channel_busy": 0.1773496086266353,
+  "axi": null,
+  "masters": {
+   "icache": {
+    "bursts": 632,
+    "bytes": 5056,
+    "read_bytes": 5056,
+    "write_bytes": 0,
+    "wait_cycles": 55
+   },
+   "dcache": {
+    "bursts": 48,
+    "bytes": 384,
+    "read_bytes": 256,
+    "write_bytes": 128,
+    "wait_cycles": 24
+   },
+   "scpad0": {
+    "bursts": 512,
+    "bytes": 4096,
+    "wait_cycles": 361
+   },
+   "scpad1": {
+    "bursts": 2048,
+    "bytes": 16384,
+    "wait_cycles": 841
+   },
+   "scpad2": {
+    "bursts": 0,
+    "bytes": 0,
+    "wait_cycles": 0
+   },
+   "scpad3": {
+    "bursts": 0,
+    "bytes": 0,
+    "wait_cycles": 0
+   }
+  },
+  "icache": {
+   "fills": 79,
+   "iwait_cycles": 450
+  },
+  "dcache": {
+   "requests": 189,
+   "hits": 181,
+   "misses": 4,
+   "secondary": 4,
+   "retries": 0,
+   "fills": 4,
+   "present_fills": 0,
+   "evictions": 0,
+   "writebacks": 0,
+   "flush_writebacks": 2,
+   "max_mshrs": 2,
+   "fill_wait_cycles": 1,
+   "mem_wait_cycles": 44
+  },
+  "scratchpad": [
+   {
+    "tile": 0,
+    "reads": 160,
+    "writes": 160,
+    "stalls": 0,
+    "read_queue": 0,
+    "write_queue": 0
+   },
+   {
+    "tile": 1,
+    "reads": 256,
+    "writes": 256,
+    "stalls": 0,
+    "read_queue": 0,
+    "write_queue": 0
+   },
+   {
+    "tile": 2,
+    "reads": 0,
+    "writes": 0,
+    "stalls": 0,
+    "read_queue": 0,
+    "write_queue": 0
+   },
+   {
+    "tile": 3,
+    "reads": 0,
+    "writes": 0,
+    "stalls": 0,
+    "read_queue": 0,
+    "write_queue": 0
+   }
+  ]
+ },
+ "work": {
+  "flops": 266240,
+  "lane_flops": 4096,
+  "array_flops": 262144,
+  "flops_per_cycle": 14.573320926159067,
+  "array_mac_utilization": 0.007006404291422628,
+  "arithmetic_intensity": 10.271604938271604
+ },
+ "config": {
+  "name": "atalla-0x01",
+  "description": "the default machine: MEISSA array, 16 lanes, fixed-latency DRAM",
+  "core": {
+   "lane_count": 16,
+   "systolic_array": "meissa",
+   "lsu_depth": 4,
+   "warm_icache": false,
+   "icache_first_beat_wait": 0,
+   "icache_beat_wait": 0,
+   "icache_size_bytes": 16384,
+   "scpad_order": "row",
+   "ex_latency": {}
+  },
+  "dcache": {
+   "size_bytes": 4096,
+   "ways": 4,
+   "line_bytes": 64,
+   "mshrs": 8,
+   "targets_per_mshr": 8,
+   "sram_read_latency": 1,
+   "sram_write_latency": 4,
+   "beat_bytes": 8,
+   "first_beat_wait": 0,
+   "write_wait": 0
+  },
+  "memory": {
+   "dram": "fixed",
+   "dram_latency": 6,
+   "burst_bytes": 8,
+   "axi": "auto",
+   "ramulator_config": "rtl",
+   "ramulator": {},
+   "axi_params": {
+    "ar_depth": 4,
+    "aw_depth": 3,
+    "w_depth": 31,
+    "driver_beats": 4,
+    "drain_per_cycle": 8,
+    "burst_slots": 8192,
+    "single_depth": 8192,
+    "beat_bytes": 8
+   }
+  }
+ }
+}

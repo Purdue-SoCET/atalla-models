@@ -1,0 +1,5 @@
+Capturing alexnet_small oracle -> /Users/robertzhang/Documents/GitHub/aihw/atalla-models/atalla-graph/out/regression_baselines/alexnet_small_oracle.json
+Capturing alexnet_small chained -> /Users/robertzhang/Documents/GitHub/aihw/atalla-models/atalla-graph/out/regression_baselines/alexnet_small_chained.json
+Capturing vit_micro oracle -> /Users/robertzhang/Documents/GitHub/aihw/atalla-models/atalla-graph/out/regression_baselines/vit_micro_oracle.json
+Capturing vit_micro chained -> /Users/robertzhang/Documents/GitHub/aihw/atalla-models/atalla-graph/out/regression_baselines/vit_micro_chained.json
+Done.

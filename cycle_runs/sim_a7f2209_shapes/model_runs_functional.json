@@ -1,0 +1,369 @@
+{
+ "note": "Functional-sim model runs made for docs/gemm_schedule_cycle_study.md section 10.7 (bench/run_benchmark.py, validate mode, chained inputs, legacy packetizer, seed 42). Counts, not cycles.",
+ "runs": [
+  {
+   "run_id": "alexnet_small__census-s0.125__20261129-2241",
+   "model": "alexnet_small",
+   "scale": 0.125,
+   "env": {},
+   "seed": 42,
+   "strict_pass": true,
+   "final_cosine": 0.9999801740273189,
+   "dyn_packets": 581054,
+   "retired_instructions": 681163,
+   "bytes_loaded": 1912808,
+   "bytes_written": 301396,
+   "compiler_sha": "a9f5d529",
+   "functional_sim_sha": "d3bff9d",
+   "atalla_models_sha": "6b9a8fe",
+   "atalla_models_dirty": false,
+   "gemm_layers": [
+    {
+     "node": "conv2d",
+     "shape": "1024x8x27",
+     "dyn_packets": 59018
+    },
+    {
+     "node": "conv2d_1",
+     "shape": "256x24x72",
+     "dyn_packets": 39290
+    },
+    {
+     "node": "conv2d_2",
+     "shape": "64x48x216",
+     "dyn_packets": 42986
+    },
+    {
+     "node": "conv2d_3",
+     "shape": "64x32x432",
+     "dyn_packets": 42962
+    },
+    {
+     "node": "conv2d_4",
+     "shape": "64x32x288",
+     "dyn_packets": 27662
+    },
+    {
+     "node": "matmul",
+     "shape": "1x512x512",
+     "dyn_packets": 153878
+    },
+    {
+     "node": "matmul_1",
+     "shape": "1x512x512",
+     "dyn_packets": 153878
+    },
+    {
+     "node": "matmul_2",
+     "shape": "1x10x512",
+     "dyn_packets": 13922
+    }
+   ]
+  },
+  {
+   "run_id": "alexnet_small__sched-auto-s0.125__20261130-0032",
+   "model": "alexnet_small",
+   "scale": 0.125,
+   "env": {
+    "ATALLA_GEMM_SCHEDULE": "auto"
+   },
+   "seed": 42,
+   "strict_pass": true,
+   "final_cosine": 0.9999801740273189,
+   "dyn_packets": 464922,
+   "retired_instructions": 554654,
+   "bytes_loaded": 1719532,
+   "bytes_written": 270376,
+   "compiler_sha": "a9f5d529",
+   "functional_sim_sha": "d3bff9d",
+   "atalla_models_sha": "bd4bf11",
+   "atalla_models_dirty": true,
+   "gemm_layers": [
+    {
+     "node": "conv2d",
+     "shape": "1024x8x27",
+     "dyn_packets": 32614
+    },
+    {
+     "node": "conv2d_1",
+     "shape": "256x24x72",
+     "dyn_packets": 25666
+    },
+    {
+     "node": "conv2d_2",
+     "shape": "64x48x216",
+     "dyn_packets": 34376
+    },
+    {
+     "node": "conv2d_3",
+     "shape": "64x32x432",
+     "dyn_packets": 34340
+    },
+    {
+     "node": "conv2d_4",
+     "shape": "64x32x288",
+     "dyn_packets": 22120
+    },
+    {
+     "node": "matmul",
+     "shape": "1x512x512",
+     "dyn_packets": 127802
+    },
+    {
+     "node": "matmul_1",
+     "shape": "1x512x512",
+     "dyn_packets": 127802
+    },
+    {
+     "node": "matmul_2",
+     "shape": "1x10x512",
+     "dyn_packets": 12744
+    }
+   ]
+  },
+  {
+   "run_id": "alexnet_small__sched-double_buffer-s0.125__20261130-0032",
+   "model": "alexnet_small",
+   "scale": 0.125,
+   "env": {
+    "ATALLA_GEMM_SCHEDULE": "double_buffer"
+   },
+   "seed": 42,
+   "strict_pass": true,
+   "final_cosine": 0.9999801740273189,
+   "dyn_packets": 518062,
+   "retired_instructions": 615441,
+   "bytes_loaded": 1684540,
+   "bytes_written": 110632,
+   "compiler_sha": "a9f5d529",
+   "functional_sim_sha": "d3bff9d",
+   "atalla_models_sha": "bd4bf11",
+   "atalla_models_dirty": true,
+   "gemm_layers": [
+    {
+     "node": "conv2d",
+     "shape": "1024x8x27",
+     "dyn_packets": 58158
+    },
+    {
+     "node": "conv2d_1",
+     "shape": "256x24x72",
+     "dyn_packets": 37846
+    },
+    {
+     "node": "conv2d_2",
+     "shape": "64x48x216",
+     "dyn_packets": 40250
+    },
+    {
+     "node": "conv2d_3",
+     "shape": "64x32x432",
+     "dyn_packets": 40126
+    },
+    {
+     "node": "conv2d_4",
+     "shape": "64x32x288",
+     "dyn_packets": 25876
+    },
+    {
+     "node": "matmul",
+     "shape": "1x512x512",
+     "dyn_packets": 127802
+    },
+    {
+     "node": "matmul_1",
+     "shape": "1x512x512",
+     "dyn_packets": 127802
+    },
+    {
+     "node": "matmul_2",
+     "shape": "1x10x512",
+     "dyn_packets": 12744
+    }
+   ]
+  },
+  {
+   "run_id": "alexnet_small__sched-weight_stationary-s0.125__20261130-0032",
+   "model": "alexnet_small",
+   "scale": 0.125,
+   "env": {
+    "ATALLA_GEMM_SCHEDULE": "weight_stationary"
+   },
+   "seed": 42,
+   "strict_pass": true,
+   "final_cosine": 0.9999801740273189,
+   "dyn_packets": 478842,
+   "retired_instructions": 568574,
+   "bytes_loaded": 1750552,
+   "bytes_written": 301396,
+   "compiler_sha": "a9f5d529",
+   "functional_sim_sha": "d3bff9d",
+   "atalla_models_sha": "bd4bf11",
+   "atalla_models_dirty": true,
+   "gemm_layers": [
+    {
+     "node": "conv2d",
+     "shape": "1024x8x27",
+     "dyn_packets": 32614
+    },
+    {
+     "node": "conv2d_1",
+     "shape": "256x24x72",
+     "dyn_packets": 25666
+    },
+    {
+     "node": "conv2d_2",
+     "shape": "64x48x216",
+     "dyn_packets": 34376
+    },
+    {
+     "node": "conv2d_3",
+     "shape": "64x32x432",
+     "dyn_packets": 34340
+    },
+    {
+     "node": "conv2d_4",
+     "shape": "64x32x288",
+     "dyn_packets": 22120
+    },
+    {
+     "node": "matmul",
+     "shape": "1x512x512",
+     "dyn_packets": 134552
+    },
+    {
+     "node": "matmul_1",
+     "shape": "1x512x512",
+     "dyn_packets": 134552
+    },
+    {
+     "node": "matmul_2",
+     "shape": "1x10x512",
+     "dyn_packets": 13164
+    }
+   ]
+  },
+  {
+   "run_id": "alexnet_small__sched-auto-s0.01__20261130-0033",
+   "model": "alexnet_small",
+   "scale": 0.01,
+   "env": {
+    "ATALLA_GEMM_SCHEDULE": "auto"
+   },
+   "seed": 42,
+   "strict_pass": true,
+   "final_cosine": 0.9999991719650552,
+   "dyn_packets": 60056,
+   "retired_instructions": 74261,
+   "bytes_loaded": 92462,
+   "bytes_written": 9128,
+   "compiler_sha": "a9f5d529",
+   "functional_sim_sha": "d3bff9d",
+   "atalla_models_sha": "bd4bf11",
+   "atalla_models_dirty": true,
+   "gemm_layers": [
+    {
+     "node": "conv2d",
+     "shape": "1024x1x27",
+     "dyn_packets": 32697
+    },
+    {
+     "node": "conv2d_1",
+     "shape": "256x1x9",
+     "dyn_packets": 8913
+    },
+    {
+     "node": "conv2d_2",
+     "shape": "64x3x9",
+     "dyn_packets": 2944
+    },
+    {
+     "node": "conv2d_3",
+     "shape": "64x2x27",
+     "dyn_packets": 2956
+    },
+    {
+     "node": "conv2d_4",
+     "shape": "64x2x18",
+     "dyn_packets": 2956
+    },
+    {
+     "node": "matmul",
+     "shape": "1x40x32",
+     "dyn_packets": 1204
+    },
+    {
+     "node": "matmul_1",
+     "shape": "1x40x40",
+     "dyn_packets": 2194
+    },
+    {
+     "node": "matmul_2",
+     "shape": "1x10x40",
+     "dyn_packets": 1726
+    }
+   ]
+  },
+  {
+   "run_id": "gpt2_block__sched-auto__20261130-0033",
+   "model": "gpt2_block",
+   "scale": null,
+   "env": {
+    "ATALLA_GEMM_SCHEDULE": "auto"
+   },
+   "seed": 42,
+   "strict_pass": true,
+   "final_cosine": 0.9999956954992844,
+   "dyn_packets": 48708,
+   "retired_instructions": 60193,
+   "bytes_loaded": 155648,
+   "bytes_written": 55296,
+   "compiler_sha": "a9f5d529",
+   "functional_sim_sha": "d3bff9d",
+   "atalla_models_sha": "bd4bf11",
+   "atalla_models_dirty": true,
+   "gemm_layers": [
+    {
+     "node": "matmul_2",
+     "shape": "32x32x32",
+     "dyn_packets": 1577
+    },
+    {
+     "node": "matmul_3",
+     "shape": "32x32x32",
+     "dyn_packets": 1577
+    },
+    {
+     "node": "matmul_4",
+     "shape": "32x32x32",
+     "dyn_packets": 1577
+    },
+    {
+     "node": "matmul",
+     "shape": "32x32x32",
+     "dyn_packets": 1577
+    },
+    {
+     "node": "matmul_1",
+     "shape": "32x32x32",
+     "dyn_packets": 1577
+    },
+    {
+     "node": "matmul_5",
+     "shape": "32x32x32",
+     "dyn_packets": 1577
+    },
+    {
+     "node": "matmul_6",
+     "shape": "32x128x32",
+     "dyn_packets": 6038
+    },
+    {
+     "node": "matmul_7",
+     "shape": "32x32x128",
+     "dyn_packets": 5852
+    }
+   ]
+  }
+ ]
+}

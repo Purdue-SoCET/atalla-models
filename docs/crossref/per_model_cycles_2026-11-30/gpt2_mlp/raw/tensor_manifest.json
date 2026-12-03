@@ -1,0 +1,174 @@
+{
+  "x": {
+    "address": 524288,
+    "shape": [
+      32,
+      32
+    ],
+    "bytes": 2048,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "ln_2_weight": {
+    "address": 526336,
+    "shape": [
+      32
+    ],
+    "bytes": 2048,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "ln_2_bias": {
+    "address": 528384,
+    "shape": [
+      32
+    ],
+    "bytes": 2048,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "layer_norm": {
+    "address": 530432,
+    "shape": [
+      32,
+      32
+    ],
+    "bytes": 2048,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "c_fc_weight": {
+    "address": 532480,
+    "shape": [
+      128,
+      32
+    ],
+    "bytes": 8192,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "transpose": {
+    "address": 540672,
+    "shape": [
+      32,
+      128
+    ],
+    "bytes": 8192,
+    "storage_layout": 1,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "matmul": {
+    "address": 548864,
+    "shape": [
+      32,
+      128
+    ],
+    "bytes": 8192,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "c_fc_bias": {
+    "address": 557056,
+    "shape": [
+      128
+    ],
+    "bytes": 8192,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "add_1": {
+    "address": 565248,
+    "shape": [
+      32,
+      128
+    ],
+    "bytes": 8192,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "gelu": {
+    "address": 573440,
+    "shape": [
+      32,
+      128
+    ],
+    "bytes": 8192,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "c_proj_weight": {
+    "address": 581632,
+    "shape": [
+      32,
+      128
+    ],
+    "bytes": 8192,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "transpose_1": {
+    "address": 589824,
+    "shape": [
+      128,
+      32
+    ],
+    "bytes": 8192,
+    "storage_layout": 1,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "matmul_1": {
+    "address": 598016,
+    "shape": [
+      32,
+      32
+    ],
+    "bytes": 2048,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "c_proj_bias": {
+    "address": 600064,
+    "shape": [
+      32
+    ],
+    "bytes": 2048,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "add_2": {
+    "address": 602112,
+    "shape": [
+      32,
+      32
+    ],
+    "bytes": 2048,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  },
+  "add": {
+    "address": 604160,
+    "shape": [
+      32,
+      32
+    ],
+    "bytes": 2048,
+    "storage_layout": 0,
+    "gather_addr": 0,
+    "gather_bytes": 0
+  }
+}

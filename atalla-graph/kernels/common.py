@@ -4,13 +4,46 @@ Dictionary keys are byte offsets from ADDR_TABLE. Integer values are u32
 words, floats are IEEE FP32 words. Configuration never contains C source.
 """
 import math
+import os
 
 ADDR_TABLE = 60
 TILE = 32
 
 
+# Which C source the shape-taking generators (add_c, mul_c, relu_c, gemm_c,
+# softmax_c*, maxpool_c, layernorm_c) return, and which emitter contract
+# codegen/c_emitter.py pairs with it:
+#   generated (default)  Python builds the C per shape, dimensions are literals in
+#                        the source (close/fa26-final; GEMM schedules, wide softmax,
+#                        tiled maxpool, single-program schedule mode).
+#   runtime              the sibling standalone .c file is returned unchanged and the
+#                        dimensions are read from config memory at ADDR_TABLE
+#                        (atalla-linalg-kernels; see the *_params helpers below).
+KERNEL_SOURCE_ENV = "ATALLA_KERNEL_SOURCE"
+KERNEL_SOURCES = ("generated", "runtime")
+
+
+def kernel_source() -> str:
+    """``generated`` (default) or ``runtime``; read from the environment on every call."""
+    v = os.environ.get(KERNEL_SOURCE_ENV, "").strip().lower() or "generated"
+    if v not in KERNEL_SOURCES:
+        raise ValueError(f"{KERNEL_SOURCE_ENV}={v!r}: expected one of {', '.join(KERNEL_SOURCES)}")
+    return v
+
+
+def runtime_kernels() -> bool:
+    return kernel_source() == "runtime"
+
+
 def sdma_ctl_val(sid: int, num_rows: int, num_cols: int, full_cols: int) -> int:
+    """Pack scratchpad DMA control register value."""
     return (sid << 30) | ((num_rows - 1) << 25) | ((num_cols - 1) << 20) | (full_cols - 1)
+
+
+def sdma_ctl_expr(name: str, sid: int, num_rows: int, num_cols: int, full_cols: int) -> str:
+    """Emit C statement that defines sdma_ctl (generated kernels only)."""
+    val = sdma_ctl_val(sid, num_rows, num_cols, full_cols)
+    return f"    int {name} = {val};\n"
 
 
 def elementwise_params(total: int, width: int, binary: bool):

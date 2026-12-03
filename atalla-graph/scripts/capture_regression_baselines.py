@@ -29,7 +29,7 @@ def main() -> None:
     work.mkdir(parents=True, exist_ok=True)
 
     for model_name in ("alexnet_small", "vit_micro"):
-        model, example_input = load_model(model_name, 0.01)
+        model, example_input, *_ = load_model(model_name, 0.01)
         gm = build_graph(model, example_input, verbose=False)
         for mode in ("oracle", "chained"):
             path = out / f"{model_name}_{mode}.json"

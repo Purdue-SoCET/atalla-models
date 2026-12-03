@@ -1,0 +1,75 @@
+assembly written to prog.s
+program image written to prog.in
+graph_schedule.c: 1359971 cycles (345.1 s)
+machine: atalla-0x01: MEISSA, 16 lanes, 16 KB icache, 4 KB 4-way dcache, fixed 6-cycle DRAM, 8 B bursts, per-row scratchpad order
+
+1359971 cycles
+
+where the cycles went:
+  stall:ex2                378738   27.8%
+  stall:hazard:scalar_load   264255   19.4%
+  stall:hazard:scalar_muldiv   236935   17.4%
+  issue                    172913   12.7%
+  frontend:refill          147283   10.8%
+  stall:hazard:scalar_alu    54595    4.0%
+  stall:regfile             41226    3.0%
+  stall:hazard:sdma         36459    2.7%
+  frontend:icache           16265    1.2%
+  stall:ex1                  4511    0.3%
+  stall:ex5                  4508    0.3%
+  stall:hazard:branch        1076    0.1%
+  stall:scpad_order          1026    0.1%
+  halt:drain                  170    0.0%
+  stall:ex4                     9    0.0%
+  stall:hazard:move             2    0.0%
+
+issue: 172913 packets (0.127/cycle), 204378 ops (0.150/cycle), slots 29.5% full
+instruction mix: scalar_alu 71995, scalar_load 50653, scalar_store 27662, scalar_muldiv 25883, branch 18541, sdma_load 4568, sdma_store 4554, vreg_load 251, vreg_store 141, weight_load 96, convert 14, vector_lane 14, gemm 3, move 2, halt 1
+
+unit busy:
+  ex2              734990   54.0%
+  lsu              309268   22.7%
+  dcache           268115   19.7%
+  sdma0             73061    5.4%
+  ex4               29494    2.2%
+  dram_channel      22760    1.7%
+  sdma1              1435    0.1%
+  vlsu3              1056    0.1%
+  vlsu1               832    0.1%
+  vlsu0               120    0.0%
+  gsau                117    0.0%
+  array                96    0.0%
+  lanes                28    0.0%
+
+DRAM: 182080 bytes in 22760 bursts, 0.13 B/cycle of 8 peak, channel busy 1.7%
+  icache    12416 bursts    99328 bytes  waited 166 cycles
+  dcache      240 bursts     1920 bytes  waited 32 cycles
+  scpad0     9248 bursts    73984 bytes  waited 204 cycles
+  scpad1      856 bursts     6848 bytes  waited 516 cycles
+
+work: 6592 FLOPs (lanes 448, array 6144), 0.0 FLOP/cycle, array MAC use 0.00%
+arithmetic intensity: 0.04 FLOP/DRAM byte
+
+performance report written to perf.json
+reference result: not checked -- no reference for graph_schedule in the compiler's harness
+dependency check: nothing found
+output 0x30c0 (bf16): shape 1x32, min -1.906, max 1.055, mean -0.1358: [0.2129, -0.1001, 0.5156, -0.4004, -0.7695, -0.6562, ...]
+  saved to out_matmul.npy
+output 0x8140 (bf16): shape 1x32, min -1.945, max 1.062, mean -0.1624: [0.1523, -0.106, 0.5469, -0.2373, -0.918, -0.6875, ...]
+  saved to out_add.npy
+output 0xb180 (bf16): shape 1x32, min -0, max 1.062, mean 0.1936: [0.1523, -0, 0.5469, -0, -0, -0, ...]
+  saved to out_relu.npy
+output 0xd240 (bf16): shape 1x32, min -0.5391, max 0.5273, mean 0.02544: [-0.09619, 0.1074, 0.1377, 0.09912, 0.1758, -0.1621, ...]
+  saved to out_matmul_1.npy
+output 0x122c0 (bf16): shape 1x32, min -0.4805, max 0.3848, mean 0.002426: [-0.07812, 0.08936, 0.08203, 0.01123, 0.08789, -0.006836, ...]
+  saved to out_add_1.npy
+output 0x15300 (bf16): shape 1x32, min -0, max 0.3848, mean 0.07578: [-0, 0.08936, 0.08203, 0.01123, 0.08789, -0, ...]
+  saved to out_relu_1.npy
+output 0x1a340 (bf16): shape 1x32, min -0, max 0.5312, mean 0.0968: [0.07617, -0, 0.2734, -0, -0, -0, ...]
+  saved to out_mul.npy
+output 0x1f380 (bf16): shape 1x32, min -0, max 0.9141, mean 0.1726: [0.07617, 0.08936, 0.3555, 0.01123, 0.08789, -0, ...]
+  saved to out_add_2.npy
+output 0x21c00 (bf16): shape 1x32, min -0.3184, max 0.3438, mean -0.00873: [0.1729, -0.02332, 0.06494, -0.126, -0.1475, -0.1797, ...]
+  saved to out_matmul_2.npy
+output 0x26cc0 (bf16): shape 1x32, min -0.3945, max 0.3379, mean -0.01992: [0.2461, -0.08545, 0.1191, -0.1152, -0.2637, -0.2988, ...]
+  saved to out_add_3.npy

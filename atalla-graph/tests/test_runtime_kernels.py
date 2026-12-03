@@ -13,6 +13,10 @@ from codegen import c_emitter as emit
 from graph.tile_planner import TileConfig
 from run_graph import _run_emulator, _read_bf16
 
+# Written for the standalone runtime-configured kernels (ATALLA_KERNEL_SOURCE=runtime);
+# see conftest.py.
+pytestmark = pytest.mark.usefixtures("runtime_kernels")
+
 
 def bf16(x):
     return torch.as_tensor(np.asarray(x).copy()).to(torch.bfloat16).float().numpy()

@@ -1,0 +1,32 @@
+{
+  "class": "triangle",
+  "class_index": 3,
+  "confidence": 0.989965558052063,
+  "logit": 3.8125,
+  "logits": [
+    -2.875,
+    -1.3125,
+    -2.015625,
+    3.8125
+  ],
+  "probabilities": [
+    0.0012338879751041532,
+    0.005886550527065992,
+    0.0029140536207705736,
+    0.989965558052063
+  ],
+  "scale": 0.03125,
+  "backend": "cycle-accurate",
+  "packets": null,
+  "cycles": 7639820,
+  "weights": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/stack/atalla-inference/weights/shapes-low.pt",
+  "image": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/stack/atalla-inference/tests/tri_wide.jpg",
+  "prepared_image": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/alexnet_small_checkpoint__shapes-low-tri_wide__20261129-1634/build-cycle-accurate/prepared_input.png",
+  "preprocessing": "foreground_frame_grayscale_0_to_1_repeat3",
+  "polarity": {
+    "mode": "auto",
+    "background": "light"
+  },
+  "invert": false,
+  "elf": "/Users/robertzhang/Documents/GitHub/aihw/sem-close/ingest-work/work/alexnet_small_checkpoint__shapes-low-tri_wide__20261129-1634/build-cycle-accurate/output.elf"
+}

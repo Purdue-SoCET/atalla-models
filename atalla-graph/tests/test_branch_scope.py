@@ -41,4 +41,7 @@ def test_forward_json_keeps_strict_metrics_without_training_fields(tmp_path):
     assert saved['strict_pass'] is True
     assert saved['end_to_end'] == result['end_to_end']
     assert saved['strict_fail_reasons'] == []
-    assert 'training_metrics' not in saved
+    # Relaxed when main was merged in (was: `'training_metrics' not in saved`).
+    # main's run_validate always writes the key to the metrics JSON; a forward run
+    # must leave it null.
+    assert saved.get('training_metrics') is None
