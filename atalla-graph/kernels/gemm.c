@@ -25,10 +25,10 @@ void load_weight_tile(int sp_w, int w_addr, int sdma_ctl_w) {
      * inserts at systolic column 0 and shifts the older columns right and nothing
      * resets the buffer.  Column j therefore holds weight row j only if row
      * tile_sz-1 is pushed first.  With the original order on d3bff9d the five
-     * test_gemm_runtime_shapes cases in tests/test_runtime_kernels.py return wrong
-     * values; with this order they are exact.  On a functional_sim older than
-     * 30d9f2c the original order is the correct one and this loop must be reverted
-     * (unlike gemm.py, this file has no ATALLA_GEMM_LWVI_ORDER switch).
+     * test_gemm_runtime_shapes cases in atalla-graph/tests/test_runtime_kernels.py
+     * return wrong values; with this order they are exact.  On a functional_sim
+     * older than 30d9f2c the original order is the correct one and this loop must
+     * be reverted (unlike gemm.py, this file has no ATALLA_GEMM_LWVI_ORDER switch).
      *
      * Same order and count-down idiom as the generated kernel in gemm.py.  Do not
      * write `while (wi >= 0)`: it never exits on d3bff9d
