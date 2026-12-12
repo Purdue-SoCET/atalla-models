@@ -18,8 +18,294 @@ from torch.fx import Node
 TRAINING_OPS = {
     "native_layer_norm", "native_layer_norm_backward", "convolution_backward",
     "max_pool2d_with_indices", "max_pool2d_with_indices_backward", "sum_dim",
-    "gelu_backward", "softmax_backward",
+    "gelu_backward", "softmax_backward", "sgd_update",
 }
+
+
+# IEEE binary32 add/sub/mul (round to nearest even, subnormals, signed zero,
+# infinity, quiet NaN) built only from integer instructions. Atalla's scalar
+# float instructions (add_bf/sub_bf/mul_bf) are BF16 and the RTL scalar ALU has
+# no float path, so an FP32 master-weight update has to be emulated; each
+# expansion stands in for what one hardware FP32 instruction would do.
+#
+# The operations are emitted inline, with no function calls, and store their
+# result through a pointer rather than into a local variable.
+# PPCI's Atalla backend declares no callee-saved registers and only
+# x10/x12-x17 as call-clobbered, so a value the caller keeps in another
+# register (for example a loop counter) can be overwritten by any callee.
+# Separate helper functions miscompiled for that reason; inline code avoids it.
+# Two more PPCI bugs shape the code: IR verification fails when a branch swaps
+# variables through a temporary (operands are selected into new variables
+# instead), and mem2reg crashes when one local is assigned in many branches
+# (results are stored to memory instead).
+#
+# The generated statements are also valid host C (compile with -fwrapv);
+# tests/test_sgd_schedule.py checks them bit-for-bit against NumPy float32.
+SIGN_BIT = "(-2147483647 - 1)"
+
+
+def _round_pack(p, sign, exp, m, dest):
+    """Store binary32 of sign/exp/m to address dest; m carries three extra low
+    bits (guard, round, sticky) and a normal value equals m * 2^(exp - 26)."""
+    return f"""{{
+    int {p}e = {exp};
+    int {p}m = {m};
+    if ({p}e < -126) {{
+        int {p}shift = -126 - {p}e;
+        if ({p}shift > 27) {{
+            if ({p}m != 0) {{
+                {p}m = 1;
+            }}
+        }} else {{
+            int {p}lost = {p}m & ((1 << {p}shift) - 1);
+            {p}m = {p}m >> {p}shift;
+            if ({p}lost != 0) {{
+                {p}m = {p}m | 1;
+            }}
+        }}
+        {p}e = -126;
+    }}
+    int {p}guard = ({p}m >> 2) & 1;
+    int {p}rest = {p}m & 3;
+    {p}m = {p}m >> 3;
+    if ({p}guard != 0) {{
+        if ({p}rest != 0 || ({p}m & 1) != 0) {{
+            {p}m = {p}m + 1;
+        }}
+    }}
+    if ({p}m >= 16777216) {{
+        {p}m = {p}m >> 1;
+        {p}e = {p}e + 1;
+    }}
+    int {p}bits = {p}m;
+    if ({p}e > 127) {{
+        {p}bits = 2139095040;
+    }} else if ({p}m >= 8388608) {{
+        {p}bits = (({p}e + 127) << 23) | ({p}m & 8388607);
+    }}
+    if ({sign} != 0) {{
+        {p}bits = {p}bits | {SIGN_BIT};
+    }}
+    *(int*)({dest}) = {p}bits;
+}}"""
+
+
+def fp32_add_inline(p, a, b, dest):
+    """C statements storing fl32(a + b) to the int address dest (a, b: bit patterns)."""
+    return f"""{{
+    int {p}sa = ({a} >> 31) & 1;
+    int {p}sb = ({b} >> 31) & 1;
+    int {p}ea = ({a} >> 23) & 255;
+    int {p}eb = ({b} >> 23) & 255;
+    int {p}ma = {a} & 8388607;
+    int {p}mb = {b} & 8388607;
+    int {p}done = 0;
+    if ({p}ea == 255 || {p}eb == 255) {{
+        {p}done = 1;
+        *(int*)({dest}) = {b};
+        if ({p}ea == 255) {{
+            *(int*)({dest}) = {a};
+        }}
+        if ({p}ea == 255 && {p}eb == 255 && {p}sa != {p}sb) {{
+            *(int*)({dest}) = 2143289344;
+        }}
+        if ({p}eb == 255 && {p}mb != 0) {{
+            *(int*)({dest}) = {b} | 4194304;
+        }}
+        if ({p}ea == 255 && {p}ma != 0) {{
+            *(int*)({dest}) = {a} | 4194304;
+        }}
+    }}
+    /* Zero operands. Flags rather than an else-if chain: the chain crashes
+       PPCI's mem2reg pass. */
+    int {p}a_zero = 0;
+    if ({p}ea == 0) {{
+        if ({p}ma == 0) {{
+            {p}a_zero = 1;
+        }}
+    }}
+    int {p}b_zero = 0;
+    if ({p}eb == 0) {{
+        if ({p}mb == 0) {{
+            {p}b_zero = 1;
+        }}
+    }}
+    if ({p}done == 0) {{
+        if ({p}b_zero != 0) {{
+            {p}done = 1;
+            *(int*)({dest}) = {a};
+        }}
+        if ({p}a_zero != 0) {{
+            {p}done = 1;
+            *(int*)({dest}) = {b};
+            if ({p}b_zero != 0) {{
+                *(int*)({dest}) = 0;
+                if ({p}sa != 0) {{
+                    if ({p}sb != 0) {{
+                        *(int*)({dest}) = {a};
+                    }}
+                }}
+            }}
+        }}
+    }}
+    if ({p}done == 0) {{
+        int {p}xa = -126;
+        if ({p}ea != 0) {{
+            {p}xa = {p}ea - 127;
+            {p}ma = {p}ma | 8388608;
+        }}
+        int {p}xb = -126;
+        if ({p}eb != 0) {{
+            {p}xb = {p}eb - 127;
+            {p}mb = {p}mb | 8388608;
+        }}
+        int {p}swap = 0;
+        if ({p}xb > {p}xa) {{
+            {p}swap = 1;
+        }}
+        if ({p}xb == {p}xa && {p}mb > {p}ma) {{
+            {p}swap = 1;
+        }}
+        int {p}sign = {p}sa;
+        int {p}big_exp = {p}xa;
+        int {p}big = {p}ma << 3;
+        int {p}small_exp = {p}xb;
+        int {p}small = {p}mb << 3;
+        if ({p}swap != 0) {{
+            {p}sign = {p}sb;
+            {p}big_exp = {p}xb;
+            {p}big = {p}mb << 3;
+            {p}small_exp = {p}xa;
+            {p}small = {p}ma << 3;
+        }}
+        int {p}d = {p}big_exp - {p}small_exp;
+        if ({p}d > 26) {{
+            {p}small = 1;
+        }} else if ({p}d > 0) {{
+            int {p}lost = {p}small & ((1 << {p}d) - 1);
+            {p}small = {p}small >> {p}d;
+            if ({p}lost != 0) {{
+                {p}small = {p}small | 1;
+            }}
+        }}
+        int {p}m = {p}big - {p}small;
+        if ({p}sa == {p}sb) {{
+            {p}m = {p}big + {p}small;
+        }}
+        if ({p}m == 0) {{
+            *(int*)({dest}) = 0;
+        }} else {{
+            int {p}exp = {p}big_exp;
+            if ({p}m >= 134217728) {{
+                int {p}sticky = {p}m & 1;
+                {p}m = ({p}m >> 1) | {p}sticky;
+                {p}exp = {p}exp + 1;
+            }}
+            while ({p}m < 67108864 && {p}exp > -126) {{
+                {p}m = {p}m << 1;
+                {p}exp = {p}exp - 1;
+            }}
+            {_round_pack(p + "r_", f"{p}sign", f"{p}exp", f"{p}m", dest)}
+        }}
+    }}
+}}"""
+
+
+def fp32_mul_inline(p, a, b, dest):
+    """C statements storing fl32(a * b) to the int address dest (a, b: bit patterns)."""
+    return f"""{{
+    int {p}sign = (({a} >> 31) ^ ({b} >> 31)) & 1;
+    int {p}ea = ({a} >> 23) & 255;
+    int {p}eb = ({b} >> 23) & 255;
+    int {p}ma = {a} & 8388607;
+    int {p}mb = {b} & 8388607;
+    int {p}a_zero = 0;
+    if ({p}ea == 0 && {p}ma == 0) {{
+        {p}a_zero = 1;
+    }}
+    int {p}b_zero = 0;
+    if ({p}eb == 0 && {p}mb == 0) {{
+        {p}b_zero = 1;
+    }}
+    int {p}done = 0;
+    if ({p}ea == 255 || {p}eb == 255) {{
+        {p}done = 1;
+        *(int*)({dest}) = 2139095040;
+        if ({p}sign != 0) {{
+            *(int*)({dest}) = -8388608;
+        }}
+        if ({p}a_zero != 0 || {p}b_zero != 0) {{
+            *(int*)({dest}) = 2143289344;
+        }}
+        if ({p}eb == 255 && {p}mb != 0) {{
+            *(int*)({dest}) = {b} | 4194304;
+        }}
+        if ({p}ea == 255 && {p}ma != 0) {{
+            *(int*)({dest}) = {a} | 4194304;
+        }}
+    }}
+    if ({p}done == 0) {{
+        if ({p}a_zero != 0 || {p}b_zero != 0) {{
+            {p}done = 1;
+            *(int*)({dest}) = 0;
+            if ({p}sign != 0) {{
+                *(int*)({dest}) = {SIGN_BIT};
+            }}
+        }}
+    }}
+    if ({p}done == 0) {{
+        if ({p}ea == 0) {{
+            {p}ea = 1;
+            while ({p}ma < 8388608) {{
+                {p}ma = {p}ma << 1;
+                {p}ea = {p}ea - 1;
+            }}
+        }} else {{
+            {p}ma = {p}ma | 8388608;
+        }}
+        if ({p}eb == 0) {{
+            {p}eb = 1;
+            while ({p}mb < 8388608) {{
+                {p}mb = {p}mb << 1;
+                {p}eb = {p}eb - 1;
+            }}
+        }} else {{
+            {p}mb = {p}mb | 8388608;
+        }}
+        /* 24 x 24 -> 48-bit product from 12-bit limbs, held as hi * 2^24 + lo. */
+        int {p}ah = {p}ma >> 12;
+        int {p}al = {p}ma & 4095;
+        int {p}bh = {p}mb >> 12;
+        int {p}bl = {p}mb & 4095;
+        int {p}ll = {p}al * {p}bl;
+        int {p}mid = {p}ah * {p}bl + {p}al * {p}bh;
+        int {p}hh = {p}ah * {p}bh;
+        int {p}lo = {p}ll + (({p}mid & 4095) << 12);
+        int {p}hi = {p}hh + ({p}mid >> 12) + ({p}lo >> 24);
+        {p}lo = {p}lo & 16777215;
+        int {p}exp = ({p}ea - 127) + ({p}eb - 127);
+        int {p}m = ({p}hi << 4) | (({p}lo >> 20) & 14);
+        if (({p}lo & 2097151) != 0) {{
+            {p}m = {p}m | 1;
+        }}
+        if ({p}hi >= 8388608) {{
+            {p}exp = {p}exp + 1;
+            {p}m = ({p}hi << 3) | (({p}lo >> 21) & 6);
+            if (({p}lo & 4194303) != 0) {{
+                {p}m = {p}m | 1;
+            }}
+        }}
+        {_round_pack(p + "r_", f"{p}sign", f"{p}exp", f"{p}m", dest)}
+    }}
+}}"""
+
+
+def fp32_sub_inline(p, a, b, dest):
+    """C statements storing fl32(a - b) to the int address dest."""
+    return f"""{{
+    int {p}negated = {b} ^ {SIGN_BIT};
+    {fp32_add_inline(p + "a_", a, f"{p}negated", dest)}
+}}"""
 
 
 # Scalar float loads/stores in AtallaC operate on 32-bit register bit patterns.
@@ -109,6 +395,14 @@ def check_training(node, op):
     elif op == "gelu_backward":
         if node.kwargs.get("approximate", "none") not in ("none", "tanh"):
             raise NotImplementedError("unknown GELU approximation")
+    elif op == "sgd_update":
+        master, grad, lr = node.args
+        if master.meta["tensor_meta"].dtype != torch.float32:
+            raise NotImplementedError("SGD master weights must be FP32")
+        if tuple(master.meta["tensor_meta"].shape) != tuple(grad.meta["tensor_meta"].shape):
+            raise NotImplementedError("SGD master weight and gradient shapes differ")
+        if not isinstance(lr, Node) or math.prod(lr.meta["tensor_meta"].shape) != 1:
+            raise NotImplementedError("SGD learning rate must be a one-element FP32 tensor")
 
 
 def sum_body(node, buffers, output):
@@ -448,7 +742,38 @@ EXP_HELPER = '''float schedule_exp_scalar(float value) {
 '''
 
 
+def sgd_body(node, buffers, output):
+    """FP32 master update: M[i] = M[i] - fp32(lr) * fp32(grad[i]).
+
+    Integer instructions only, with the FP32 arithmetic inlined (no calls).
+    """
+    master, grad, lr = (buffers[arg] for arg in node.args[:3])
+    if lr.dtype != torch.float32:
+        raise NotImplementedError("SGD learning rate must be FP32")
+    if grad.dtype == torch.bfloat16:
+        load_grad = (f"int g_addr = {grad.address} + 2 * i;\n"
+                     "        int g_word = *(int*)(g_addr & -4);\n"
+                     "        int g_bits = ((g_word >> ((g_addr & 2) * 8)) & 65535) << 16;")
+    else:
+        load_grad = f"int g_bits = *(int*)({grad.address} + 4 * i);"
+    # Read lr from memory: as a literal, constant propagation through the
+    # inline FP32 code crashes PPCI's CSE pass.
+    return f'''int lr_bits = *(int*)({lr.address});
+    int i = 0;
+    while (i < {math.prod(output.shape)}) {{
+        int master_bits = *(int*)({master.address} + 4 * i);
+        {load_grad}
+        int slot = {output.address} + 4 * i;
+        {fp32_mul_inline("mul_", "lr_bits", "g_bits", "slot")}
+        int step = *(int*)slot;
+        {fp32_sub_inline("sub_", "master_bits", "step", "slot")}
+        i = i + 1;
+    }}'''
+
+
 def _training_body(node, op, buffers, output):
+    if op == "sgd_update":
+        return sgd_body(node, buffers, output)
     if op == "sum_dim":
         return sum_body(node, buffers, output)
     if op in ("native_layer_norm", "native_layer_norm_backward"):

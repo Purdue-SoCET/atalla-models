@@ -96,6 +96,9 @@ python run_graph.py --model basic --training --mode schedule --out-dir out/sched
 # List every missing kernel/configuration before generation.
 python run_graph.py --model vit_micro --training --mode schedule --check-schedule
 
+# Also apply one SGD step: BF16 vector update, or FP32 master weights.
+python run_graph.py --model basic --training --mode schedule --sgd-lr 1e-3 --sgd-precision fp32-master --out-dir out/sgd-fp32 --verify-schedule
+
 python run_graph.py --model alexnet_small --mode validate --metrics-json metrics_alexnet.json
 ```
 
@@ -121,6 +124,8 @@ and tuple-result selectors. The new kernels use device scalar loops and live
 buffers. AlexNetSmall, LayerNorm smoke, and ViT Micro training graphs pass
 `--check-schedule`; numerical accuracy is checked separately by
 `--verify-schedule`. There are no reference fallbacks in schedules.
+`--sgd-lr` with `--sgd-precision bf16|fp32-master` appends one SGD step and reports
+how much of it survives BF16 rounding (see `atalla-graph/README.md`).
 See `atalla-graph/README.md` for exact kernel shape/mode restrictions.
 
 `--verify-schedule` compiles `graph_schedule.c` to `graph_schedule.s`, assembles
