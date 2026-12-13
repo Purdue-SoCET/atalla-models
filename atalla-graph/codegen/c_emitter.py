@@ -479,7 +479,10 @@ def emit_relu(node: Node, input_data: np.ndarray, tc: TileConfig) -> LayerEmissi
     out_shape = input_shape if input_shape else (total,)
 
     em = LayerEmission()
-    em.c_source = _relu_c(total, width)
+    if _ek.packed_enabled("relu"):
+        _attach_prepacked(em, _ek.rowmap_packed_asm("relu", total, width, IN_GMEM, OUT_GMEM)[0])
+    else:
+        em.c_source = _relu_c(total, width)
     em.dram = img
     em.output_addr = OUT_GMEM
     em.output_shape = out_shape
@@ -565,7 +568,11 @@ def emit_threshold_backward(
         img.bf16(X_GMEM + i * 2, float(padded_x[i]))
 
     em = LayerEmission()
-    em.c_source = _threshold_backward_c(total, width)
+    if _ek.packed_enabled("threshold_backward"):
+        _attach_prepacked(em, _ek.pair_packed_asm(
+            "threshold_backward", sp_rows, tile_count, GRAD_GMEM, X_GMEM, OUT_GMEM)[0])
+    else:
+        em.c_source = _threshold_backward_c(total, width)
     em.dram = img
     em.output_addr = OUT_GMEM
     em.output_shape = out_shape_resolved
@@ -623,7 +630,10 @@ def emit_sum_dim(
     out_shape_resolved = out_shape if out_shape else (num_cols,)
 
     em = LayerEmission()
-    em.c_source = _sum_dim_c(num_rows, num_cols)
+    if _ek.packed_enabled("sum_dim") and num_rows <= 32:
+        _attach_prepacked(em, _ek.sum_dim_packed_asm(num_rows, num_cols, IN_GMEM, OUT_GMEM)[0])
+    else:
+        em.c_source = _sum_dim_c(num_rows, num_cols)
     em.dram = img
     em.output_addr = OUT_GMEM
     em.output_shape = out_shape_resolved
@@ -694,7 +704,13 @@ def emit_mse_loss(
         img.bf16(Y_GMEM + i * 2, float(padded_y[i]))
 
     em = LayerEmission()
-    em.c_source = _mse_loss_c(total, width)
+    if _ek.packed_enabled("mse_loss"):
+        scr = OUT_GMEM + _align_data(64)
+        _write_zeros(img, scr, 32)
+        _attach_prepacked(em, _ek.pair_packed_asm(
+            "mse_loss", sp_rows, tile_count, X_GMEM, Y_GMEM, OUT_GMEM, scale, scr)[0])
+    else:
+        em.c_source = _mse_loss_c(total, width)
     em.dram = img
     em.output_addr = OUT_GMEM
     em.output_shape = ()
@@ -772,7 +788,11 @@ def emit_mse_loss_backward(
         img.bf16(Y_GMEM + i * 2, float(padded_y[i]))
 
     em = LayerEmission()
-    em.c_source = _mse_loss_backward_c(total, width)
+    if _ek.packed_enabled("mse_loss_backward"):
+        _attach_prepacked(em, _ek.pair_packed_asm(
+            "mse_loss_backward", sp_rows, tile_count, X_GMEM, Y_GMEM, OUT_GMEM, scale)[0])
+    else:
+        em.c_source = _mse_loss_backward_c(total, width)
     em.dram = img
     em.output_addr = OUT_GMEM
     em.output_shape = out_shape
@@ -841,7 +861,11 @@ def emit_softmax(node: Node, input_data: np.ndarray, tc: TileConfig) -> LayerEmi
         img.bf16(IN_GMEM + i * 2, float(flat_rows[i]))
 
     em = LayerEmission()
-    if num_rows == 1 and row_len > 32:
+    if _ek.packed_enabled("softmax"):
+        SCR = IN_GMEM + _align_data(total * 2)
+        _write_zeros(img, SCR, 64)
+        _attach_prepacked(em, _ek.softmax_packed_asm(num_rows, row_len, IN_GMEM, SCR)[0])
+    elif num_rows == 1 and row_len > 32:
         em.c_source = _softmax_c(row_len)
     else:
         em.c_source = _softmax_c_batched(num_rows, row_len)
@@ -980,7 +1004,10 @@ def emit_maxpool(node: Node, input_data: np.ndarray, tc: TileConfig) -> LayerEmi
     _write_zeros(img, OUT_GMEM, total_raw_out)
 
     em = LayerEmission()
-    em.c_source = _maxpool_c(H, W, C, pool, stride)
+    if _ek.packed_enabled("maxpool") and H <= 32:
+        _attach_prepacked(em, _ek.maxpool_packed_asm(H, W, C, pool, stride, IN_GMEM, OUT_GMEM)[0])
+    else:
+        em.c_source = _maxpool_c(H, W, C, pool, stride)
     em.dram = img
     em.output_addr = OUT_GMEM
     em.output_elements = total_raw_out
@@ -1167,7 +1194,13 @@ def emit_sdpa(
         img.bf16(o_addr + i * 2, 0.0)
 
     em = LayerEmission()
-    em.c_source = c_source
+    if _ek.packed_enabled("sdpa") and n == 32 and d == 32:
+        scr = o_addr + 0x2000
+        _write_zeros(img, scr, 64)
+        _attach_prepacked(em, _ek.sdpa_packed_asm(
+            float(np.float32(inv)), q_addr, k_addr, v_addr, o_addr, scr)[0])
+    else:
+        em.c_source = c_source
     em.dram = img
     em.output_addr = o_addr
     em.output_shape = (1, n, d)
@@ -1506,7 +1539,11 @@ def emit_gelu(node: Node, input_data: np.ndarray, tc: TileConfig) -> LayerEmissi
         img.bf16(IN_GMEM + i * 2, float(padded[i]))
 
     em = LayerEmission()
-    em.c_source = _ek.gelu_c(method=method)
+    if _ek.packed_enabled("gelu"):
+        _attach_prepacked(em, _ek.rowmap_packed_asm(
+            f"gelu_{method}", tile_count * sp_rows * width, width, IN_GMEM, OUT_GMEM, coeffs)[0])
+    else:
+        em.c_source = _ek.gelu_c(method=method)
     em.dram = img
     em.output_addr = OUT_GMEM
     em.output_shape = os

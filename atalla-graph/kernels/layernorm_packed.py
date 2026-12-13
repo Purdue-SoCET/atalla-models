@@ -63,8 +63,8 @@ def _build(M: int, D: int, eps: float, IN: int, OUT: int, GM: int, BM: int, SCR:
         n_spill += 1
         vq, tok = f"v{12 + k % 3}", f"scr{k % 2 if in_regs else 0}"
         g.emit(f"rsum_vi {vq}, {src}, 64, m1")
-        g.emit(f"vreg_st {vq}, {scr[k % 2]}, x0, 0, 3", writes=(tok,))
-        g.emit(f"vreg_ld {vq}, {scr[k % 2]}, x0, 0, 3", reads=(tok,))
+        g.emit(f"vreg_st {vq}, {scr[k % 2]}, x0, 0, 3", writes=(tok,), pad="sp3")
+        g.emit(f"vreg_ld {vq}, {scr[k % 2]}, x0, 0, 3", reads=(tok,), pad="sp3")
         g.emit(f"vmov_vts {sv}, {vq}, 0")
         g.emit(f"add_bf {acc}, {'x0' if first else acc}, {sv}")
 

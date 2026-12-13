@@ -24,7 +24,7 @@ from __future__ import annotations
 import math
 
 from .common import TILE, sdma_ctl_val
-from .packer import _Gen, assemble, row_regs
+from .packer import _Gen, assemble, row_regs, weight_row
 
 
 def _build(M: int, N: int, K: int, A: int, W: int, C: int, c_zero: bool, far: frozenset) -> _Gen:
@@ -42,7 +42,7 @@ def _build(M: int, N: int, K: int, A: int, W: int, C: int, c_zero: bool, far: fr
         """Load weight rows ``first..last-1`` from SP1 and push them into the array."""
         for r in range(first, n if last is None else last):
             v = f"v{29 + r % 3}"
-            vld(v, 1, row(r), tk)
+            vld(v, 1, row(weight_row(r, n)), tk)
             g.emit(f"lw_vi v0, {v}, 0, m0", writes=("sys",))
 
     def gemm(dst: str, src: str) -> None:
@@ -155,7 +155,7 @@ def _build(M: int, N: int, K: int, A: int, W: int, C: int, c_zero: bool, far: fr
                         g.emit(f"addi_s {xw}, {xw}, 64")
                         push(n, 0, n - 1)
                         v = f"v{29 + (n - 1) % 3}"
-                        vld(v, 1, row(n - 1), tk)
+                        vld(v, 1, row(weight_row(n - 1, n)), tk)
                         vld("v1", 0, f"{xrow}, x0", tk)
                         g.emit(f"addi_s {xrow}, {xrow}, 64")
 

@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Check the hand-packed add, mul and layernorm kernels against the AtallaC ones.
+"""Check the hand-packed add, mul, layernorm, softmax, relu, gelu and maxpool kernels against the AtallaC ones.
 
 Builds one DRAM image per case with random BF16 data, assembles both kernels
 over it, runs both on the functional simulator and compares the output buffer
 byte for byte. Prints executed packets for each.
 
     python bench/packed_ops_check.py                    # default cases
-    python bench/packed_ops_check.py add:1024 ln:32x768 # op:total or ln:MxD
+    python bench/packed_ops_check.py add:1024 ln:32x768 # op:total, ln:MxD, sm:ROWSxLEN,
+                                                        # relu:TOTAL[xWIDTH], horner:N, pool:HxWxCxPOOLxSTRIDE
 """
 from __future__ import annotations
 
@@ -26,7 +27,13 @@ from gemm_packed_check import RUST, halfwords, run  # noqa: E402
 
 DEFAULT = ["add:1024", "add:4096", "add:10", "add:32", "add:1344", "add:24576", "mul:1024", "mul:2080",
            "ln:32x32", "ln:1x32", "ln:5x64", "ln:32x128", "ln:7x256", "ln:3x288", "ln:4x512", "ln:2x768",
-           "ln:32x768", "ln:70x32", "ln:1x1024"]
+           "ln:32x768", "ln:70x32", "ln:1x1024",
+           "sm:32x32", "sm:1x32", "sm:1x10", "sm:5x7", "sm:100x32", "sm:64x20", "sm:33x1",
+           "relu:1024", "relu:40", "relu:4096", "relu:1344", "relu:256x16", "relu:192x8",
+           "horner:4096", "horner:320", "horner:2048", "tanh:4096", "tanh:320",
+           "pool:32x32x1x2x2", "pool:16x16x1x2x2", "pool:8x8x3x2x2", "pool:9x9x2x3x2", "pool:12x20x4x3x1",
+           "sdpa:1", "sdpa:2", "thr:32", "thr:1024", "thr:1300", "mseb:32", "mseb:2048", "mseb:1300",
+           "mse:32", "mse:1024", "mse:3000", "sum:1x32", "sum:32x32", "sum:7x96", "sum:20x10"]
 
 
 def bf16(x: np.ndarray) -> np.ndarray:
@@ -77,6 +84,142 @@ def layernorm_case(M: int, D: int, rng):
     return img, ce._layernorm_c(M, D, eps), asm, out0, M * D
 
 
+def softmax_case(rows: int, n: int, rng):
+    in0 = 0x1000
+    scr = in0 + ce._align_data(rows * n * 2)
+    img = ce.DRAMWriter()
+    img.u32(ce.ADDR_TABLE, in0)
+    img.u32(ce.ADDR_TABLE + 4, 0)
+    x = bf16(rng.standard_normal(rows * n) * 3.0)
+    for i in range(rows * n):
+        img.bf16(in0 + 2 * i, float(x[i]))
+    ce._write_zeros(img, scr, 64)
+    asm = ce._ek.softmax_packed_asm(rows, n, in0, scr)[0]
+    return img, ce._softmax_c_batched(rows, n), asm, in0, rows * n
+
+
+def relu_case(total: int, width: int, rng):
+    width = min(width, 32)
+    rows = math.ceil(total / width)
+    in0 = 0x1000
+    out0 = in0 + ce._align_data(rows * width * 2)
+    img = ce.DRAMWriter()
+    img.u32(ce.ADDR_TABLE, in0)
+    img.u32(ce.ADDR_TABLE + 4, out0)
+    x = np.zeros(rows * width, dtype=np.float32)
+    x[:total] = bf16(rng.standard_normal(total))
+    x[::17] = -0.0
+    for i in range(rows * width):
+        img.bf16(in0 + 2 * i, float(x[i]))
+    asm = ce._ek.rowmap_packed_asm("relu", total, width, in0, out0)[0]
+    return img, ce._relu_c(total, width), asm, out0, total
+
+
+def gelu_case(method: str, total: int, rng):
+    width = 32
+    rows = math.ceil(total / width)
+    sp_rows = min(rows, 32)
+    tiles = math.ceil(rows / sp_rows)
+    tile_bytes = sp_rows * width * 2
+    in0 = 0x1000
+    out0 = in0 + ce._align_data(tiles * tile_bytes)
+    img = ce.DRAMWriter()
+    for i, v in enumerate((in0, out0, tiles, sp_rows, ce.sdma_ctl_val(0, sp_rows, width, width), tile_bytes)):
+        img.u32(ce.ADDR_TABLE + 4 * i, v)
+    coeffs = ce._GELU_HORNER_WORDS if method == "horner" else ce._GELU_TANH_WORDS
+    for i, c in enumerate(coeffs):
+        img.u32(ce.ADDR_TABLE + 24 + 4 * i, ce._f32_bits(c))
+    x = np.zeros(tiles * sp_rows * width, dtype=np.float32)
+    x[:total] = bf16(rng.standard_normal(total) * 2.5)
+    x[::19] = -0.0
+    for i in range(x.size):
+        img.bf16(in0 + 2 * i, float(x[i]))
+    asm = ce._ek.rowmap_packed_asm(f"gelu_{method}", x.size, width, in0, out0, coeffs)[0]
+    return img, ce._ek.gelu_c(method=method), asm, out0, total
+
+
+def pool_case(H: int, W: int, C: int, pool: int, stride: int, rng):
+    h_out = (H - pool) // stride + 1
+    in0 = 0x1000
+    out0 = in0 + ce._align_data(C * H * W * 2)
+    img = ce.DRAMWriter()
+    img.u32(ce.ADDR_TABLE, in0)
+    img.u32(ce.ADDR_TABLE + 4, out0)
+    x = bf16(rng.standard_normal(C * H * W))
+    x[::13] = -0.0
+    for i in range(x.size):
+        img.bf16(in0 + 2 * i, float(x[i]))
+    ce._write_zeros(img, out0, C * h_out * W)
+    asm = ce._ek.maxpool_packed_asm(H, W, C, pool, stride, in0, out0)[0]
+    return img, ce._maxpool_c(H, W, C, pool, stride), asm, out0, C * h_out * W
+
+
+def sdpa_case(seed: int, rng):
+    n = 32
+    q, k, v = (bf16(rng.standard_normal(n * n) * seed) for _ in range(3))
+    inv = 1.0 / (n ** 0.5)
+    img = ce.DRAMWriter()
+    img.f32(0x0C00, inv)
+    vt = np.ascontiguousarray(v.reshape(n, n).T).reshape(-1)
+    for base, data in ((0x1000, q), (0x3000, k), (0x5000, vt), (0x7000, np.zeros(n * n, dtype=np.float32))):
+        for i in range(n * n):
+            img.bf16(base + 2 * i, float(data[i]))
+    ce._write_zeros(img, 0x9000, 64)
+    c_src = (Path(ce.__file__).resolve().parent.parent / "kernels" / "flash_sdpa_n32d32.c").read_text()
+    asm = ce._ek.sdpa_packed_asm(float(np.float32(inv)), 0x1000, 0x3000, 0x5000, 0x7000, 0x9000)[0]
+    return img, c_src, asm, 0x7000, n * n
+
+
+def pair_case(kind: str, total: int, rng):
+    width = 32
+    rows = math.ceil(total / width)
+    sp_rows = min(rows, 32)
+    tiles = math.ceil(rows / sp_rows)
+    a0 = 0x1000
+    b0 = a0 + ce._align_data(rows * width * 2)
+    out0 = b0 + ce._align_data(rows * width * 2)
+    scale = {"thr": 0.0, "mse": 1.0 / total, "mseb": 2.0 / total}[kind]
+    img = ce.DRAMWriter()
+    words = [a0, b0, out0, tiles, sp_rows, ce.sdma_ctl_val(0, sp_rows, width, width),
+             ce.sdma_ctl_val(1, sp_rows, width, width), sp_rows * width * 2]
+    for i, v in enumerate(words):
+        img.u32(ce.ADDR_TABLE + 4 * i, v)
+    if kind != "thr":
+        img.f32(ce.ADDR_TABLE + 32, scale)
+        img.u32(ce.ADDR_TABLE + 36, ce.sdma_ctl_val(0, 1, 1, 1))
+    a = np.zeros(rows * width, dtype=np.float32)
+    b = np.zeros(rows * width, dtype=np.float32)
+    a[:total] = bf16(rng.standard_normal(total))
+    b[:total] = bf16(rng.standard_normal(total))
+    a[::11] = -0.0
+    b[::7] = -0.0
+    for i in range(rows * width):
+        img.bf16(a0 + 2 * i, float(a[i]))
+        img.bf16(b0 + 2 * i, float(b[i]))
+    scr = out0 + ce._align_data(64)
+    ce._write_zeros(img, scr, 32)
+    name = {"thr": "threshold_backward", "mse": "mse_loss", "mseb": "mse_loss_backward"}[kind]
+    c_src = getattr(ce, f"_{name}_c")(total, width)
+    asm = ce._ek.pair_packed_asm(name, sp_rows, tiles, a0, b0, out0, scale, scr)[0]
+    return img, c_src, asm, out0, 1 if kind == "mse" else total
+
+
+def sum_case(num_rows: int, num_cols: int, rng):
+    width = min(num_cols, 32)
+    in0 = 0x1000
+    out0 = in0 + ce._align_data(num_rows * num_cols * 2)
+    img = ce.DRAMWriter()
+    words = [in0, out0, num_rows, math.ceil(num_cols / width), ce.sdma_ctl_val(0, num_rows, width, num_cols),
+             ce.sdma_ctl_val(0, 1, width, num_cols), width * 2, width * 2]
+    for i, v in enumerate(words):
+        img.u32(ce.ADDR_TABLE + 4 * i, v)
+    x = bf16(rng.standard_normal(num_rows * num_cols))
+    for i in range(x.size):
+        img.bf16(in0 + 2 * i, float(x[i]))
+    asm = ce._ek.sum_dim_packed_asm(num_rows, num_cols, in0, out0)[0]
+    return img, ce._sum_dim_c(num_rows, num_cols), asm, out0, num_cols
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cases", nargs="*", default=DEFAULT)
@@ -92,7 +235,23 @@ def main() -> int:
         for case in args.cases:
             op, _, dims = case.partition(":")
             rng = np.random.default_rng(args.seed)
-            if op == "ln":
+            if op == "sdpa":
+                img, c_src, asm, out, n = sdpa_case(int(dims), rng)
+            elif op in ("thr", "mse", "mseb"):
+                img, c_src, asm, out, n = pair_case(op, int(dims), rng)
+            elif op == "sum":
+                img, c_src, asm, out, n = sum_case(*(int(v) for v in dims.split("x")), rng)
+            elif op == "relu":
+                t, _, w = dims.partition("x")
+                img, c_src, asm, out, n = relu_case(int(t), int(w or 32), rng)
+            elif op in ("horner", "tanh"):
+                img, c_src, asm, out, n = gelu_case(op, int(dims), rng)
+            elif op == "pool":
+                img, c_src, asm, out, n = pool_case(*(int(v) for v in dims.split("x")), rng)
+            elif op == "sm":
+                m, d = (int(v) for v in dims.lower().split("x"))
+                img, c_src, asm, out, n = softmax_case(m, d, rng)
+            elif op == "ln":
                 m, d = (int(v) for v in dims.lower().split("x"))
                 img, c_src, asm, out, n = layernorm_case(m, d, rng)
             else:

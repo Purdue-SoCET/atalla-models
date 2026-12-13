@@ -10,6 +10,11 @@ from .gemm import gemm_c, gemm_schedule
 from .gemm_packed import gemm_packed_asm
 from .eltwise_packed import eltwise_packed_asm
 from .layernorm_packed import layernorm_packed_asm, layernorm_packed_supported
+from .softmax_packed import softmax_packed_asm
+from .rowmap_packed import rowmap_packed_asm
+from .maxpool_packed import maxpool_packed_asm
+from .attention_packed import sdpa_packed_asm
+from .train_packed import pair_packed_asm, sum_dim_packed_asm
 from .packer import packed_enabled
 from .relu import relu_c
 from .softmax import softmax_c, softmax_c_batched
