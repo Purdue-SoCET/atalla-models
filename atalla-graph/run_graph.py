@@ -115,7 +115,62 @@ def bf16_to_f32(bits: int) -> float:
     return struct.unpack("<f", struct.pack("<I", (bits & 0xFFFF) << 16))[0]
 
 
+def _rust_funcsim_binary() -> Optional[Path]:
+    """Path of the Rust functional sim when ATALLA_FUNCSIM_RS opts in.
+
+    ``ATALLA_FUNCSIM_RS=1`` uses ``funcsim-rs/target/release/atalla-funcsim``;
+    any other non-empty value is taken as the binary path.
+    """
+    raw = os.environ.get("ATALLA_FUNCSIM_RS", "").strip()
+    if raw.lower() in ("", "0", "false", "no"):
+        return None
+    path = (Path(__file__).resolve().parents[1] / "funcsim-rs/target/release/atalla-funcsim"
+            if raw.lower() in ("1", "true", "yes") else Path(raw))
+    if not path.exists():
+        raise FileNotFoundError(
+            f"ATALLA_FUNCSIM_RS is set but {path} does not exist (cd funcsim-rs && cargo build --release)")
+    return path
+
+
+def _run_emulator_rust(binary: Path, in_file: str, out_dir: str, tag: str):
+    """Run the Rust port and return (mem, EU) shaped like the Python path.
+
+    The Rust binary writes the same dump files; memory and perf counters are
+    read back from them so callers see no difference.
+    """
+    import subprocess
+
+    os.makedirs(out_dir, exist_ok=True)
+    prefix = f"{out_dir}/{tag}"
+    r = subprocess.run([str(binary), "--input", in_file, "--out-prefix", prefix, "--graph-stack", "--quiet"],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        raise RuntimeError(f"atalla-funcsim failed on {in_file}: {r.stderr.strip()}")
+    mem = Memory()
+    in_data = False
+    with open(f"{prefix}_mem.out") as f:
+        for line in f:
+            if line.startswith("DATA MEM"):
+                in_data = True
+                continue
+            if ":" not in line:
+                continue
+            a, v = line.split(":")
+            (mem.data_mem if in_data else mem.instr_mem)[int(a, 16)] = int(v, 16)
+    EU = ExecuteUnit()
+    with open(f"{prefix}_perf.out") as f:
+        for line in f:
+            k, _, v = line.partition(":")
+            v = v.strip()
+            if k and v:
+                EU.perf_metrics.metrics[k.strip()] = float(v) if "." in v or "e" in v else int(v)
+    return mem, EU
+
+
 def _run_emulator(in_file: str, out_dir: str, tag: str):
+    rust = _rust_funcsim_binary()
+    if rust is not None:
+        return _run_emulator_rust(rust, in_file, out_dir, tag)
     mem = Memory(in_file)
     sregs = ScalarRegisterFile()
     mregs = mask_register_file()
