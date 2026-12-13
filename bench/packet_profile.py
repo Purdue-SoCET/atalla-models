@@ -52,28 +52,21 @@ def packet_floor(instr: int, systolic: int, vec_mem: int) -> int:
 
 
 def gemm_floor_instructions(M: int, N: int, K: int, tile: int = TILE) -> tuple[int, int, int]:
-    """Minimum payload instructions for C[M,N] = A[M,K] @ W[K,N] with the
-    current ISA (weights enter the array one column per ``lw.vi``; ``gemm.vv``
-    is matmul-only so K accumulation is an explicit ``add.vv``; the partial
-    sum lives in the scratchpad between K tiles).
+    """Lower bound on payload instructions for C[M,N] = A[M,K] @ W[K,N] with
+    the current ISA, whatever the loop order. Weights enter the array one
+    column per ``lw.vi`` (one ``vreg.ld`` each), every (row, N tile, K tile)
+    needs one ``gemm.vv``, ``gemm.vv`` is matmul-only so each further K tile
+    costs an ``add.vv``, each A row-tile is loaded at least once and each C
+    row-tile stored once.
     Returns (instructions, systolic ops, vector-memory ops).
     """
     Mt, Nt, Kt = (math.ceil(d / tile) for d in (M, N, K))
-    total = sys_ops = vmem = 0
-    for mi in range(Mt):
-        rows = min(tile, M - mi * tile)
-        for _ in range(Nt):
-            for ki in range(Kt):
-                total += 1 + 2 * tile            # scpad.ld W, 32x (vreg.ld + lw.vi)
-                total += 1                       # scpad.ld A
-                total += rows * 3                # vreg.ld a, gemm.vv, vreg.st c
-                sys_ops += tile + rows
-                vmem += tile + 2 * rows
-                if ki > 0:
-                    total += rows * 2            # vreg.ld c, add.vv
-                    vmem += rows
-            total += 1                           # scpad.st C
-    return total, sys_ops, vmem
+    pushes = N * Kt
+    gemms = M * Nt * Kt
+    adds = M * Nt * (Kt - 1)
+    vmem = pushes + M * Kt + M * Nt
+    sdma = Nt * Kt + Mt * Kt + Mt * Nt
+    return pushes + gemms + adds + vmem + sdma, pushes + gemms, vmem
 
 
 def eltwise_floor_instructions(rows: int, width: int, operands: int,

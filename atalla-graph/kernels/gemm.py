@@ -1,6 +1,6 @@
 """AtallaC tiled GEMM kernel: C += A × B with 32×32 tiles.
 
-Two schedules are generated from the same DRAM layout (``_write_gemm_*`` in
+Three schedules run on the same DRAM layout (``_write_gemm_*`` in
 ``codegen/c_emitter.py``), selected by ``ATALLA_GEMM_SCHEDULE``:
 
 ``baseline`` (default, unchanged output)
@@ -17,6 +17,12 @@ Two schedules are generated from the same DRAM layout (``_write_gemm_*`` in
     the A tile, before the loop bookkeeping, so the only DMA issued between
     two row loops is the A tile.  The inner ``load_weights`` loop is unrolled
     by 2.  See ``docs/experiments/gemm_double_buffer_2026-11.md``.
+
+``packed``
+    Not AtallaC: hand-written assembly packed into packets by
+    ``gemm_packed.py`` (same DRAM layout, same arithmetic, no stack or spills).
+    ``codegen/c_emitter._set_gemm_program`` routes to it; ``gemm_c`` refuses it.
+    Check it against ``baseline`` with ``bench/gemm_packed_check.py``.
 
 Why the buffers are assigned this way: the core has two single-tile
 scratchpads (32 rows × 32 lanes each) and the systolic array holds one weight
@@ -36,7 +42,7 @@ import os
 
 from .common import ADDR_TABLE, TILE, sdma_ctl_expr
 
-SCHEDULES = ("baseline", "double_buffer")
+SCHEDULES = ("baseline", "double_buffer", "packed")
 SCHEDULE_ENV = "ATALLA_GEMM_SCHEDULE"
 
 
@@ -66,6 +72,8 @@ def gemm_c(M: int, N: int, K: int, schedule: str | None = None) -> str:
         return _gemm_c_baseline(M, N, K)
     if sched == "double_buffer":
         return _gemm_c_double_buffer(M, N, K)
+    if sched == "packed":
+        raise ValueError("the packed schedule is assembly, not AtallaC; use gemm_packed.gemm_packed_asm")
     raise ValueError(f"unknown GEMM schedule {sched!r}; expected one of {', '.join(SCHEDULES)}")
 
 

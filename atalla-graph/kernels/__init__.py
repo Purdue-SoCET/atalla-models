@@ -6,7 +6,11 @@ assembly and then encoded into .in files for the functional simulator.
 """
 
 from .common import ADDR_TABLE, TILE, sdma_ctl_val, sdma_ctl_expr
-from .gemm import gemm_c
+from .gemm import gemm_c, gemm_schedule
+from .gemm_packed import gemm_packed_asm
+from .eltwise_packed import eltwise_packed_asm
+from .layernorm_packed import layernorm_packed_asm, layernorm_packed_supported
+from .packer import packed_enabled
 from .relu import relu_c
 from .softmax import softmax_c, softmax_c_batched
 from .maxpool import maxpool_c

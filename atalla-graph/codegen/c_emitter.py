@@ -245,6 +245,30 @@ def _write_zeros(img: DRAMWriter, base_addr: int, count: int):
         img.bf16(base_addr + i * 2, 0.0)
 
 
+def _attach_prepacked(em: "LayerEmission", asm: str) -> None:
+    """Encode hand-packed assembly (``kernels/packer.py``) as the layer's program."""
+    in_content, packets = _bc.compile_prepacked_asm(asm)
+    em.c_source = ""
+    em.instr_text = in_content.split("\n.data")[0].strip()
+    n_pkt = len(packets)
+    n_slot = sum(len(p) for p in packets)
+    em.sched_packets = n_pkt
+    em.sched_slots_filled = n_slot
+    em.sched_slot_efficiency = (n_slot / (n_pkt * 4.0)) if n_pkt else 0.0
+    em.sched_slot_histogram = {str(k): v for k, v in sorted(Counter(len(p) for p in packets).items())}
+
+
+def _set_gemm_program(em: "LayerEmission", M: int, N: int, K: int,
+                      A_GMEM: int, W_GMEM: int, C_GMEM: int, *, c_zero: bool) -> None:
+    """Attach the GEMM kernel: AtallaC source, or hand-packed assembly when
+    ``ATALLA_GEMM_SCHEDULE=packed`` or ``ATALLA_PACKED_KERNELS`` names gemm."""
+    if _ek.gemm_schedule() != "packed" and not _ek.packed_enabled("gemm"):
+        em.c_source = _gemm_c(M, N, K)
+        return
+    asm, _ = _ek.gemm_packed_asm(M, N, K, A_GMEM, W_GMEM, C_GMEM, c_zero=c_zero)
+    _attach_prepacked(em, asm)
+
+
 def _gemm_map_metrics(M: int, N: int, K: int, *, kind: str = "gemm") -> Dict[str, Any]:
     """Tiled GEMM / conv-as-GEMM: logical M,N,K, tile counts, DRAM BF16 byte estimates."""
     ks = _gemm_k_stride(K)
@@ -348,7 +372,8 @@ def emit_conv(node: Node, gm: GraphModule,
 
     out_shape = get_node_shape(node)
     em = LayerEmission()
-    em.c_source = _gemm_c(M, N, K)
+    _set_gemm_program(em, M, N, K, A_GMEM, W_GMEM, C_GMEM,
+                      c_zero=not (bias_np is not None and bias_np.size == N))
     em.dram = img
     em.output_addr = C_GMEM
     em.output_shape = out_shape if out_shape else (1, N, p["Ho"], p["Wo"])
@@ -406,7 +431,7 @@ def emit_linear(node: Node, gm: GraphModule,
 
     out_shape = get_node_shape(node)
     em = LayerEmission()
-    em.c_source = _gemm_c(M, N, K)
+    _set_gemm_program(em, M, N, K, A_GMEM, W_GMEM, C_GMEM, c_zero=True)
     em.dram = img
     em.output_addr = C_GMEM
     em.output_shape = out_shape if out_shape else (M, N)
@@ -889,7 +914,7 @@ def emit_matmul(node: Node, gm: GraphModule,
 
     out_shape = get_node_shape(node)
     em = LayerEmission()
-    em.c_source = _gemm_c(M, N, K)
+    _set_gemm_program(em, M, N, K, A_GMEM, W_GMEM, C_GMEM, c_zero=True)
     em.dram = img
     em.output_addr = C_GMEM
     em.output_shape = tuple(out_shape) if out_shape else ((M, N) if M > 1 else (N,))
@@ -1030,7 +1055,10 @@ def emit_mul(
     os2 = out_shape if out_shape else (total,)
 
     em = LayerEmission()
-    em.c_source = _mul_c(total, width)
+    if _ek.packed_enabled("mul"):
+        _attach_prepacked(em, _ek.eltwise_packed_asm("mul", total, width, A_GMEM, B_GMEM, C_GMEM)[0])
+    else:
+        em.c_source = _mul_c(total, width)
     em.dram = img
     em.output_addr = C_GMEM
     em.output_shape = os2
@@ -1268,7 +1296,10 @@ def emit_add(node: Node, activation_cache: Dict[str, np.ndarray],
         img.bf16(B_GMEM + i * 2, float(padded_b[i]))
 
     em = LayerEmission()
-    em.c_source = _add_c(total, width)
+    if _ek.packed_enabled("add"):
+        _attach_prepacked(em, _ek.eltwise_packed_asm("add", total, width, A_GMEM, B_GMEM, C_GMEM)[0])
+    else:
+        em.c_source = _add_c(total, width)
     em.dram = img
     em.output_addr = C_GMEM
     em.output_shape = out_shape_resolved
@@ -1346,7 +1377,12 @@ def emit_layernorm(
             img.bf16(BM + i * 2, float(b_arr[i]))
 
         em = LayerEmission()
-        em.c_source = _layernorm_c(M, D, eps)
+        if _ek.packed_enabled("layernorm") and _ek.layernorm_packed_supported(D):
+            SCR = BM + _align_data(D * 2)
+            _write_zeros(img, SCR, 64)
+            _attach_prepacked(em, _ek.layernorm_packed_asm(M, D, eps, IN0, OUT0, GM, BM, SCR)[0])
+        else:
+            em.c_source = _layernorm_c(M, D, eps)
         em.dram = img
         em.output_addr = OUT0
         em.output_shape = os
