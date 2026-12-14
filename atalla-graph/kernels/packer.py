@@ -15,6 +15,7 @@ packed greedily, every instruction going into the earliest packet that keeps
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass, field
 
 # Per-packet limits. A packet must pass two descriptions of the hardware:
@@ -60,7 +61,18 @@ RES = {
     "scpad.ld": ("SDMA", 3, 0, 0),
     "scpad.st": ("SDMA", 3, 0, 0),
 }
-BRANCH_REACH = 120  # packets; the encoding reaches 128
+# Issue order on the hardware is packet order, and a packet waits until every
+# register it reads has been written back. An instruction placed right behind
+# the one that produces its operand therefore stalls everything after it for
+# that producer's latency. Kernels instead place a consumer a few rows behind
+# its producer, with other rows' work in between; these are the distances, in
+# rows, measured on atalla-sim (a scratchpad load takes about 11 cycles, a
+# gemm.vv result about 45). They cost registers, not packets.
+ISSUE_GAP = {"load": int(os.environ.get("ATALLA_GAP_LOAD", "5")),
+             "gemm": int(os.environ.get("ATALLA_GAP_GEMM", "12")),
+             "lane": int(os.environ.get("ATALLA_GAP_LANE", "3"))}
+BRANCH_REACH = 100  # packets. The functional sims reach 128; the RTL counts the
+# 10-bit offset in 4-byte words over 20-byte packets, which is 102.
 
 
 class Where(str):
@@ -145,7 +157,9 @@ class _Gen:
     def __init__(self) -> None:
         self.blocks: list[_Block] = [_Block("main")]
         self.n_labels = 0
-        self.free = [f"x{i}" for i in range(1, 29)]
+        # The register file has 256 scalars; x29-x31 are reserved below and x32/x33
+        # are left alone (the C runtime uses x33 as its frame base).
+        self.free = [f"x{i}" for i in range(1, 29)] + [f"x{i}" for i in range(34, 64)]
         self.loops: list[tuple[str, str, str]] = []
         # The hardware scheduler keeps a DMA's rs1 register busy until the DMA
         # is done, and that is the only thing that makes later code wait for
@@ -172,8 +186,8 @@ class _Gen:
         """Hold issue until the DMAs still running on ``pad`` (default: both) are done."""
         for p in (0, 1) if pad is None else (pad,):
             if self.dma_pending[p]:
-                self.dma_pending[p] = False
-                self.emit(f"add_s {self.gate_reg}, {self.pad_reg[p]}, x0", writes=_pad_rows(p, None))
+                reg, self.dma_pending[p] = self.dma_pending[p], False
+                self.emit(f"add_s {self.gate_reg}, {reg}, x0", writes=_pad_rows(p, None))
 
     def label(self, stem: str) -> str:
         self.wait_dma()
@@ -207,25 +221,35 @@ class _Gen:
     # --- memory operations, with the tokens the packer orders them by ---------
     # Scratchpad contents are tracked per row, so a store to one row does not
     # hold up a load of another. A DMA touches every row of its scratchpad.
-    def sdma_ld(self, pad: int, addr: str, ctl: str, also_writes: tuple = ()) -> None:
-        self.emit(f"scpad_ld {self.pad_reg[pad]}, {addr}, {ctl}", reads=("gmem",),
+    def sdma_ld(self, pad: int, addr: str, ctl: str, also_writes: tuple = (), base: str | None = None) -> None:
+        """``base`` is a register holding the scratchpad byte address to load at
+        (64 per row), for a DMA that does not start at row 0."""
+        reg = base or self.pad_reg[pad]
+        self.emit(f"scpad_ld {reg}, {addr}, {ctl}", reads=("gmem",),
                   writes=tuple(_pad_rows(pad, None)) + tuple(also_writes),
                   after=("sys",) if pad == 1 else ())
-        self.dma_pending[pad] = True
+        self.dma_pending[pad] = reg
 
     def sdma_st(self, pad: int, addr: str, ctl: str) -> None:
         self.emit(f"scpad_st {self.pad_reg[pad]}, {addr}, {ctl}", reads=_pad_rows(pad, None), writes=("gmem",))
-        self.dma_pending[pad] = True
+        self.dma_pending[pad] = self.pad_reg[pad]
 
-    def vld(self, v: str, pad: int, where: str, cols: int, phase: tuple | None = None) -> None:
+    def vld(self, v: str, pad: int, where: str, cols: int, phase: tuple | None = None,
+            tok: str | None = None) -> None:
         self.wait_dma(pad)
         self.emit(f"vreg_ld {v}, {where}, {cols - 1}, {pad}", reads=_pad_rows(pad, getattr(where, "row", None)),
-                  pad=f"sp{pad}", phase=phase)
+                  writes=(tok,) if tok else (), pad=f"sp{pad}", phase=phase)
 
-    def vst(self, v: str, pad: int, where: str, cols: int, phase: tuple | None = None) -> None:
+    def vst(self, v: str, pad: int, where: str, cols: int, phase: tuple | None = None,
+            after: str | None = None) -> None:
         self.wait_dma(pad)
         self.emit(f"vreg_st {v}, {where}, {cols - 1}, {pad}", writes=_pad_rows(pad, getattr(where, "row", None)),
-                  pad=f"sp{pad}", phase=phase)
+                  reads=(after,) if after else (), pad=f"sp{pad}", phase=phase)
+
+    def stream(self) -> str:
+        """A fresh token prefix for ordering one run of rows (see ``ISSUE_GAP``)."""
+        self.n_streams = getattr(self, "n_streams", 0) + 1
+        return f"s{self.n_streams}."
 
     def loop_end(self, counter: str, ones: str, top: str, far: bool) -> None:
         """Close a counted loop. ``counter`` starts at ``-iterations`` and the

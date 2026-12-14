@@ -24,7 +24,7 @@ from __future__ import annotations
 import math
 
 from .common import TILE, sdma_ctl_val
-from .packer import _Gen, assemble, row_regs, weight_row
+from .packer import ISSUE_GAP, _Gen, assemble, row_regs, weight_row
 
 
 def _build(M: int, N: int, K: int, A: int, W: int, C: int, c_zero: bool, far: frozenset) -> _Gen:
@@ -34,16 +34,115 @@ def _build(M: int, N: int, K: int, A: int, W: int, C: int, c_zero: bool, far: fr
     g = _Gen()
     ones = g.const(-1)
     g.emit(f"mv_stm m1, {ones}")
-    row = row_regs(g, max(min(M, TILE), min(N, TILE)))
+    # A single-row A leaves SP0 half empty, so each weight tile is split: its
+    # first rows go to SP1 and the rest to the top half of SP0. The two DMAs run
+    # side by side, which halves the wait for a tile.
+    split_ok = M == 1 and kt > 1
+    row = row_regs(g, TILE if split_ok else max(min(M, TILE), min(N, TILE)))
+    wsplit = [0]  # rows of the current weight tile that live in SP1 (0: all of them)
+
+    def wsrc(r: int, n: int) -> tuple:
+        wr = weight_row(r, n)
+        if wsplit[0] and wr >= wsplit[0]:
+            return 0, row(TILE // 2 + wr - wsplit[0])
+        return 1, row(wr)
 
     sdma_ld, sdma_st, vld, vst = g.sdma_ld, g.sdma_st, g.vld, g.vst
 
-    def push(n: int, first: int = 0, last: int | None = None) -> None:
-        """Load weight rows ``first..last-1`` from SP1 and push them into the array."""
-        for r in range(first, n if last is None else last):
-            v = f"v{29 + r % 3}"
-            vld(v, 1, row(weight_row(r, n)), tk)
-            g.emit(f"lw_vi v0, {v}, 0, m0", writes=("sys",))
+    GL, GG, GA = ISSUE_GAP["load"], ISSUE_GAP["gemm"], ISSUE_GAP["lane"]
+
+    def push(n: int, first: int = 0, last: int | None = None, pool: tuple = (1, 30)) -> None:
+        """Load weight rows ``first..last-1`` and push them into the array in order.
+
+        Each push sits ``GL`` loads behind its own load, so it never waits for
+        it. When the tile is split over both scratchpads the loads alternate
+        between them (two a packet), and rows wait in registers for their turn."""
+        last = n if last is None else last
+        regs = list(pool) if isinstance(pool, list) else [f"v{i}" for i in range(pool[0], pool[1] + 1)]
+        t = g.stream()
+        order = list(range(first, last))
+        if wsplit[0]:
+            q1 = [r for r in order if wsrc(r, n)[0] == 1]
+            q0 = [r for r in order if wsrc(r, n)[0] == 0]
+            queues = [q for q in (q1, q0) if q]
+        else:
+            queues = [order]
+        gap = max(1, min(GL, len(regs) - 2)) * len(queues)
+        free, held, when = list(regs), {}, {}
+        emitted, nxt, turn = [], first, 0
+
+        def lw(q: int) -> None:
+            i = min(len(emitted) - 1, when[q] + gap)
+            g.emit(f"lw_vi v0, {held[q]}, 0, m0", writes=("sys",), reads=(f"{t}{emitted[i]}",))
+            free.append(held.pop(q))
+
+        while nxt < last:
+            left = [q for q in queues if q]
+            ready = nxt in held and (not left or len(emitted) - when[nxt] > gap or not free)
+            if ready:
+                lw(nxt)
+                nxt += 1
+                continue
+            # Keep one register for the row the next push needs.
+            want = next(q for q in left if nxt in q) if nxt not in held else None
+            if want is not None and len(free) <= 1:
+                q = want
+            else:
+                q = left[turn % len(left)]
+                turn += 1
+            r = q.pop(0) if q is not want or q[0] == nxt or len(free) > 1 else q.pop(q.index(nxt))
+            held[r] = free.pop(0)
+            when[r] = len(emitted)
+            vld(held[r], *wsrc(r, n), tk, tok=f"{t}{r}")
+            emitted.append(r)
+
+    def rows(m: int, a_pad: int, a_cols: int, c_pad: int | None, out_pad: int | None, n: int,
+             acc: list | None = None) -> None:
+        """``m`` rows of load A, gemm, add, store, each stage placed behind the
+        previous one by its issue gap. ``c_pad`` is where the running C row is
+        read from (None adds zero); with ``acc`` the sum stays in registers."""
+        t = g.stream()
+        if acc is not None:
+            pa = min(GL + 2, 4)
+            pr = 12 - pa
+            va = lambda r: f"v{1 + r % pa}"
+            vr = lambda r: f"v{1 + pa + r % pr}"
+            gg = max(0, min(GG, pr - 2))
+        else:
+            pa, pc = GL + 2, GL + 2
+            pr = 30 - pa - pc
+            va = lambda r: f"v{1 + r % pa}"
+            vc = lambda r: f"v{1 + pa + r % pc}"
+            vr = lambda r: f"v{1 + pa + pc + r % pr}"
+            gg = max(0, min(GG, pr - GA - 2))
+        ga_ = pa - 2
+        end = m - 1
+
+        def stage(i: int) -> None:
+            if 0 <= i < m:
+                vld(va(i), a_pad, row(i), a_cols, tok=f"{t}a{i}")
+            j = i - ga_
+            if 0 <= j < m:
+                g.emit(f"gemm_vv {vr(j)}, {va(j)}, v0, m1", reads=("sys", f"{t}a{min(end, j + ga_)}"),
+                       writes=(f"{t}g{j}",))
+            k = j - gg
+            if acc is not None:
+                if 0 <= k < m:
+                    g.emit(f"add_vv {acc[k]}, {vr(k)}, {acc[k]}, m1", reads=(f"{t}g{min(end, k + gg)}",))
+                return
+            kc = k + ga_
+            if c_pad is not None and 0 <= kc < m:
+                vld(vc(kc), c_pad, row(kc), n, tok=f"{t}c{kc}")
+            if 0 <= k < m:
+                rd = (f"{t}g{min(end, k + gg)}",) + ((f"{t}c{min(end, k + ga_)}",) if c_pad is not None else ())
+                g.emit(f"add_vv {vr(k)}, {vr(k)}, {vc(k) if c_pad is not None else 'v0'}, m1",
+                       reads=rd, writes=(f"{t}s{k}",))
+            q = k - GA
+            if 0 <= q < m:
+                vst(vr(q), out_pad, row(q), n, after=f"{t}s{min(end, q + GA)}")
+
+        for i in range(m + ga_ + gg + GA + 1):
+            stage(i)
 
     def gemm(dst: str, src: str) -> None:
         g.emit(f"gemm_vv {dst}, {src}, v0, m1", reads=("sys",))
@@ -90,21 +189,7 @@ def _build(M: int, N: int, K: int, A: int, W: int, C: int, c_zero: bool, far: fr
                 c_addr = xc if mt > 1 else xcn
                 if not c_zero:
                     sdma_ld(1, c_addr, ctl_c)
-                for r in range(m):
-                    va, vr, vc = f"v{1 + r % 6}", f"v{7 + r % 6}", f"v{13 + r % 6}"
-                    if c_zero:
-                        # Three mask-port uses per row: two rows fit in three packets.
-                        ph = [(3, 0), (3, 1), (3, 2), (3, 0)] if r % 2 == 0 else [(3, 1), (3, 2), (3, 1), (3, 2)]
-                        g.vld(va, 0, row(r), tk, phase=ph[0])
-                        g.emit(f"gemm_vv {vr}, {va}, v0, m1", reads=("sys",), phase=ph[1])
-                        g.emit(f"add_vv {vr}, {vr}, v0, m1", phase=ph[2])
-                        g.vst(vr, 1, row(r), n, phase=ph[3])
-                        continue
-                    vld(va, 0, row(r), tk)
-                    vld(vc, 1, row(r), n)
-                    gemm(vr, va)
-                    g.emit(f"add_vv {vr}, {vr}, {vc}, m1")
-                    vst(vr, 1, row(r), n)
+                rows(m, 0, tk, None if c_zero else 1, 1, n)
                 sdma_st(1, c_addr, ctl_c)
                 if mt > 1:
                     g.emit(f"add_s {xa}, {xa}, {s_k}")
@@ -124,7 +209,13 @@ def _build(M: int, N: int, K: int, A: int, W: int, C: int, c_zero: bool, far: fr
                 ctl_c = g.const(sdma_ctl_val(1, m, n, N))
                 if m == 1:
                     # View the single A row as (K tiles x 32) and keep a block of it in SP0.
-                    grp = max(d for d in range(1, min(kt, TILE) + 1) if kt % d == 0)
+                    wsplit[0] = (n + 1) // 2 if n > 1 else 0
+                    grp = max(d for d in range(1, min(kt, TILE // 2 if wsplit[0] else TILE) + 1) if kt % d == 0)
+                    if wsplit[0]:
+                        ctl_w = g.const(sdma_ctl_val(1, wsplit[0], tk, ks))
+                        ctl_w0 = g.const(sdma_ctl_val(0, n - wsplit[0], tk, ks))
+                        x_top = g.const(64 * (TILE // 2))
+                        xw2 = g.reg()
                     windows = kt // grp
                     ctl_a = g.const(sdma_ctl_val(0, grp, TILE, TILE))
                     xa0 = g.const(a_base)
@@ -148,19 +239,24 @@ def _build(M: int, N: int, K: int, A: int, W: int, C: int, c_zero: bool, far: fr
                     for r in range(m):
                         vld(acc[r], 1, row(r), n)
                 g.emit(f"add_s {xw}, {xwn}, x0")
+                if m == 1 and wsplit[0]:
+                    g.emit(f"add_s {xw2}, {xwn}, {g.const(wsplit[0] * ks * 2)}")
 
                 if m == 1:
                     def start() -> None:
                         sdma_ld(1, xw, ctl_w)
                         g.emit(f"addi_s {xw}, {xw}, 64")
-                        push(n, 0, n - 1)
-                        v = f"v{29 + (n - 1) % 3}"
-                        vld(v, 1, row(weight_row(n - 1, n)), tk)
+                        if wsplit[0]:
+                            sdma_ld(0, xw2, ctl_w0, base=x_top)
+                            g.emit(f"addi_s {xw2}, {xw2}, 64")
+                        push(n, 0, n - 1, pool=[f"v{i}" for i in (*range(2, 5), *range(6, 13), *range(14, 29), 30)])
+                        v = "v29"
+                        vld(v, *wsrc(n - 1, n), tk)
                         vld("v1", 0, f"{xrow}, x0", tk)
                         g.emit(f"addi_s {xrow}, {xrow}, 64")
 
                     def finish() -> None:
-                        g.emit(f"lw_vi v0, v{29 + (n - 1) % 3}, 0, m0", writes=("sys",))
+                        g.emit("lw_vi v0, v29, 0, m0", writes=("sys",))
                         gemm("v5", "v1")
                         g.emit(f"add_vv {acc[0]}, v5, {acc[0]}, m1")
 
@@ -187,18 +283,15 @@ def _build(M: int, N: int, K: int, A: int, W: int, C: int, c_zero: bool, far: fr
                     top_k = g.label(f"{tag}_k")
                     sdma_ld(1, xw, ctl_w)
                     g.emit(f"addi_s {xw}, {xw}, 64")
-                    push(n)
+                    push(n, pool=(1, 12))
                     sdma_ld(0, xa, ctl_a)
                     g.emit(f"addi_s {xa}, {xa}, 64")
-                    for r in range(m):
-                        va, vr = f"v{1 + r % 4}", f"v{5 + r % 4}"
-                        vld(va, 0, row(r), TILE)
-                        gemm(vr, va)
-                        g.emit(f"add_vv {acc[r]}, {vr}, {acc[r]}, m1")
+                    rows(m, 0, TILE, None, None, n, acc=acc)
                     g.loop_end(xk, ones, top_k, far_loop(top_k))
                 for r in range(m):
                     vst(acc[r], 1, row(r), n)
                 sdma_st(1, xcn, ctl_c)
+                wsplit[0] = 0
             else:
                 # Several K tiles, tall M tile: C stays in SP0 for the K sweep,
                 # W then A stream through SP1.
@@ -225,14 +318,7 @@ def _build(M: int, N: int, K: int, A: int, W: int, C: int, c_zero: bool, far: fr
                     push(n)
                     sdma_ld(1, xa, ctl_a)
                     g.emit(f"addi_s {xa}, {xa}, 64")
-                    for r in range(m):
-                        va, vr, vc = f"v{1 + r % 6}", f"v{7 + r % 6}", f"v{13 + r % 6}"
-                        vld(va, 1, row(r), TILE)
-                        if with_c:
-                            vld(vc, 0, row(r), n)
-                        gemm(vr, va)
-                        g.emit(f"add_vv {vr}, {vr}, {vc if with_c else 'v0'}, m1")
-                        vst(vr, 0, row(r), n)
+                    rows(m, 1, TILE, 0 if with_c else None, 0, n)
 
                 rest = kt
                 if c_zero:

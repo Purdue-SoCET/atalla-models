@@ -110,6 +110,11 @@ from build import DRAMWriter, render_testfile
 from build_conv_tiled import im2col
 import build_compiler as _bc
 
+if os.environ.get("ATALLA_RTL_PACKETS", "").strip() == "1":
+    # One instruction per scalar execute unit a packet, as the RTL needs; see rtl_packets.py.
+    from codegen import rtl_packets as _rtl_packets
+    _rtl_packets.install(_bc)
+
 from graph.tile_planner import TileConfig
 from graph.fx_capture import get_node_shape
 

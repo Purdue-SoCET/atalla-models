@@ -155,6 +155,39 @@ def check(path: Path, sim: Path, limit: int, work: Path, reference: Path | None 
     return res
 
 
+def static_contract(path: Path) -> dict:
+    """Count the packets of a program that break the RTL's packet contract.
+
+    Uses atalla-sim's transcription of the scheduler RTL (decode2.contract_violations).
+    The RTL does not stall on such a packet: xbar_4x5_exec_comb hands each scalar
+    execute unit the first slot that wants it and drops the rest, the source
+    register allocator zeroes operands past its ports, and scheduler_core routes
+    two lane ops. Static: every packet in the file counts once, and the rule of
+    one SDMA per scratchpad is left out (the pad is a register value)."""
+    import re
+
+    from scheduler.core import load_program_text
+    from scheduler.decode1 import decode1
+    from scheduler.decode2 import DecodedPacket, contract_violations
+
+    instr, _ = load_program_text(path.read_text())
+    words = instr.values() if isinstance(instr, dict) else instr
+    rules: dict[str, int] = {}
+    total = bad = 0
+    for w in words:
+        pkt = DecodedPacket.from_words(*decode1(w))
+        if pkt.empty:
+            continue
+        total += 1
+        v = contract_violations(pkt)
+        bad += bool(v)
+        for msg in v:
+            key = re.sub(r"^\d+ ", "", msg.split(":")[0])
+            key = re.sub(r", \d+ .*$", "", key)
+            rules[key] = rules.get(key, 0) + 1
+    return {"name": path.name, "packets": total, "bad": bad, "rules": rules}
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("programs", nargs="+", type=Path)
@@ -165,6 +198,8 @@ def main() -> int:
                     "(for example the output, leaving out scratch buffers)")
     ap.add_argument("--trim-stores", action="store_true",
                     help="trim DMA stores to the tile width (atalla-sim writes whole bursts; see trim_stores)")
+    ap.add_argument("--static", action="store_true",
+                    help="do not run: count packets that break the RTL packet contract, by rule")
     ap.add_argument("--limit", type=int, default=300_000, help="cycle limit per program")
     args = ap.parse_args()
     if not (args.atalla_sim / "src" / "atalla" / "atalla_platform.py").exists():
@@ -174,6 +209,21 @@ def main() -> int:
         print("build the Rust simulator first: (cd funcsim-rs && cargo build --release)", file=sys.stderr)
         return 2
     sys.path.insert(0, str(args.atalla_sim / "src"))
+    if args.static:
+        tot = bad = 0
+        rules: dict[str, int] = {}
+        print(f"{'program':>24} {'packets':>8} {'illegal':>8}  rules broken")
+        for p in args.programs:
+            r = static_contract(p)
+            tot += r["packets"]
+            bad += r["bad"]
+            for k, n in r["rules"].items():
+                rules[k] = rules.get(k, 0) + n
+            print(f"{r['name']:>24} {r['packets']:>8} {r['bad']:>8}  "
+                  + ", ".join(f"{k} x{n}" for k, n in sorted(r["rules"].items(), key=lambda kv: -kv[1])))
+        print(f"{'total':>24} {tot:>8} {bad:>8}  "
+              + ", ".join(f"{k} x{n}" for k, n in sorted(rules.items(), key=lambda kv: -kv[1])))
+        return 1 if bad else 0
     print(f"{'program':>24} {'packets':>8} {'cycles':>8} {'mangled':>8} {'DRAM differs':>14} {'max diff':>9}  status")
     if args.trim_stores:
         trim_stores()
