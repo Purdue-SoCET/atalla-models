@@ -48,7 +48,16 @@ def _build(M: int, D: int, eps: float, IN: int, OUT: int, GM: int, BM: int, SCR:
     c_one = g.const(0x3F80)
     # Two scratch slots let two reductions overlap; with gamma/beta in the
     # scratchpad there is one register too few, so that case uses one slot.
-    scr = [g.const(SCR), g.const(SCR + 64)] if in_regs else [g.const(SCR)] * 2
+    scr = [g.const(SCR), g.const(SCR + 64)]
+    # Registers for rows being reduced. Gamma and beta take v16..v31 when they
+    # are kept in registers; otherwise that space lets more rows overlap.
+    if in_regs:
+        spare = [*range(16 + nr, 24), *range(24 + nr, 32)]
+        vt_pool = [9, 10, 11, 15] + spare[::2]
+        vq_pool = [12, 13, 14] + spare[1::2]
+    else:
+        vt_pool = [9, 10, 11, *range(20, 28)]
+        vq_pool = [12, 13, 14, 15, 28, 29, 30, 31]
     xin, xout = g.const(IN), g.const(OUT)
     step = g.const(per_tile * D * 2)
     ctl_p = g.const(sdma_ctl_val(1, nr, TILE, TILE))
@@ -61,7 +70,7 @@ def _build(M: int, D: int, eps: float, IN: int, OUT: int, GM: int, BM: int, SCR:
         nonlocal n_spill
         k = n_spill
         n_spill += 1
-        vq, tok = f"v{12 + k % 3}", f"scr{k % 2 if in_regs else 0}"
+        vq, tok = f"v{vq_pool[k % len(vq_pool)]}", f"scr{k % 2}"
         g.emit(f"rsum_vi {vq}, {src}, 64, m1")
         g.emit(f"vreg_st {vq}, {scr[k % 2]}, x0, 0, 3", writes=(tok,), pad="sp3")
         g.emit(f"vreg_ld {vq}, {scr[k % 2]}, x0, 0, 3", reads=(tok,), pad="sp3")
@@ -100,14 +109,14 @@ def _build(M: int, D: int, eps: float, IN: int, OUT: int, GM: int, BM: int, SCR:
             t = acc
             base = gi * nr
             for r in range(nr):
-                vt = f"v{9 + n_vt % 3}"
+                vt = f"v{vt_pool[n_vt % len(vt_pool)]}"
                 n_vt += 1
                 g.vld(vt, 0, row(base + r), TILE)
                 reduce_into(acc, sv, vt, r == 0)
             g.emit(f"mul_bf {mean}, {acc}, {inv_d}")
             cs = []
             for r in range(nr):
-                vt = f"v{9 + n_vt % 3}"
+                vt = f"v{vt_pool[n_vt % len(vt_pool)]}"
                 n_vt += 1
                 c = f"v{1 + n_c % 8}"
                 n_c += 1

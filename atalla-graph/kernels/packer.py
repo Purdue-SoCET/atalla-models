@@ -71,6 +71,20 @@ RES = {
 ISSUE_GAP = {"load": int(os.environ.get("ATALLA_GAP_LOAD", "5")),
              "gemm": int(os.environ.get("ATALLA_GAP_GEMM", "12")),
              "lane": int(os.environ.get("ATALLA_GAP_LANE", "3"))}
+# The same rule applied by the packer to every kernel: cycles from an
+# instruction's issue until a packet that reads its result can issue without
+# waiting, measured on atalla-sim. A consumer is placed at least that many
+# packets after its producer, and the greedy packer fills the gap with other
+# rows' work when the kernel's register pools let rows overlap. Packets left
+# empty are dropped, so a chain with nothing to overlap is unchanged.
+# ATALLA_PACK_LATENCY=0 packs for fewest packets instead.
+LATENCY = {
+    "vreg.ld": 12, "gemm.vv": 42, "rsum.vi": 36, "rmax.vi": 36, "rmin.vi": 36, "expi.vi": 18,
+    "add.vv": 5, "sub.vv": 5, "mul.vv": 5, "add.vs": 5, "sub.vs": 5, "mul.vs": 5,
+    "mgt.mvv": 5, "mlt.mvv": 5, "mgt.mvs": 5, "mlt.mvs": 5, "mv.stm": 4,
+    "vmov.vts": 4, "rcp.bf": 14, "sqrt.bf": 14, "mul.bf": 4, "add.bf": 4, "sub.bf": 4,
+}
+PACK_LATENCY = os.environ.get("ATALLA_PACK_LATENCY", "1").strip() != "0"
 BRANCH_REACH = 100  # packets. The functional sims reach 128; the RTL counts the
 # 10-bit offset in 4-byte words over 20-byte packets, which is 102.
 
@@ -106,6 +120,7 @@ def _pack_block(block: _Block, bc) -> list[list[str]]:
     packets: list[dict] = []
     last_w: dict[str, int] = {}
     last_r: dict[str, int] = {}
+    ready: dict[str, int] = {}  # first packet that can use a register without waiting
 
     def new_packet() -> dict:
         return {"ins": [], "fu": {}, "sr": 0, "vr": 0, "mr": 0, "pads": set()}
@@ -117,9 +132,9 @@ def _pack_block(block: _Block, bc) -> list[list[str]]:
         fus = (fu,) if isinstance(fu, str) else fu
         lo = 0
         for r in list(info.reads) + list(ins.reads):
-            lo = max(lo, last_w.get(r, -1) + 1)
+            lo = max(lo, last_w.get(r, -1) + 1, ready.get(r, 0))
         for r in list(info.writes) + list(ins.writes):
-            lo = max(lo, last_w.get(r, -1) + 1, last_r.get(r, -1) + 1)
+            lo = max(lo, last_w.get(r, -1) + 1, last_r.get(r, -1) + 1, ready.get(r, 0))
         for r in ins.after:
             lo = max(lo, last_w.get(r, -1))
         p = lo
@@ -147,6 +162,9 @@ def _pack_block(block: _Block, bc) -> list[list[str]]:
             last_r[r] = max(last_r.get(r, -1), p)
         for r in list(info.writes) + list(ins.writes):
             last_w[r] = max(last_w.get(r, -1), p)
+        if PACK_LATENCY and mn in LATENCY:
+            for r in info.writes:
+                ready[r] = p + LATENCY[mn]
     out = [[t for _, t in sorted(pk["ins"])] for pk in packets if pk["ins"]]
     if block.tail is not None:
         out.append([block.tail])

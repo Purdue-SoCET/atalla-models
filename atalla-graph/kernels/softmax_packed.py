@@ -42,7 +42,8 @@ def _build(num_rows: int, row_len: int, IN: int, SCR: int, far: frozenset) -> _G
             top = g.label("tile")
         g.sdma_ld(0, xin, ctl)
         for r in range(n):
-            v, vm, vq = f"v{1 + k % 8}", f"v{9 + k % 4}", f"v{13 + k % 3}"
+            # Wide pools: a row is in flight for about 150 cycles, so many overlap.
+            v, vm, vq = f"v{1 + k % 16}", f"v{17 + k % 8}", f"v{25 + k % 6}"
             x, tok = temps[k % len(temps)], f"scr{k % 2}"
             g.vld(v, 0, row(r), w)
             g.emit(f"rmax_vi {vm}, {v}, 64, m1")

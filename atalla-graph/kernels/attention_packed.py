@@ -36,14 +36,14 @@ def _build(scale: float, Q: int, K: int, V: int, O: int, SCR: int, far: frozense
     def push(addr: str) -> None:
         g.sdma_ld(1, addr, ctl1, also_writes=("sys",))
         for r in range(n):
-            v = f"v{29 + r % 3}"
+            v = f"v{16 + r % 16}"
             g.vld(v, 1, row(weight_row(r, n)), n)
             g.emit(f"lw_vi v0, {v}, 0, m0", writes=("sys",))
 
     push(xk)
     g.sdma_ld(0, xq, ctl0)
     for k in range(n):
-        v, vm, vq = f"v{1 + k % 8}", f"v{9 + k % 4}", f"v{13 + k % 3}"
+        v, vm, vq = f"v{1 + k % 16}", f"v{17 + k % 8}", f"v{25 + k % 6}"
         x, tok = temps[k % len(temps)], f"scr{k % 2}"
         g.vld(v, 0, row(k), n)
         g.emit(f"gemm_vv {v}, {v}, v0, m0", reads=("sys",))
@@ -62,7 +62,7 @@ def _build(scale: float, Q: int, K: int, V: int, O: int, SCR: int, far: frozense
         g.vst(v, 0, row(k), n)
     push(xv)
     for k in range(n):
-        v = f"v{16 + k % 8}"
+        v = f"v{1 + k % 24}"
         g.vld(v, 0, row(k), n)
         g.emit(f"gemm_vv {v}, {v}, v0, m0", reads=("sys",))
         g.emit(f"add_vv {v}, {v}, v0, m0")

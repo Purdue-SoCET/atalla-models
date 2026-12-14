@@ -36,6 +36,9 @@ DEFAULT = ["add:1024", "add:4096", "add:10", "add:32", "add:1344", "add:24576", 
            "mse:32", "mse:1024", "mse:3000", "sum:1x32", "sum:32x32", "sum:7x96", "sum:20x10"]
 
 
+HERE = Path(__file__).resolve().parent
+
+
 def bf16(x: np.ndarray) -> np.ndarray:
     return ce._to_bf16_array(__import__("torch").tensor(x.astype(np.float32)))
 
@@ -220,10 +223,33 @@ def sum_case(num_rows: int, num_cols: int, rng):
     return img, ce._sum_dim_c(num_rows, num_cols), asm, out0, num_cols
 
 
+def cycles_on_atalla_sim(text: str, out: int, n: int, expect: list) -> tuple[int, int]:
+    """Run a program on atalla-sim (sibling checkout). Returns (cycles, output
+    values that differ from ``expect``). Reductions round differently there."""
+    import cycle_check as cc
+
+    sim = HERE.parent.parent / "atalla-sim" / "src"
+    if str(sim) not in sys.path:
+        sys.path.insert(0, str(sim))
+    from atalla.atalla_platform import build_atalla_platform, c_entry_sregs
+    from scheduler.core import load_program_text
+
+    cc.trim_stores()
+    instr, data = load_program_text(cc.translate(text)[0])
+    plat = build_atalla_platform(instr, data, init_sregs=c_entry_sregs(data), strict=False)
+    cyc = plat.run_until_done(limit=3_000_000)
+    if plat.core.decode2.violations:
+        raise RuntimeError(f"illegal packet: {plat.core.decode2.violations[0]}")
+    got = [int.from_bytes(plat.dram.read(out + 2 * i, 2), "little") for i in range(n)]
+    return cyc, sum(x != y for x, y in zip(expect, got))
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cases", nargs="*", default=DEFAULT)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--cycles", action="store_true",
+                    help="also run the packed kernel on atalla-sim (../atalla-sim) and report cycles")
     args = ap.parse_args()
     if not RUST.exists():
         print("build the Rust simulator first: (cd funcsim-rs && cargo build --release)", file=sys.stderr)
@@ -263,8 +289,13 @@ def main() -> int:
             mem_b, pk_b = run(ce.render_testfile(in_b.split("\n.data")[0].strip(), data), work, "base")
             diff = sum(x != y for x, y in zip(halfwords(mem_b, out, n), halfwords(mem_p, out, n)))
             bad += diff > 0
+            extra = ""
+            if args.cycles:
+                text = ce.render_testfile(in_p.split("\n.data")[0].strip(), data)
+                cyc, off = cycles_on_atalla_sim(text, out, n, halfwords(mem_p, out, n))
+                extra = f"  {cyc:>8} cycles ({cyc / pk_p:.1f}/packet), {off} of {n} values differ there"
             print(f"{case:>12} {pk_b:>10} {pk_p:>8} {pk_b / pk_p:>6.1f}x  "
-                  f"{'identical' if diff == 0 else f'{diff} of {n} values differ'}")
+                  f"{'identical' if diff == 0 else f'{diff} of {n} values differ'}{extra}", flush=True)
     return 1 if bad else 0
 
 

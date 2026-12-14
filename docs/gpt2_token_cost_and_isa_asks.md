@@ -250,3 +250,68 @@ identical to the compiled kernels; six models with identical per-layer
 accuracy; Rust and Python simulators agree on 103 of 103 kernels; on the cycle
 simulator 94 of 103 programs are bit-identical with no illegal packets, and the
 other 9 are the same reduction-order differences as before.
+
+## 7. Latency-aware packing for every kernel
+
+The reordering of section 6 is now a rule in the packer (`LATENCY` in
+`kernels/packer.py`) rather than something each kernel does by hand: an
+instruction is placed at least its producer's latency, in packets, after the
+producer, and other rows' work fills the gap when the kernel's register pools
+allow rows to overlap. Softmax, layernorm and attention got wider register
+pools for that. `ATALLA_PACK_LATENCY=0` gives the fewest-packets packing back.
+`bench/packed_ops_check.py --cycles` reports cycles per kernel.
+
+Latencies measured on atalla-sim, in cycles until a consumer can issue:
+`vreg.ld` 12, lane add/sub/mul and compares 5, `expi.vi` 18, `rsum.vi` and
+`rmax.vi` 36, `gemm.vv` 42, `rcp.bf` and `sqrt.bf` 14, `mul.bf`/`add.bf` 4.
+Reductions, lane ops, loads and `gemm.vv` are pipelined (about 3 cycles an
+instruction in a stream). `expi.vi` (16.5) and `rcp.bf`/`sqrt.bf` (14.7) are
+not: one at a time.
+
+| Kernel | Cycles, fewest packets | Cycles now | Packets, before and now |
+|---|---|---|---|
+| layernorm 32x768 | 132,187 | 52,068 (2.5x) | 8,349 / 14,783 |
+| layernorm 32x32 | 5,537 | 3,027 (1.8x) | 371 / 545 |
+| softmax 32x32 | 3,348 | 2,030 (1.6x) | 191 / 307 |
+| fused attention 32x32 | 7,107 | 3,302 (2.2x) | 338 / 529 |
+| GELU 98,304 | 192,937 | 134,040 (1.4x) | 27,103 / 35,551 |
+| add 24,576 | 22,125 | 13,151 (1.7x) | 1,776 / 2,160 |
+| all 103 kernels of the six test models | 287,705 | 133,264 (2.2x) | 16,941 / 20,123 |
+
+Whole-token totals, with the 32-row MLP matmuls now measured (only the LM head
+is still scaled from cycles per packet):
+
+| | Packets | Cycles |
+|---|---|---|
+| Decode, 1 token | 5,952,847 | about 24.2 million |
+| Prefill, 32 tokens | 14,802,175 | about 72.4 million (2.3 million per token) |
+
+The matmul kernels gained nothing more from the general rule (they were already
+reordered) and pay about 17% more packets for it in prefill. Softmax is now
+bounded by straight-line code: its 307 packets run once, so about 460 of its
+2,030 cycles are instruction fetch, and the unpipelined `expi.vi` sets the
+floor after that.
+
+Two more asks follow from this: a pipelined `expi.vi` and `rcp.bf`, and kernels
+written as short loops rather than unrolled rows wherever fetch dominates.
+
+## 8. Against the atalla-inference GPT-2 release
+
+Release `gpt2-124m-rtl-e62d0fb` (SoCETOrganization/atalla-inference, 2026-12-14)
+runs one token of real GPT-2 124M on the RTL-profile functional simulator in
+162,389,265 packets with logits inside tolerance of the Hugging Face model.
+
+| | Their release | Here, compiled | Here, packed |
+|---|---|---|---|
+| Functional packets, one token | 162.4M | 77.5M | 6.0M |
+| Weights | real, validated | random | random |
+| Attention context | 1 token | 32 | 32 |
+| Linear layers | compensated sums (`linear_precise`) | plain BF16 | plain BF16 |
+| Embedding lookup | included, about 1.1M | left out | left out |
+
+These are not the same computation. Their notes say compensated Linear is the
+main cost and is what brought the logits inside tolerance. The packed matmul
+here is bit-identical to the plain compiled matmul, which has never been
+checked against real GPT-2 weights at full size, so 6.0M is the cost of a
+model that may not meet their tolerance. The useful next step between the two
+efforts is a packed `linear_precise`, checked on their release's weights.
