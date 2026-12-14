@@ -17,11 +17,20 @@ What it does differently:
   output row accumulates in a vector register across the K sweep.
 
 Packing rules are in ``packer.py``.
+
+``ATALLA_GEMM_SUM=compensated`` changes the arithmetic of the single-row,
+several-K-tile case (one decoded token through a Linear layer): each tile is
+added with an error-free two-sum, the rounding errors are summed in a second
+register and folded in once at the end. A long BF16 running sum otherwise
+loses every tile's low bits once the total is large. It costs six lane ops a
+tile and is no longer bit-identical to the compiled kernel. Other shapes keep
+the running sum.
 """
 
 from __future__ import annotations
 
 import math
+import os
 
 from .common import TILE, sdma_ctl_val
 from .packer import ISSUE_GAP, _Gen, assemble, row_regs, weight_row
@@ -38,6 +47,7 @@ def _build(M: int, N: int, K: int, A: int, W: int, C: int, c_zero: bool, far: fr
     # first rows go to SP1 and the rest to the top half of SP0. The two DMAs run
     # side by side, which halves the wait for a tile.
     split_ok = M == 1 and kt > 1
+    comp = split_ok and os.environ.get("ATALLA_GEMM_SUM", "").strip().lower() == "compensated"
     row = row_regs(g, TILE if split_ok else max(min(M, TILE), min(N, TILE)))
     wsplit = [0]  # rows of the current weight tile that live in SP1 (0: all of them)
 
@@ -234,10 +244,14 @@ def _build(M: int, N: int, K: int, A: int, W: int, C: int, c_zero: bool, far: fr
                 if c_zero:
                     for r in range(m):
                         g.emit(f"add_vv {acc[r]}, v0, v0, m1")
+                    if comp:
+                        g.emit("add_vv v31, v0, v0, m1")
                 else:
                     sdma_ld(1, xcn, ctl_c)
                     for r in range(m):
                         vld(acc[r], 1, row(r), n)
+                    if comp:
+                        g.emit("add_vv v31, v0, v0, m1")
                 g.emit(f"add_s {xw}, {xwn}, x0")
                 if m == 1 and wsplit[0]:
                     g.emit(f"add_s {xw2}, {xwn}, {g.const(wsplit[0] * ks * 2)}")
@@ -249,7 +263,8 @@ def _build(M: int, N: int, K: int, A: int, W: int, C: int, c_zero: bool, far: fr
                         if wsplit[0]:
                             sdma_ld(0, xw2, ctl_w0, base=x_top)
                             g.emit(f"addi_s {xw2}, {xw2}, 64")
-                        push(n, 0, n - 1, pool=[f"v{i}" for i in (*range(2, 5), *range(6, 13), *range(14, 29), 30)])
+                        push(n, 0, n - 1, pool=[f"v{i}" for i in (*range(2, 5), *range(6, 13), *range(14, 25 if comp else 29),
+                                                               *(() if comp else (30,)))])
                         v = "v29"
                         vld(v, *wsrc(n - 1, n), tk)
                         vld("v1", 0, f"{xrow}, x0", tk)
@@ -258,7 +273,19 @@ def _build(M: int, N: int, K: int, A: int, W: int, C: int, c_zero: bool, far: fr
                     def finish() -> None:
                         g.emit("lw_vi v0, v29, 0, m0", writes=("sys",))
                         gemm("v5", "v1")
-                        g.emit(f"add_vv {acc[0]}, v5, {acc[0]}, m1")
+                        if not comp:
+                            g.emit(f"add_vv {acc[0]}, v5, {acc[0]}, m1")
+                            return
+                        # s = acc + x exactly as (s, err); v31 collects err.
+                        a, x = acc[0], "v5"
+                        g.emit(f"add_vv v25, {a}, {x}, m1")       # s
+                        g.emit(f"sub_vv v26, v25, {a}, m1")       # x' = s - acc
+                        g.emit("sub_vv v27, v25, v26, m1")        # acc' = s - x'
+                        g.emit(f"sub_vv v27, {a}, v27, m1")       # acc - acc'
+                        g.emit(f"sub_vv v28, {x}, v26, m1")       # x - x'
+                        g.emit("add_vv v27, v27, v28, m1")        # err
+                        g.emit("add_vv v31, v31, v27, m1")
+                        g.emit(f"add_vv {a}, v25, v0, m1")
 
                     if windows > 1:
                         g.emit(f"add_s {xa}, {xa0}, x0")
@@ -288,6 +315,8 @@ def _build(M: int, N: int, K: int, A: int, W: int, C: int, c_zero: bool, far: fr
                     g.emit(f"addi_s {xa}, {xa}, 64")
                     rows(m, 0, TILE, None, None, n, acc=acc)
                     g.loop_end(xk, ones, top_k, far_loop(top_k))
+                if comp:
+                    g.emit(f"add_vv {acc[0]}, {acc[0]}, v31, m1")
                 for r in range(m):
                     vst(acc[r], 1, row(r), n)
                 sdma_st(1, xcn, ctl_c)

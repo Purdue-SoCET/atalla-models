@@ -315,3 +315,70 @@ here is bit-identical to the plain compiled matmul, which has never been
 checked against real GPT-2 weights at full size, so 6.0M is the cost of a
 model that may not meet their tolerance. The useful next step between the two
 efforts is a packed `linear_precise`, checked on their release's weights.
+
+## 9. Real GPT-2 weights: plain BF16 matmul does not meet tolerance
+
+`bench/gpt2_validate.py` runs every kernel of GPT-2 124M at full size on the
+Rust simulator, chained, with the real weights (openai-community/gpt2,
+revision 607a30d), and compares the 50257 logits with a float64 reference
+computed from the same weights. The reference picks 198 for token 50256 and 11
+for token 15496, the same as the atalla-inference release reports.
+
+| Input token | Picked here | Reference | Logit error, max / mean | Logits inside atol 0.01, rtol 0.03 |
+|---|---|---|---|---|
+| 50256 | 464 (reference's second choice) | 198 | 10.6 / 8.3 | 0 of 50257 |
+| 15496 | 11 | 11 | 9.4 / 7.7 | 0 of 50257 |
+
+5,950,055 packets per token. The top five are the same tokens in a slightly
+different order both times; the error is mostly a common offset of about 8 on
+every logit, and the reference's top-two margin is only 0.5 and 0.2.
+
+Where it comes from: one kernel. In layer 2 the MLP output projection
+(3072 to 768) writes 2309.7 into residual dimension 447, one of GPT-2's few
+very large dimensions, and the kernel returns a value 85.7 off (3.7%). Every
+other kernel in that layer is within 0.83. Rounding the weights to BF16
+accounts for 0.4 of it; the rest is the running sum. The sum is kept in BF16
+across 96 K-tiles, and once it passes 2048 one BF16 step is 16, so each tile's
+contribution is rounded to the nearest 16. The same effect gives 2.0 in
+layer 0 and 6.3 in layer 11's attention projection (output -2585). After
+layer 2 the residual stream carries an error of 50 to 100 in that dimension to
+the end; the layers after it each add under 11.
+
+So the 6.0M-packet figure is for a model that picks plausible tokens but is
+not GPT-2 to the release's tolerance, and their compensated Linear is needed,
+not optional. What would fix it here, cheapest first: sum the K-tiles
+pairwise instead of as a running total (no new instructions, more vector
+registers); a compensated sum in the packed kernel (about 3 extra lane ops per
+tile); or a wider accumulator in the array (an Ax02 ask: `gemm.vv` that
+accumulates in FP32 and rounds once).
+
+### 9.1 Compensated tile sum (`ATALLA_GEMM_SUM=compensated`)
+
+The single-row matmul can now add each tile with an error-free two-sum and
+fold the collected rounding errors in once at the end (six more lane ops a
+tile; other shapes keep the running sum; off by default because it is no
+longer bit-identical to the compiled kernel).
+
+| Input token | Sum | Picked (reference) | Top five match | Logit error, max / mean | Outside tolerance | Packets |
+|---|---|---|---|---|---|---|
+| 50256 | running | 464 (198) | same set, reordered | 10.6 / 8.3 | 50,257 | 5,950,055 |
+| 50256 | compensated | 198 (198) | yes, in order | 3.1 / 2.25 | 50,257 | 6,704,556 |
+| 15496 | running | 11 (11) | same set, reordered | 9.4 / 7.7 | 50,257 | 5,950,055 |
+| 15496 | compensated | 11 (11) | four of five | 1.6 / 1.10 | 1,752 | 6,704,556 |
+
+Both tokens are now right, for 12.7% more packets, but the logits are still
+outside the release's tolerance. That is not the summation any more. A NumPy
+model of the whole pass in which every Linear is summed exactly and rounded to
+BF16 once gives mean logit errors of 1.8 and 1.0 and also fails the tolerance
+(49,955 and 204 logits outside). The floor is BF16 itself: the residual stream
+holds values near 2300 where one BF16 step is 16, and `gemm.vv` rounds each
+32-term tile to BF16 before it can be summed (the layer-2 worst case is still
+15.5 off, one BF16 step, after compensation). Meeting atol 0.01 / rtol 0.03
+needs more than 16 bits somewhere: the residual stream kept as a high and low
+BF16 pair, or FP32 accumulation and storage for it. The same NumPy model says
+pairwise summation would do about as well as compensation (mean 0.6) at
+no extra lane ops, but it does not fit a K loop.
+
+On atalla-sim the compensated 1x768x768 matmul is bit-identical to the
+functional result with no illegal packets and takes 129,253 cycles against
+115,359 for the running sum (12% more).
